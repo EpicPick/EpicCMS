@@ -1,0 +1,19 @@
+[package]
+name = "epiccms-domain"
+description = "EpicCMS domain: values, dynamic schemas, validation, block operations. No IO."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+license.workspace = true
+
+[dependencies]
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+uuid.workspace = true
+chrono.workspace = true
+sha2.workspace = true
+
+[lints]
+workspace = true

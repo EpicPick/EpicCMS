@@ -1,0 +1,72 @@
+[workspace]
+resolver = "3"
+members = [
+  "crates/domain",
+  "crates/shared-contracts",
+  "crates/persistence",
+  "crates/storage",
+  "crates/application",
+  "crates/delivery",
+  "crates/management",
+  "crates/mcp",
+  "crates/worker",
+  "crates/api",
+]
+# The admin UI targets wasm32 and is built separately with `trunk` (see crates/admin).
+exclude = ["crates/admin"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.88"
+publish = false
+license = "LicenseRef-Proprietary-Pending"
+
+[workspace.dependencies]
+epiccms-domain = { path = "crates/domain" }
+epiccms-shared-contracts = { path = "crates/shared-contracts" }
+epiccms-persistence = { path = "crates/persistence" }
+epiccms-storage = { path = "crates/storage" }
+epiccms-application = { path = "crates/application" }
+epiccms-delivery = { path = "crates/delivery" }
+epiccms-management = { path = "crates/management" }
+epiccms-mcp = { path = "crates/mcp" }
+epiccms-worker = { path = "crates/worker" }
+
+serde = { version = "1.0.230", features = ["derive"] }
+serde_json = "1"
+thiserror = "2"
+anyhow = "1"
+uuid = { version = "1.29", features = ["v4", "v7", "serde"] }
+chrono = { version = "0.4.46", default-features = false, features = ["clock", "serde", "std"] }
+sha2 = "0.11"
+hmac = "0.13"
+base64 = "0.22"
+rand = "0.10"
+subtle = "2"
+tokio = { version = "1.54", features = ["macros", "rt-multi-thread", "signal", "time", "sync", "net", "fs", "io-util"] }
+axum = { version = "0.8.9", features = ["macros"] }
+tower = { version = "0.5", features = ["util", "limit"] }
+tower-http = { version = "0.7", features = ["trace", "request-id", "limit", "fs", "cors", "set-header", "compression-gzip", "util"] }
+http = "1"
+sqlx = { version = "0.9.1", default-features = false, features = ["runtime-tokio", "tls-rustls", "postgres", "uuid", "chrono", "json", "migrate", "macros"] }
+tracing = "0.1"
+tracing-subscriber = { version = "0.3.24", features = ["env-filter", "json", "fmt"] }
+futures = "0.3"
+bytes = "1"
+reqwest = { version = "0.13", default-features = false, features = ["json", "rustls"] }
+schemars = "1"
+metrics = "0.24"
+
+[workspace.lints.rust]
+unsafe_code = "forbid"
+
+[workspace.lints.clippy]
+all = { level = "warn", priority = -1 }
+
+[profile.dev.package."*"]
+opt-level = 1
+
+[profile.release]
+lto = "thin"
+codegen-units = 4
