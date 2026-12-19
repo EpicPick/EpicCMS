@@ -21,21 +21,26 @@ services:
     volumes: [./Caddyfile:/etc/caddy/Caddyfile:ro, caddy-data:/data]
     depends_on: { cms-api: { condition: service_healthy } }
   migrate:
+    image: epiccms:local
     build: { context: .., dockerfile: infra/Dockerfile }
+    healthcheck: { disable: true }
     command: ["migrate"]
     environment: *cms-env
     depends_on: { postgres: { condition: service_healthy } }
   cms-api:
-    build: { context: .., dockerfile: infra/Dockerfile }
+    image: epiccms:local
+    pull_policy: never
     command: ["serve"]
     environment: { <<: *cms-env, EPICCMS_EMBEDDED_WORKER: "false", EPICCMS_AUTO_MIGRATE: "false" }
     depends_on: { migrate: { condition: service_completed_successfully }, s3-init: { condition: service_completed_successfully } }
     healthcheck: { test: ["CMD", "curl", "-fsS", "http://127.0.0.1:8080/health/ready"], interval: 10s, retries: 10 }
   cms-worker:
-    build: { context: .., dockerfile: infra/Dockerfile }
+    image: epiccms:local
+    healthcheck: { disable: true }
+    pull_policy: never
     command: ["worker"]
     environment: *cms-env
-    depends_on: { migrate: { condition: service_completed_successfully } }
+    depends_on: { migrate: { condition: service_completed_successfully }, s3-init: { condition: service_completed_successfully } }
   postgres:
     image: postgres:17-alpine
     environment: { POSTGRES_USER: epiccms, POSTGRES_PASSWORD: "${POSTGRES_PASSWORD}", POSTGRES_DB: epiccms }
@@ -48,7 +53,18 @@ services:
   s3-init:
     image: curlimages/curl:latest
     depends_on: [s3]
-    entrypoint: ["sh", "-c", "sleep 3; curl -s --aws-sigv4 aws:amz:us-east-1:s3 --user $$K:$$S -X PUT http://s3:9000/epiccms; true"]
+    entrypoint:
+      - sh
+      - -ec
+      - |
+        bucket() {
+          curl -fsS --aws-sigv4 aws:amz:us-east-1:s3 --user "$$K:$$S" "$$@" http://s3:9000/epiccms
+        }
+        for i in $$(seq 1 30); do
+          if bucket -I >/dev/null || bucket -X PUT; then exit 0; fi
+          sleep 1
+        done
+        exit 1
     environment: { K: "${S3_ACCESS_KEY}", S: "${S3_SECRET_KEY}" }
   redis:
     image: redis:7-alpine

@@ -1,14 +1,38 @@
 # Déploiement self-hosted (Docker Compose)
 
 ```bash
-cp infra/.env.example infra/.env      # domaine, secrets forts (openssl rand -base64 48)
-docker compose -f infra/compose.yaml --env-file infra/.env up -d --build
-docker compose -f infra/compose.yaml exec -e EPICCMS_ADMIN_PASSWORD='…' cms-api epiccms create-admin --email admin@exemple.com
+cp infra/.env.example infra/.env      # domaine, secrets distincts (openssl rand -hex 32)
+docker compose -f infra/compose.yaml --env-file infra/.env build migrate
+docker compose -f infra/compose.yaml --env-file infra/.env up -d --no-build
+read -rs -p 'Mot de passe administrateur : ' password
+printf '%s' "$password" | docker compose -f infra/compose.yaml --env-file infra/.env exec -T cms-api epiccms create-admin --email admin@exemple.com
+unset password
 ```
 
 Services : `caddy` (TLS automatique, seul service exposé), `cms-api` (HTTP, admin, MCP), `cms-worker`
 (outbox, webhooks), `migrate` (exécuté avant bascule), `postgres`, `s3` (RustFS ; tout stockage S3
 compatible convient), `redis` (optionnel). Images non-root, secrets injectés à l'exécution.
+
+`migrate` construit l’image commune `epiccms:local`. Le mot de passe PostgreSQL doit être
+compatible avec une URL (utiliser de l’hexadécimal). L’initialisation S3 vérifie le bucket
+existant ou le crée ; après 30 échecs elle bloque le démarrage de l’API et du worker.
+
+### Essai sur poste local
+
+Avec Compose ≥ 2.24.4, créer `var/smoke.env` sur le modèle de `infra/.env.example`,
+avec `EPICCMS_DOMAIN=localhost` et des secrets de test distincts. Après construction
+de l’image, lancer ce projet isolé. Seul le port local 18443 est publié.
+
+```bash
+smoke() {
+  docker compose -p epiccms-smoke --env-file var/smoke.env \
+    -f infra/compose.yaml -f infra/compose.smoke.yaml "$@"
+}
+smoke up -d --no-build
+smoke ps -a
+curl -kfsS https://localhost:18443/health/ready  # certificat local de Caddy
+smoke down -v  # supprime uniquement les volumes jetables de ce projet
+```
 
 ## Variables principales
 
@@ -28,7 +52,8 @@ compatible convient), `redis` (optionnel). Images non-root, secrets injectés à
 
 ## Santé et observabilité
 
-- `/health/live` (processus), `/health/ready` (base, stockage, cache) — sans secret.
+- `/health/live` (processus), `/health/ready` (sondes en parallèle, délai de 2 s chacune).
+  Base ou stockage indisponible : HTTP 503. Le cache reste facultatif.
 - `/metrics` : `epiccms_http_requests_total`, `epiccms_http_request_duration_seconds`,
   `epiccms_delivery_cache_total{result}`, `epiccms_mcp_tool_calls_total`, `epiccms_outbox_pending`,
   `epiccms_webhook_deliveries_{pending,dead}`, `epiccms_mutations_total{action,actor}`.

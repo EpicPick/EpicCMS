@@ -19,6 +19,10 @@ Périmètre : MVP, [ADR-001 §10 et §13](../adr/ADR-001-EpicCMS.md). Les mesure
 
 Le [run GitHub Actions de d786a41](https://github.com/EpicPick/EpicCMS/actions/runs/50482052758) s’est arrêté sur `cargo fmt --all --check` dans `openapi.rs`. Le test corrigé passe localement. Le workflow impose désormais `cargo deny check` et lance Chromium avec une base initialisée et le stockage local. Les builds `trunk build --release` et `npm run build:bridge` réussissent sur Windows. Une exécution distante du workflow modifié reste nécessaire.
 
+### Déploiement Docker
+
+Image Linux construite avec `infra/Dockerfile`. [Essai Compose local](../runbooks/deployment.md) réussi sur un projet isolé : migration et initialisation du bucket terminées avec le code 0, API saine, worker démarré, PostgreSQL, Redis et RustFS disponibles. Via Caddy sur `https://localhost:18443`, `/health/ready` indique `ready` avec les trois dépendances à `true` ; `/login` et `/sdk/preview-bridge.js` répondent 200 avec les types HTML et JavaScript attendus. Certificat local accepté pour le test ; émission ACME publique non testée.
+
 ## Résilience
 
 - **Restauration réussie** : `pg_dump -Fc` de la base de démo, `pg_restore -e` dans une base neuve. Copie des trois objets référencés vers un RustFS vide via requêtes signées, vérification SHA-256 avant et après. Avec Redis désactivé, `/delivery/v1/atelier/content?slug=/` renvoie HTTP 200 et la révision 2, comme à la source. Voir le [runbook](../runbooks/backup-restore.md). Cet exercice ne mesure pas le délai de reprise en production.

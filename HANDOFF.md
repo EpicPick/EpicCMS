@@ -1,6 +1,7 @@
 # Passation — état au 2026-12-19
 
 ## Ce qui marche (vérifié)
+- Image Docker construite, test [Compose local](docs/runbooks/deployment.md) réussi via Caddy en HTTPS. Projet de test démonté après vérification.
 - `cargo test --workspace` : 52 tests réussis, dont OpenAPI et panne S3. Formatage, Clippy, `cargo deny check`, bridge et admin release validés.
 - Playwright : 12/12 sur une base neuve. Benchmark Delivery : 149 465 requêtes sans erreur ; restauration, indisponibilité S3 et redémarrage du worker vérifiés. Détail et protocole : [rapport de recette](docs/recette/RAPPORT.md).
 - Démarrage : voir README « Démarrage rapide ». Identifiants de démo : `var/demo-credentials.json` (git-ignoré, générés par `seed-demo`).

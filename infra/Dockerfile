@@ -3,10 +3,15 @@ FROM rust:1-bookworm AS build
 RUN rustup target add wasm32-unknown-unknown && cargo install trunk --locked \
  && apt-get update && apt-get install -y --no-install-recommends nodejs npm cmake && rm -rf /var/lib/apt/lists/*
 WORKDIR /src
-COPY . .
+COPY package*.json ./
+COPY packages/preview-bridge packages/preview-bridge
 RUN npm ci && npm run build:bridge
+COPY Cargo.toml Cargo.lock ./
+COPY crates crates
 RUN cd crates/admin && trunk build --release
-RUN cargo build --release -p epiccms-api
+COPY migrations migrations
+COPY docs/api/openapi.yaml docs/api/openapi.yaml
+RUN cargo build --locked --release -p epiccms-api
 
 FROM debian:bookworm-slim
 RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates curl && rm -rf /var/lib/apt/lists/* \

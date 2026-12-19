@@ -1,0 +1,13 @@
+.git
+**/.env*
+**/config.local.*
+**/*.env
+**/target
+**/dist
+**/node_modules
+**/var
+**/test-results
+**/backup
+**/*.dump
+docs
+!docs/api/openapi.yaml
