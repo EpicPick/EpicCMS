@@ -174,6 +174,9 @@ fn AssetDetail(id: Uuid, on_changed: Callback<()>, on_deleted: Callback<()>) -> 
                             <dt>"Ajouté"</dt><dd>{relative(&a.created_at)}</dd>
                             <dt>"Références"</dt><dd>{format!("{} contenu(s)", usage.len())}</dd>
                         </dl>
+                        {matches!(a.mime.as_deref(),Some("image/jpeg"|"image/png")).then(||view! {
+                            <ImageFormats asset=a.clone()/>
+                        })}
                         {alts.into_iter().map(|(l, sig)| view! {
                             <div class="field"><label class="label">{format!("Texte alternatif · {l}")}</label>
                                 <input class="input" prop:value=move || sig.get() on:input=move |ev| sig.set(event_target_value(&ev)) data-testid="alt-input"/></div>
@@ -190,5 +193,61 @@ fn AssetDetail(id: Uuid, on_changed: Callback<()>, on_deleted: Callback<()>) -> 
             }
         })}
         </Suspense>
+    }
+}
+
+#[component]
+fn ImageFormats(asset: AssetDto) -> impl IntoView {
+    let slug = space_slug().get_untracked();
+    let path = format!("spaces/{slug}/assets/{}", asset.id);
+    let pending = asset.variants_pending;
+    let original = asset.size.unwrap_or_default();
+    let variants = RwSignal::new((!pending).then_some(asset.variants));
+    if pending {
+        // Updating the format list must not reset unsaved alt text or attribution.
+        spawn_local(async move {
+            for _ in 0..30 {
+                gloo_timers::future::TimeoutFuture::new(2000).await;
+                if variants.is_disposed() {
+                    return;
+                }
+                match api::get::<AssetDto>(&path).await {
+                    Ok(a) if a.variants_pending => continue,
+                    Ok(a) => {
+                        variants.try_set(Some(a.variants));
+                    }
+                    Err(_) => {}
+                }
+                break;
+            }
+        });
+    }
+    view! {
+        <section class="image-formats" aria-live="polite" data-testid="image-formats">
+            <h4>"Formats optimisés"</h4>
+            {move || match variants.get() {
+                None => view! { <p class="help">"Conversion en attente…"</p> }.into_any(),
+                Some(v) if v.is_empty() => view! { <p class="help">"Original uniquement"</p> }.into_any(),
+                Some(v) => v.into_iter().map(|f| {
+                    let label = if f.mime=="image/avif" {"AVIF"} else {"WebP"};
+                    let gain = match f.size.cmp(&original) {
+                        std::cmp::Ordering::Less => {
+                            let percent = 100 * (original - f.size) / original;
+                            if percent == 0 { "< 1 %".into() } else { format!("−{percent} %") }
+                        }
+                        std::cmp::Ordering::Equal => "Même taille".into(),
+                        std::cmp::Ordering::Greater => "Plus lourd".into(),
+                    };
+                    view! {
+                        <a class="row small" href=f.url target="_blank" rel="noopener noreferrer">
+                            <strong>{label}</strong>
+                            <span class="xs muted">{format!("{} × {}",f.width,f.height)}</span>
+                            <span class="spacer"></span>{bytes(Some(f.size))}
+                            <span class="tag">{gain}</span>
+                        </a>
+                    }
+                }).collect_view().into_any(),
+            }}
+        </section>
     }
 }

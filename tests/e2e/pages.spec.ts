@@ -58,5 +58,19 @@ test('médiathèque : téléversement, texte alternatif, suppression bloquée si
   await page.goto('/s/atelier/media');
   await page.getByTestId('media-card').first().click();
   await expect(page.getByTestId('asset-detail')).toBeVisible();
+  const formats = page.getByTestId('image-formats');
+  for (const name of ['AVIF', 'WebP']) {
+    const link = formats.getByRole('link', { name: new RegExp(name) });
+    await expect(link).toBeVisible({ timeout: 45_000 });
+    const width = await link.evaluate(async (a: HTMLAnchorElement) => {
+      const img = new Image();
+      img.src = a.href;
+      await img.decode();
+      return img.naturalWidth;
+    });
+    expect(width).toBeGreaterThan(0);
+  }
+  await expect(formats).not.toContainText('−100 %');
+  await shot(page, '08b-formats');
   await expect(page.getByRole('button', { name: 'Supprimer' })).toBeDisabled();
 });

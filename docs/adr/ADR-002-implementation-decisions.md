@@ -114,7 +114,13 @@ PostgreSQL par traduction. Le worker verrouille la traduction et la tâche avec
 La suppression de la tâche, les pointeurs de publication, l’audit et l’outbox sont
 validés ensemble. Le worker réévalue les droits du compte humain à l’échéance.
 
-Restent à réaliser : dérivés WebP/AVIF, import Storyblok, workflows personnalisés,
+Les [variantes WebP et AVIF](../api/images.md) sont calculées dans une boucle du
+worker indépendante des publications et des webhooks. Une réservation SQL de dix
+minutes identifiée par UUID évite de garder une transaction ouverte pendant
+l’encodage. Seul le détenteur de la réservation peut valider les métadonnées.
+Les fichiers sont nommés par empreinte et restent soumis aux droits de l’original.
+
+Restent à réaliser : import Storyblok, workflows personnalisés,
 RLS PostgreSQL (défense en profondeur à valider), OIDC.
 
 ## 3. Dépendances et justification
@@ -129,6 +135,7 @@ RLS PostgreSQL (défense en profondeur à valider), OIDC.
 | argon2, rand, sha2, hmac, base64, subtle | Mots de passe, jetons, signatures webhook, comparaison constante |
 | object_store (aws) | Stockage S3-compatible et système de fichiers |
 | infer, imagesize | Détection MIME par signature, dimensions d'image sans décodage complet |
+| image (jpeg, png, webp, avif) | Décodage avec limites, orientation, redimensionnement, WebP sans perte et AVIF via ravif en Rust. Pas de binaire externe. Exceptions de licence limitées à rav1e, av1-grain, v_frame (BSD-2-Clause) et libfuzzer-sys (NCSA) dans le graphe verrouillé. |
 | redis (tokio) | Cache optionnel |
 | reqwest (rustls) | Webhooks sortants (worker) et tests |
 | rmcp | SDK MCP officiel (serveur Streamable HTTP ; client pour les tests E2E) |

@@ -34,6 +34,7 @@ metrics.workspace = true
 argon2 = "0.6"
 infer = "0.22"
 imagesize = "0.15"
+image = { version = "0.25.10", default-features = false, features = ["jpeg", "png", "webp", "avif"] }
 redis = { version = "1.8", default-features = false, features = ["tokio-comp", "connection-manager", "aio"] }
 url = "2"
 zip = { version = "9", default-features = false, features = ["deflate"] }

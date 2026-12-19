@@ -619,6 +619,8 @@ pub struct ReferencedContent {
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 #[serde(rename_all = "camelCase")]
 pub struct DeliveryAsset {
+    #[serde(default)]
+    pub variants: Vec<ImageVariant>,
     pub id: Uuid,
     pub url: String,
     pub filename: String,
@@ -643,8 +645,21 @@ pub struct SitemapEntry {
 // ---------------------------------------------------------------- assets
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+pub struct ImageVariant {
+    pub mime: String,
+    pub url: String,
+    pub width: u32,
+    pub height: u32,
+    pub size: i64,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 #[serde(rename_all = "camelCase")]
 pub struct AssetDto {
+    #[serde(default)]
+    pub variants: Vec<ImageVariant>,
+    #[serde(default)]
+    pub variants_pending: bool,
     pub id: Uuid,
     pub filename: String,
     pub mime: Option<String>,

@@ -16,6 +16,8 @@ use serde_json::json;
 use std::collections::BTreeMap;
 use uuid::Uuid;
 
+pub mod variants;
+
 /// Accepted types, detected from magic bytes (never from the name or extension).
 /// SVG, HTML and executables are refused in the MVP.
 pub const ALLOWED_MIME: [&str; 6] = [
@@ -48,11 +50,16 @@ pub fn sanitize_filename(name: &str) -> AppResult<String> {
 
 pub fn to_dto(app: &App, space_ref: &str, a: AssetRow) -> AssetDto {
     let alt: BTreeMap<String, String> = serde_json::from_value(a.alt.clone()).unwrap_or_default();
+    let url = app.url(&format!(
+        "/api/v1/spaces/{space_ref}/assets/{}/content",
+        a.id
+    ));
     AssetDto {
-        url: app.url(&format!(
-            "/api/v1/spaces/{space_ref}/assets/{}/content",
-            a.id
-        )),
+        variants: variants::links(&a, &url),
+        variants_pending: a.status == "ready"
+            && matches!(a.mime.as_deref(), Some("image/jpeg" | "image/png"))
+            && a.variants.is_none(),
+        url,
         id: a.id,
         filename: a.filename,
         mime: a.mime,
@@ -359,12 +366,14 @@ pub async fn bytes(
     app: &App,
     access: &SpaceAccess,
     id: Uuid,
+    format: Option<&str>,
 ) -> AppResult<(Bytes, String, String)> {
     access.require(Scope::AssetsRead)?;
     let a = repo::find(&app.db, access.id(), id)
         .await?
         .filter(|a| a.status == "ready")
         .ok_or_else(|| AppError::not_found("asset"))?;
+    let a = variants::select(a, format)?;
     let data = app.storage.get(&a.object_key).await?;
     Ok((
         data,

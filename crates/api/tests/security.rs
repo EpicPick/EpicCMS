@@ -276,6 +276,49 @@ async fn xss_uploads_and_references(pool: sqlx::PgPool) {
     assert_eq!(asset["mime"], "image/png");
     assert_eq!(asset["width"], 800);
     assert_eq!(asset["sha256"].as_str().unwrap().len(), 64);
+    assert_eq!(asset["variantsPending"], true);
+    let (a, b) = tokio::try_join!(
+        epiccms_application::assets::variants::process_one(&env.app),
+        epiccms_application::assets::variants::process_one(&env.app)
+    )
+    .unwrap();
+    assert_ne!(a, b);
+    let detail = env
+        .admin
+        .json(&format!("/api/v1/spaces/alpha/assets/{aid}"))
+        .await;
+    assert_eq!(detail["variantsPending"], false);
+    assert_eq!(detail["variants"].as_array().unwrap().len(), 2);
+    let signed = epiccms_application::delivery::signed_asset_url(
+        &env.app,
+        "alpha",
+        aid.parse().unwrap(),
+        "photo.png",
+    )
+    .replace("http://localhost:8080", &env.base);
+    for format in ["avif", "webp"] {
+        let url = format!(
+            "{}/delivery/v1/alpha/assets/{aid}?format={format}",
+            env.base
+        );
+        assert_eq!(
+            Client::new().get(url).send().await.unwrap().status(),
+            StatusCode::NOT_FOUND
+        );
+        let preview = Client::new()
+            .get(format!("{signed}&format={format}"))
+            .send()
+            .await
+            .unwrap();
+        assert_eq!(preview.status(), StatusCode::OK);
+        assert_eq!(preview.headers()["content-type"], format!("image/{format}"));
+        assert!(
+            preview.headers()["cache-control"]
+                .to_str()
+                .unwrap()
+                .contains("private")
+        );
+    }
 
     // reference it, publish: public URL works; referenced asset cannot be deleted
     env.admin.ok(Method::POST, &format!("/api/v1/spaces/alpha/contents/{id}/revisions"), json!({"expectedVersion": 2, "operations": [{"op": "set_field", "block_id": block, "field": "image", "value": {"assetId": aid}}]})).await;
@@ -299,11 +342,56 @@ async fn xss_uploads_and_references(pool: sqlx::PgPool) {
     assert_eq!(r.status(), StatusCode::OK);
     assert_eq!(r.headers()["content-type"], "image/png");
     assert_eq!(r.headers()["x-content-type-options"], "nosniff");
+    let original_etag = r.headers()["etag"].clone();
+    assert_eq!(r.bytes().await.unwrap().as_ref(), PNG);
+    for format in ["avif", "webp"] {
+        let url = format!("{public}?format={format}");
+        let response = Client::new().get(&url).send().await.unwrap();
+        assert_eq!(
+            response.headers()["content-type"],
+            format!("image/{format}")
+        );
+        let etag = response.headers()["etag"].clone();
+        assert_ne!(etag, original_etag);
+        let admin = env
+            .admin
+            .get(&format!(
+                "/api/v1/spaces/alpha/assets/{aid}/content?format={format}"
+            ))
+            .await;
+        assert_eq!(
+            response.bytes().await.unwrap(),
+            admin.bytes().await.unwrap()
+        );
+        assert_eq!(
+            Client::new()
+                .get(url)
+                .header("if-none-match", etag)
+                .send()
+                .await
+                .unwrap()
+                .status(),
+            StatusCode::NOT_MODIFIED
+        );
+    }
     let token = env.token("alpha", "delivery", &[]).await;
     let (_, body) = env
         .delivery(&token, "/delivery/v1/alpha/content?slug=/a")
         .await;
     assert_eq!(body["data"]["references"]["assets"][aid]["width"], 800);
+    let variants = body["data"]["references"]["assets"][aid]["variants"]
+        .as_array()
+        .unwrap();
+    assert_eq!(variants.len(), 2);
+    for v in variants {
+        let format = v["mime"].as_str().unwrap().strip_prefix("image/").unwrap();
+        assert_eq!(
+            v["url"],
+            format!(
+                "http://localhost:8080/delivery/v1/alpha/assets/{aid}/photo.png?format={format}"
+            )
+        );
+    }
 
     // webhook SSRF guard
     for url in [

@@ -64,7 +64,11 @@ function image(value, refs, cls) {
   if (!id) return null;
   const a = refs.assets?.[id];
   if (!a) return el('div', { class: `${cls} img-pending`, 'data-asset-pending': id }, 'Image en cours de traitement…');
-  return el('img', { class: cls, src: a.url, alt: value.alt || a.alt || '', width: a.width, height: a.height, loading: 'lazy' });
+  const img = el('img', { class: cls, src: a.url, alt: value.alt || a.alt || '', width: a.width, height: a.height, loading: 'lazy' });
+  const sources = (a.variants || []).filter(v => v.size < a.size)
+    .sort((x, y) => x.size - y.size)
+    .map(v => el('source', { type: v.mime, srcset: v.url, width: v.width, height: v.height }));
+  return sources.length ? el('picture', {}, sources, img) : img;
 }
 
 const renderers = {

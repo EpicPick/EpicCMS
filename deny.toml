@@ -5,6 +5,12 @@ ignore = [
 ]
 
 [licenses]
+exceptions = [
+    { crate = "rav1e", allow = ["BSD-2-Clause"] },
+    { crate = "av1-grain", allow = ["BSD-2-Clause"] },
+    { crate = "v_frame", allow = ["BSD-2-Clause"] },
+    { crate = "libfuzzer-sys", allow = ["NCSA"] },
+]
 allow = [
     "Apache-2.0", "BSD-3-Clause", "BSL-1.0", "CDLA-Permissive-2.0",
     "ISC", "MIT", "Unicode-3.0", "Zlib",

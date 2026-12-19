@@ -48,6 +48,7 @@ smoke down -v  # supprime uniquement les volumes jetables de ce projet
 | `EPICCMS_METRICS_TOKEN` | Protège `/metrics` (Prometheus) |
 | `EPICCMS_RATE_DELIVERY`, `_MANAGEMENT`, `_MCP` (req/s), `_LOGIN` (req/min) | Limites de débit par jeton/IP |
 | `EPICCMS_MAX_UPLOAD_BYTES` | Taille maximale d'un média (défaut 20 Mo) |
+| `EPICCMS_IMAGE_MAX_SIDE` | Grand côté des [variantes d’image](../api/images.md) générées par le worker (1 à 2 048 px, défaut 1 600) |
 | `EPICCMS_SESSION_TTL_HOURS`, `EPICCMS_PREVIEW_TTL_MINUTES`, `EPICCMS_APPROVAL_TTL_HOURS` | Durées de vie |
 
 ## Santé et observabilité

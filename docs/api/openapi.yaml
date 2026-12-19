@@ -537,14 +537,22 @@ paths:
         - {name: id, in: path, required: true, schema: {type: string}}
       responses: {"200": {description: OK}, "4XX": {$ref: "#/components/responses/Problem"}}
   /api/v1/spaces/{space}/assets/{id}/content:
+    get:
+      summary: Read the original or an available image variant
+      x-required-scope: "assets:read"
+      parameters:
+        - {name: space, in: path, required: true, schema: {type: string}}
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+        - {name: format, in: query, schema: {type: string, enum: [avif, webp]}}
+      responses: {"200": {description: Asset bytes}, "4XX": {$ref: "#/components/responses/Problem"}}
     put:
       summary: "PUT /spaces/{space}/assets/{id}/content"
       x-required-scope: "one-time upload ticket (X-Upload-Token)"
       parameters:
         - {name: space, in: path, required: true, schema: {type: string}}
         - {name: id, in: path, required: true, schema: {type: string}}
-      requestBody: {content: {application/json: {schema: {type: object}}}}
-      responses: {"200": {description: OK}, "4XX": {$ref: "#/components/responses/Problem"}}
+      requestBody: {required: true, content: {application/octet-stream: {schema: {type: string, format: binary}}}}
+      responses: {"204": {description: Uploaded}, "4XX": {$ref: "#/components/responses/Problem"}}
   /api/v1/spaces/{space}/assets/{id}/complete:
     post:
       summary: "POST /spaces/{space}/assets/{id}/complete"
@@ -746,16 +754,22 @@ paths:
   /delivery/v1/{space}/assets/{id}:
     get:
       summary: "Asset bytes: public only if referenced by published content, or signed (?exp&sig)."
-      security: [{bearer: []}]
+      security: []
       parameters:
+        - {name: format, in: query, schema: {type: string, enum: [avif, webp]}}
+        - {name: exp, in: query, schema: {type: integer}}
+        - {name: sig, in: query, schema: {type: string}}
         - {name: space, in: path, required: true, schema: {type: string}}
         - {name: id, in: path, required: true, schema: {type: string}}
       responses: {"200": {description: OK}, "304": {description: Not modified}, "4XX": {$ref: "#/components/responses/Problem"}}
   /delivery/v1/{space}/assets/{id}/{filename}:
     get:
       summary: "Same, with a readable file name."
-      security: [{bearer: []}]
+      security: []
       parameters:
+        - {name: format, in: query, schema: {type: string, enum: [avif, webp]}}
+        - {name: exp, in: query, schema: {type: integer}}
+        - {name: sig, in: query, schema: {type: string}}
         - {name: space, in: path, required: true, schema: {type: string}}
         - {name: id, in: path, required: true, schema: {type: string}}
         - {name: filename, in: path, required: true, schema: {type: string}}

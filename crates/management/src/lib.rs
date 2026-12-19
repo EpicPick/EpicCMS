@@ -882,13 +882,19 @@ async fn get_asset(
     Ok(Json(assets::get(&s.app, &access, id).await?))
 }
 
+#[derive(Deserialize)]
+struct AssetFormat {
+    format: Option<String>,
+}
+
 async fn asset_content(
     State(s): State<ApiState>,
     auth: Auth,
     Path((space, id)): Path<(String, Uuid)>,
+    Query(q): Query<AssetFormat>,
 ) -> R<Response> {
     let access = s.app.access(&auth.actor, &space).await?;
-    let (bytes, mime, _name) = assets::bytes(&s.app, &access, id).await?;
+    let (bytes, mime, _name) = assets::bytes(&s.app, &access, id, q.format.as_deref()).await?;
     Ok((
         [
             (header::CONTENT_TYPE, mime),

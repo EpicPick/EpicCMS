@@ -228,6 +228,9 @@ kbd { font-family: var(--ec-font-mono); font-size: 11px; padding: 1px 5px; borde
   padding-bottom: var(--ec-sp-5);
 }
 .schedule-body .btn { justify-self: end; }
+.image-formats { display: grid; gap: var(--ec-sp-2); margin-block: var(--ec-sp-4); }
+.image-formats a { padding: var(--ec-sp-2); background: var(--ec-surface-2); border-radius: var(--ec-radius-sm); flex-wrap: wrap; }
+.image-formats a:hover { background: var(--ec-accent-soft); }
 .dialog-foot { padding: var(--ec-sp-4) var(--ec-sp-6) var(--ec-sp-5); display: flex; justify-content: flex-end; gap: var(--ec-sp-2); }
 .empty { text-align: center; padding: var(--ec-sp-8) var(--ec-sp-6); color: var(--ec-text-muted); }
 .empty-art { width: 64px; height: 64px; margin: 0 auto var(--ec-sp-3); border-radius: 18px; background: repeating-linear-gradient(135deg, var(--ec-accent-soft) 0 6px, transparent 6px 12px); border: 1px dashed var(--ec-accent); }

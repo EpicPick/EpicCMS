@@ -263,6 +263,7 @@ pub async fn build_content(
             references.assets.insert(
                 a.id,
                 DeliveryAsset {
+                    variants: crate::assets::variants::links(&a, &url),
                     id: a.id,
                     url,
                     filename: a.filename,
@@ -472,6 +473,7 @@ pub async fn asset(
     space_ref: &str,
     id: Uuid,
     signature: Option<(i64, String)>,
+    format: Option<&str>,
 ) -> AppResult<AssetBytes> {
     let space = app.cached_space(space_ref).await?;
     let a = asset_repo::find(&app.db, space.id, id)
@@ -485,6 +487,7 @@ pub async fn asset(
     if !signed && !public {
         return Err(AppError::not_found("asset"));
     }
+    let a = crate::assets::variants::select(a, format)?;
     let bytes = app.storage.get(&a.object_key).await?;
     Ok(AssetBytes {
         bytes,

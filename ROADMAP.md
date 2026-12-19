@@ -86,7 +86,7 @@ exécution réelle des tests correspondants.
 | # | Tâche | Statut |
 |---|---|---|
 | 4.1 | [Publication programmée par langue et révision](docs/api/publication.md) | ✅ |
-| 4.2 | Dérivés médias WebP/AVIF | ⏭️ |
+| 4.2 | [Dérivés médias WebP/AVIF](docs/api/images.md) | ✅ |
 | 4.3 | Import Storyblok | ⏭️ |
 | 4.4 | Workflows personnalisés, OIDC, RLS PostgreSQL | ⏭️ |
 | 4.5 | OAuth 2.1 pour MCP | ⏭️ |

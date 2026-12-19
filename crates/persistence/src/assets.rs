@@ -19,6 +19,7 @@ pub struct AssetRow {
     pub sha256: Option<String>,
     pub width: Option<i32>,
     pub height: Option<i32>,
+    pub variants: Option<Value>,
     pub alt: Value,
     pub attribution: Option<String>,
     pub status: String,
@@ -29,7 +30,45 @@ pub struct AssetRow {
 }
 
 const COLS: &str = "id, space_id, folder_id, object_key, filename, declared_mime, mime, size_bytes, max_bytes, sha256, \
-    width, height, alt, attribution, status, rejection_reason, upload_expires_at, created_at, updated_at";
+    width, height, variants, alt, attribution, status, rejection_reason, upload_expires_at, created_at, updated_at";
+
+/// Lease one image without holding a connection while encoding. A crashed
+/// worker's lease expires and the next attempt can reuse the same objects.
+pub async fn claim_image<'e>(
+    db: impl PgExecutor<'e>,
+    lease: Uuid,
+) -> Result<Option<AssetRow>, sqlx::Error> {
+    sqlx::query_as(crate::sql!(
+        "UPDATE assets SET variant_lease=$1, variant_retry_at=now()+interval '10 minutes'
+         WHERE (space_id,id) IN (
+            SELECT a.space_id,a.id FROM assets a JOIN spaces s ON s.id=a.space_id
+            WHERE s.archived_at IS NULL AND a.status='ready' AND a.mime IN ('image/jpeg','image/png')
+              AND a.variants IS NULL AND (a.variant_retry_at IS NULL OR a.variant_retry_at<=now())
+            ORDER BY a.variant_retry_at NULLS FIRST,a.created_at LIMIT 1 FOR UPDATE OF a SKIP LOCKED
+         ) RETURNING {COLS}"
+    )).bind(lease).fetch_optional(db).await
+}
+
+pub async fn finish_image<'e>(
+    db: impl PgExecutor<'e>,
+    space: Uuid,
+    id: Uuid,
+    lease: Uuid,
+    variants: Value,
+) -> Result<bool, sqlx::Error> {
+    Ok(sqlx::query(
+        "UPDATE assets SET variants=$4, variant_lease=NULL, variant_retry_at=NULL
+        WHERE space_id=$1 AND id=$2 AND variant_lease=$3 AND status='ready'",
+    )
+    .bind(space)
+    .bind(id)
+    .bind(lease)
+    .bind(variants)
+    .execute(db)
+    .await?
+    .rows_affected()
+        == 1)
+}
 
 #[allow(clippy::too_many_arguments)]
 pub async fn insert_pending<'e>(

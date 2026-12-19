@@ -12,16 +12,18 @@ pub mod events {
     pub const CONTENT_UNPUBLISHED: &str = "content.unpublished";
     pub const CONTENT_ARCHIVED: &str = "content.archived";
     pub const ASSET_READY: &str = "asset.ready";
+    pub const ASSET_VARIANTS_READY: &str = "asset.variants_ready";
     pub const ASSET_ARCHIVED: &str = "asset.archived";
     pub const COMPONENT_CHANGED: &str = "component.changed";
     pub const PUBLICATION_REQUESTED: &str = "publication.requested";
-    pub const ALL: [&str; 9] = [
+    pub const ALL: [&str; 10] = [
         CONTENT_CREATED,
         CONTENT_SAVED,
         CONTENT_PUBLISHED,
         CONTENT_UNPUBLISHED,
         CONTENT_ARCHIVED,
         ASSET_READY,
+        ASSET_VARIANTS_READY,
         ASSET_ARCHIVED,
         COMPONENT_CHANGED,
         PUBLICATION_REQUESTED,

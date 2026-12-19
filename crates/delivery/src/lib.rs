@@ -237,6 +237,7 @@ async fn redirects(
 
 #[derive(Deserialize, Default)]
 struct SigQuery {
+    format: Option<String>,
     exp: Option<i64>,
     sig: Option<String>,
 }
@@ -267,7 +268,7 @@ async fn serve_asset(
     q: SigQuery,
 ) -> R<Response> {
     let sig = q.exp.zip(q.sig);
-    let a = delivery::asset(&app, &space, id, sig).await?;
+    let a = delivery::asset(&app, &space, id, sig, q.format.as_deref()).await?;
     if headers
         .get(header::IF_NONE_MATCH)
         .and_then(|v| v.to_str().ok())

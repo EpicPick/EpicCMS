@@ -47,10 +47,31 @@ pub fn backoff_secs(attempts: i32) -> i64 {
 }
 
 /// Runs until `shutdown` turns true.
-pub async fn run(app: App, cfg: WorkerConfig, mut shutdown: watch::Receiver<bool>) {
+pub async fn run(app: App, cfg: WorkerConfig, shutdown: watch::Receiver<bool>) {
+    tokio::join!(
+        images(&app, cfg.poll_interval, shutdown.clone()),
+        events_loop(&app, &cfg, shutdown)
+    );
+}
+
+async fn images(app: &App, interval: Duration, mut shutdown: watch::Receiver<bool>) {
+    while !*shutdown.borrow() {
+        match epiccms_application::assets::variants::process_one(app).await {
+            Ok(true) => continue,
+            Ok(false) => {}
+            Err(e) => tracing::warn!(code = e.code(), "image processing deferred"),
+        }
+        tokio::select! {
+            _=tokio::time::sleep(interval)=>{},
+            changed=shutdown.changed()=>if changed.is_err(){return},
+        }
+    }
+}
+
+async fn events_loop(app: &App, cfg: &WorkerConfig, mut shutdown: watch::Receiver<bool>) {
     tracing::info!("worker started");
     loop {
-        match tick(&app, &cfg).await {
+        match tick(app, cfg).await {
             Ok(s) if s.events + s.deliveries_ok + s.deliveries_failed > 0 => {
                 tracing::debug!(?s, "worker tick")
             }
