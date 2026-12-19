@@ -60,6 +60,7 @@ pub struct Model {
     pub content_id: Uuid,
     pub locale: RwSignal<String>,
     pub meta: RwSignal<Option<ContentDto>>,
+    pub workflow: RwSignal<Workflow>,
     pub doc: RwSignal<Option<Document>>,
     pub version: RwSignal<i32>,
     pub status: RwSignal<SaveStatus>,
@@ -82,6 +83,7 @@ impl Model {
             content_id,
             locale: RwSignal::new(locale),
             meta: RwSignal::new(None),
+            workflow: RwSignal::new(Workflow::default()),
             doc: RwSignal::new(None),
             version: RwSignal::new(0),
             status: RwSignal::new(SaveStatus::Saved),
@@ -107,10 +109,20 @@ impl Model {
             .with_value(|s| s.scopes.iter().any(|x| x == scope))
     }
 
+    pub fn validated(&self) -> bool {
+        self.meta.with(|m| {
+            m.as_ref().is_some_and(|c| {
+                c.locale == self.locale.get()
+                    && (self.workflow.with(|w| w.steps.is_empty()) || c.workflow_state == "ready")
+            })
+        })
+    }
+
     /// Loads content, schemas (every version used by the document) and resets the model.
     pub async fn load(self) -> Result<(), api::ApiError> {
         let slug = self.slug();
         let locale = self.locale.get_untracked();
+        let workflow: Workflow = api::get(&format!("spaces/{slug}/workflow")).await?;
         let content: ContentDto = api::get(&format!(
             "spaces/{slug}/contents/{}?locale={}",
             self.content_id,
@@ -155,6 +167,10 @@ impl Model {
                 }
             }
         }
+        if self.locale.get_untracked() != locale {
+            return Ok(());
+        }
+        self.workflow.set(workflow);
         self.registry.set(reg);
         self.components.set(comps);
         self.version.set(content.version);
@@ -370,6 +386,9 @@ impl Model {
                     me.meta.update(|m| {
                         if let Some(m) = m {
                             m.version = res.version;
+                            if res.changed {
+                                m.workflow_state = "draft".into();
+                            }
                             if m.published_version.is_some() {
                                 m.state = if m.published_version == Some(res.version) {
                                     "published".into()

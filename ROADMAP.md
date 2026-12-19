@@ -90,7 +90,7 @@ exécution réelle des tests correspondants.
 | 4.3 | [Import Storyblok V1](docs/api/storyblok.md) : JSON/ZIP local, simulation et création de brouillons | ✅ |
 | 4.3a | [Storyblok V2](docs/api/storyblok.md) : connexion API et récupération des médias publics référencés | ✅ |
 | 4.3b | [Storyblok V3](docs/api/storyblok.md) : synchronisation manuelle par traduction et adaptateur de rendu JS | ✅ |
-| 4.4 | Workflows éditoriaux par espace : étapes, transitions par rôle et validation avant publication | ⏭️ |
+| 4.4 | [Circuits éditoriaux par espace](docs/api/workflow.md) : étapes, transitions par rôle et validation avant publication | ✅ |
 | 4.4a | Collaboration : assignations, commentaires, demandes de correction, notifications et historique des décisions | ⏭️ |
 | 4.4b | Vue Kanban des contenus par étape, avec navigation au clavier | ⏭️ |
 | 4.4c | Authentification unique (SSO) avec OIDC optionnel | ⏭️ |

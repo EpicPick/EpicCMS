@@ -131,11 +131,11 @@ pub fn Schedule(model: Model) -> impl IntoView {
                         }
                         Some(Ok(None)) => view! {
                             <p>{move || format!("Révision {} · {}",model.version.get(),model.locale.get())}</p>
-                            <p class="help">"Seule cette révision sera publiée. Les modifications suivantes resteront en brouillon."</p>
+                            <p class="help">{move || if model.workflow.with(|w|w.steps.is_empty()){"Seule cette révision sera publiée. Les modifications suivantes resteront en brouillon."}else{"La révision doit rester validée et courante jusqu’à la publication. Toute nouvelle révision fera échouer cette programmation."}}</p>
                             <div class="field"><label class="label" for="publish-at">"Date et heure locales"</label>
                                 <input class="input" type="datetime-local" id="publish-at" prop:value=move || date.get() on:input=move |ev| date.set(event_target_value(&ev))/>
                             </div>
-                            <button class="btn btn-primary" on:click=submit disabled=move || busy.get() || date.get().is_empty() || model.status.get()!=SaveStatus::Saved || model.meta.with(|m|m.as_ref().is_none_or(|m|m.published_version==Some(model.version.get())))>"Confirmer la programmation"</button>
+                            <button class="btn btn-primary" on:click=submit disabled=move || !model.validated() || busy.get() || date.get().is_empty() || model.status.get()!=SaveStatus::Saved || model.meta.with(|m|m.as_ref().is_none_or(|m|m.published_version==Some(model.version.get())))>"Confirmer la programmation"</button>
                         }.into_any(),
                     }}
                 </div>

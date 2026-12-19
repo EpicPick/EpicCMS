@@ -70,8 +70,10 @@ pub async fn request(
         },
     )
     .await?;
-    content_repo::set_workflow_state(&mut *tx, access.id(), req.content_id, &locale, "ready")
-        .await?;
+    if !crate::editorial::enabled(&mut tx, access.id()).await? {
+        content_repo::set_workflow_state(&mut *tx, access.id(), req.content_id, &locale, "ready")
+            .await?;
+    }
     audit::record(
         &mut *tx,
         actor,

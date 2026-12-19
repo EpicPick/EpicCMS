@@ -13,6 +13,7 @@ pub mod auth;
 pub mod cache;
 pub mod contents;
 pub mod delivery;
+pub mod editorial;
 pub mod error;
 pub mod exchange;
 pub mod folders;

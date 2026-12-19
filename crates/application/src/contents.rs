@@ -597,6 +597,11 @@ pub async fn update_meta(
         changes.insert("path".into(), json!(path));
     }
     if let Some(ws) = &req.workflow_state {
+        if crate::editorial::enabled(&mut tx, access.id()).await? {
+            return Err(AppError::conflict(
+                "Utilisez les transitions du circuit de validation.",
+            ));
+        }
         if !["draft", "ready"].contains(&ws.as_str()) {
             return Err(AppError::invalid(
                 "/workflowState",
@@ -1049,6 +1054,7 @@ async fn publish_locked(
     let rev = repo::find_revision_by_number(&mut *tx, access.id(), id, locale, revision)
         .await?
         .ok_or_else(|| AppError::not_found("revision"))?;
+    crate::editorial::check_publish(tx, access.id(), &loc, rev.id).await?;
     let mut approval: Option<Uuid> = None;
     if actor.is_agent() && policy == AgentPublishPolicy::ApprovalRequired {
         approval =
@@ -1104,7 +1110,7 @@ async fn publish_locked(
     Ok(generation)
 }
 
-async fn validate_publication(
+pub(crate) async fn validate_publication(
     app: &App,
     db: &mut sqlx::PgConnection,
     space: Uuid,

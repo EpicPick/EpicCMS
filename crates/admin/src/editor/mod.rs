@@ -6,6 +6,7 @@ pub mod model;
 pub mod preview;
 mod schedule;
 pub mod tree;
+mod workflow;
 
 use crate::api;
 use crate::state::state;
@@ -220,12 +221,13 @@ pub fn Editor() -> impl IntoView {
                 {if can_publish { view! {
                     <schedule::Schedule model=model/>
                     <button class="btn btn-success" data-testid="publish" on:click=publish
-                        disabled=move || model.status.get() != SaveStatus::Saved || model.meta.with(|m| m.as_ref().is_some_and(|m| m.published_version == Some(model.version.get())))>
+                        disabled=move || !model.validated() || model.status.get() != SaveStatus::Saved || model.meta.with(|m| m.as_ref().is_some_and(|m| m.published_version == Some(model.version.get())))>
                         {move || format!("Publier rév. {}", model.version.get())}</button>
                 }.into_any() } else { view! {
-                    <button class="btn btn-primary" on:click=request_review disabled=move || model.status.get() != SaveStatus::Saved>"Demander la publication"</button>
+                    <button class="btn btn-primary" on:click=request_review disabled=move || !model.validated() || model.status.get() != SaveStatus::Saved>"Demander la publication"</button>
                 }.into_any() }}
             </div>
+            <workflow::ReviewBar model=model/>
             {move || match model.status.get() {
                 SaveStatus::Conflict(v) => view! {
                     <div class="banner banner-warn" role="alert" style="border-radius:0" data-testid="conflict-banner">

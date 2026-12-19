@@ -139,7 +139,11 @@ de sauvegarde. Un message de révision ne prouve jamais l’origine d’une modi
 La synchronisation reste manuelle et facultative. L’adaptateur JS est un exemple
 à copier dans le site ; le Preview Bridge reste le seul SDK de référence.
 
-Restent à réaliser : workflows personnalisés,
+Les [circuits de validation](../api/workflow.md) sont linéaires et facultatifs.
+Leur version est contrôlée à chaque transition, avec la révision de la traduction.
+La publication immédiate et le worker vérifient la même condition sous verrou.
+
+Restent à réaliser : collaboration éditoriale, Kanban,
 RLS PostgreSQL (défense en profondeur à valider), OIDC.
 
 ## 3. Dépendances et justification

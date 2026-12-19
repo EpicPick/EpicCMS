@@ -4,6 +4,33 @@ use serde_json::Value;
 use sqlx::{FromRow, PgExecutor};
 use uuid::Uuid;
 
+pub async fn editorial<'e>(
+    db: impl PgExecutor<'e>,
+    space: Uuid,
+    exclusive: bool,
+) -> Result<(i32, Value), sqlx::Error> {
+    // Publishing already holds the locale lock. Never wait for a settings
+    // transaction which might itself need that locale to reset its state.
+    let query = if exclusive {
+        "SELECT editorial_version, editorial_steps FROM spaces WHERE id=$1 FOR UPDATE"
+    } else {
+        "SELECT editorial_version, editorial_steps FROM spaces WHERE id=$1 FOR KEY SHARE NOWAIT"
+    };
+    sqlx::query_as(query).bind(space).fetch_one(db).await
+}
+
+pub async fn replace_editorial(
+    tx: &mut crate::Tx<'_>,
+    space: Uuid,
+    steps: Value,
+) -> Result<i32, sqlx::Error> {
+    let version=sqlx::query_scalar("UPDATE spaces SET editorial_steps=$2,editorial_version=editorial_version+1 WHERE id=$1 RETURNING editorial_version")
+        .bind(space).bind(steps).fetch_one(&mut **tx).await?;
+    sqlx::query("UPDATE content_locales SET workflow_state='draft' WHERE space_id=$1 AND workflow_state<>'draft'")
+        .bind(space).execute(&mut **tx).await?;
+    Ok(version)
+}
+
 #[derive(Debug, Clone, FromRow)]
 pub struct IdempotencyRow {
     pub request_hash: String,

@@ -103,6 +103,14 @@ pub fn router(state: ApiState) -> Router {
         )
         .route("/spaces/{space}/contents/{id}/publish", post(publish))
         .route(
+            "/spaces/{space}/workflow",
+            get(get_workflow).post(configure_workflow),
+        )
+        .route(
+            "/spaces/{space}/contents/{id}/transitions",
+            post(transition),
+        )
+        .route(
             "/spaces/{space}/contents/{id}/schedule",
             get(schedule).post(schedule_publish),
         )
@@ -683,6 +691,37 @@ async fn compare_revisions(
     let access = s.app.access(&auth.actor, &space).await?;
     Ok(Json(
         contents::compare(&s.app, &access, id, q.locale.as_deref(), q.from, q.to).await?,
+    ))
+}
+
+async fn get_workflow(
+    State(s): State<ApiState>,
+    auth: Auth,
+    Path(space): Path<String>,
+) -> R<Json<Workflow>> {
+    let access = s.app.access(&auth.actor, &space).await?;
+    Ok(Json(appl::editorial::get(&s.app, &access).await?))
+}
+async fn configure_workflow(
+    State(s): State<ApiState>,
+    auth: Auth,
+    Path(space): Path<String>,
+    Json(req): Json<Workflow>,
+) -> R<Json<Workflow>> {
+    let access = s.app.access(&auth.actor, &space).await?;
+    Ok(Json(
+        appl::editorial::configure(&s.app, &auth.actor, &access, req).await?,
+    ))
+}
+async fn transition(
+    State(s): State<ApiState>,
+    auth: Auth,
+    Path((space, id)): Path<(String, Uuid)>,
+    Json(req): Json<TransitionRequest>,
+) -> R<Json<ContentDto>> {
+    let access = s.app.access(&auth.actor, &space).await?;
+    Ok(Json(
+        appl::editorial::transition(&s.app, &auth.actor, &access, id, req).await?,
     ))
 }
 

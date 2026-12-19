@@ -10,6 +10,10 @@ les modifications enregistrées dans la révision 8 restent privées. Une public
 ou dépublication manuelle réussie annule la programmation de la langue concernée.
 L’archivage du contenu retire toutes ses programmations.
 
+Avec un [circuit de validation](workflow.md) actif, la révision programmée doit
+rester courante et validée dans cette langue jusqu’à l’exécution. Une nouvelle
+révision rend la programmation précédente inéligible.
+
 Dans la Delivery API, `name` reprend le titre de la traduction publiée ou son
 chemin en l’absence de titre. Le nom interne de l’éditeur peut suivre un brouillon
 plus récent. La nouvelle version utilise des clés de cache Redis distinctes ;

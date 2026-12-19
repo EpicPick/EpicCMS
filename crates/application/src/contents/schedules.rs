@@ -53,6 +53,7 @@ pub async fn create(
         .await?
         .ok_or_else(|| AppError::not_found("content"))?;
     check_expected(Some(req.revision), &loc)?;
+    crate::editorial::check_publish(&mut tx, space, &loc, loc.draft_revision_id).await?;
     if loc.archived || loc.published_version.is_some_and(|v| v >= req.revision) {
         return Err(AppError::conflict("a new, active draft is required"));
     }

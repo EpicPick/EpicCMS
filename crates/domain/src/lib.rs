@@ -15,6 +15,7 @@ pub mod richtext;
 pub mod schema;
 pub mod storyblok;
 pub mod text;
+pub mod workflow;
 
 pub use document::{Block, Document, Seo, ValidationIssue};
 pub use schema::{ComponentKind, ComponentSchema, FieldDef, FieldKind};

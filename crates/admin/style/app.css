@@ -235,6 +235,10 @@ kbd { font-family: var(--ec-font-mono); font-size: 11px; padding: 1px 5px; borde
 .sb-import label.row .input { width: min(45%, 320px); }
 .sb-import h3 { margin-top: var(--ec-sp-3); }
 .sb-import > a { justify-self: start; }
+.workflow-settings, .workflow-step { display: grid; gap: var(--ec-sp-3); }
+.workflow-step { min-width: 0; border: 1px solid var(--ec-border); padding: var(--ec-sp-4); }
+.workflow-step legend { padding: 0 var(--ec-sp-2); font-weight: 600; }
+.workflow-bar { padding: var(--ec-sp-2) var(--ec-sp-4); border-bottom: 1px solid var(--ec-border); background: var(--ec-surface); flex: none; }
 .dialog-foot { padding: var(--ec-sp-4) var(--ec-sp-6) var(--ec-sp-5); display: flex; justify-content: flex-end; gap: var(--ec-sp-2); }
 .empty { text-align: center; padding: var(--ec-sp-8) var(--ec-sp-6); color: var(--ec-text-muted); }
 .empty-art { width: 64px; height: 64px; margin: 0 auto var(--ec-sp-3); border-radius: 18px; background: repeating-linear-gradient(135deg, var(--ec-accent-soft) 0 6px, transparent 6px 12px); border: 1px dashed var(--ec-accent); }

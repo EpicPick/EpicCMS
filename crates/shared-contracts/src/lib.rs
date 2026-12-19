@@ -12,7 +12,18 @@ pub use epiccms_domain::ops::{NewBlock, Operation};
 pub use epiccms_domain::schema::{
     ComponentKind, ComponentSchema, FieldDef, FieldKind, SchemaChange,
 };
+pub use epiccms_domain::workflow::{Step as WorkflowStep, Workflow};
 pub use epiccms_domain::{Document, Seo, ValidationIssue};
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct TransitionRequest {
+    pub locale: String,
+    pub expected_version: i32,
+    pub workflow_version: i32,
+    pub from: String,
+    pub to: String,
+}
 
 use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
