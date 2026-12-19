@@ -7,6 +7,7 @@
 
 pub mod preview;
 
+pub use epiccms_domain::compatibility::SiteBlocks;
 pub use epiccms_domain::diff::DocumentDiff;
 pub use epiccms_domain::library::Organization;
 pub use epiccms_domain::ops::{NewBlock, Operation};
@@ -107,6 +108,8 @@ pub struct OrganizationDto {
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 #[serde(rename_all = "camelCase")]
 pub struct SpaceDto {
+    #[serde(default)]
+    pub site_blocks: Option<SiteBlocks>,
     pub id: Uuid,
     pub organization_id: Uuid,
     pub slug: String,
@@ -226,12 +229,22 @@ pub struct CreateSpaceRequest {
 #[derive(Debug, Clone, Serialize, Deserialize, Default)]
 #[serde(rename_all = "camelCase")]
 pub struct UpdateSpaceRequest {
+    #[serde(
+        default,
+        with = "double_option",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub site_blocks: Option<Option<SiteBlocks>>,
     pub name: Option<String>,
     pub locales: Option<Vec<String>>,
     pub default_locale: Option<String>,
     pub locale_fallbacks: Option<BTreeMap<String, String>>,
     /// `Some(None)` clears the preview URL.
-    #[serde(default, with = "double_option")]
+    #[serde(
+        default,
+        with = "double_option",
+        skip_serializing_if = "Option::is_none"
+    )]
     pub preview_url: Option<Option<String>>,
     pub preview_origins: Option<Vec<String>>,
     pub agent_publish_policy: Option<String>,
@@ -463,6 +476,8 @@ pub struct UpdateFolderRequest {
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 #[serde(rename_all = "camelCase")]
 pub struct ContentSummaryDto {
+    #[serde(default)]
+    pub block_versions: SiteBlocks,
     pub id: Uuid,
     pub name: String,
     #[serde(rename = "type")]

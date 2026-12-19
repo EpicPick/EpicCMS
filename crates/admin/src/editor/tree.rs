@@ -316,7 +316,7 @@ fn AddBlockDialog(
     let query = RwSignal::new(String::new());
     let folder_filter = RwSignal::new(None::<String>);
     let focused = RwSignal::new(None::<String>);
-    let options: Vec<ComponentDto> = model.components.with_untracked(|cs| {
+    let mut options: Vec<ComponentDto> = model.components.with_untracked(|cs| {
         cs.iter()
             .filter(|c| {
                 c.kind == ComponentKind::Nested.as_str()
@@ -325,6 +325,9 @@ fn AddBlockDialog(
             .cloned()
             .collect()
     });
+    let before = options.len();
+    options.retain(|c| model.supports(&c.key, c.latest_version));
+    let hidden = before - options.len();
     let folders = crate::library::group(&options);
     let preview_origin = model.space.with_value(|s| {
         let origin = s
@@ -339,6 +342,12 @@ fn AddBlockDialog(
     let close = Callback::new(move |_| ui.add_target.set(None));
     let field2 = field.clone();
     let add = move |key: String| {
+        if !model.components.with_untracked(|cs| {
+            cs.iter()
+                .any(|c| c.key == key && model.supports(&key, c.latest_version))
+        }) {
+            return;
+        }
         let op = Operation::AddBlock {
             parent_id: parent,
             field: field2.clone(),
@@ -372,6 +381,7 @@ fn AddBlockDialog(
                     }}).collect::<Vec<_>>()}
                 </nav>
                 <div class="bp-main">
+                    {(hidden>0).then(||view!{<span class="help">{format!("{hidden} bloc(s) masqué(s) : absents ou incompatibles avec le site.")}</span>})}
                     <div class="search"><Icon name="search" class="nav-icon"/>
                         <input class="input" placeholder="Rechercher : tarifs, équipe, vidéo…" aria-label="Rechercher un bloc" autofocus prop:value=move || query.get() on:input=move |ev| query.set(event_target_value(&ev))/></div>
                     <div class="bp-scroll">

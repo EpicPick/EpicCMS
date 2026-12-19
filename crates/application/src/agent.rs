@@ -381,7 +381,14 @@ async fn check_document(
     reg: &Registry,
     doc: &Document,
 ) -> AppResult<Vec<String>> {
-    let (blocking, completeness, _) = validate_full(app, access.id(), reg, doc).await?;
+    let (mut blocking, completeness, refs) = validate_full(app, access.id(), reg, doc).await?;
+    if let Some(site) = &access.space.site_blocks {
+        blocking.extend(epiccms_domain::compatibility::issues(
+            site,
+            &doc.component,
+            &refs,
+        ));
+    }
     if !blocking.is_empty() {
         return Err(AppError::Validation(blocking));
     }
@@ -1033,6 +1040,13 @@ pub async fn chat(
                 .block_id
                 .map(|b| format!(", selected block {b}"))
                 .unwrap_or_default()
+        );
+    }
+    if let Some(site) = &access.space.site_blocks {
+        context_line.push_str(&format!("\nThe connected site renders ONLY these nested blocks and schema versions: {}. Use list_components to check latest versions. Include children (cards needs card, faq needs faq_item). propose_site needs hero and link_item. Explain missing renderers and suggest supported alternatives; never claim an unsupported block will display.",serde_json::json!(site.0)));
+    } else {
+        context_line.push_str(
+            "\nSite block support is unknown. Do not promise that the client site renders the kit.",
         );
     }
     let previous = if let Some(id) = req.previous_site {

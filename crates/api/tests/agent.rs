@@ -641,4 +641,21 @@ async fn simulated_epic_end_to_end(pool: sqlx::PgPool) {
         .await;
     assert_eq!(r["plan"]["actions"][0]["kind"], "create_translation");
     assert_eq!(r["plan"]["actions"][0]["locale"], "en-GB");
+    // The parent grid is implemented but its nested cards are missing.
+    admin
+        .ok(
+            Method::PATCH,
+            "/api/v1/spaces/alpha",
+            json!({"siteBlocks":{"hero":[1],"cards":[1]}}),
+        )
+        .await;
+    let response = admin
+        .post(
+            chat,
+            say("Crée une page Services (menuiserie, restauration, agencement)"),
+        )
+        .await;
+    let result = response.json::<Value>().await.unwrap();
+    assert!(result["plan"].is_null());
+    assert_eq!(count(&env, "alpha").await, 1);
 }

@@ -10,3 +10,49 @@
    `onInit(ctx)` → `ctx.fetchDraft()` (Preview API, jeton transmis par postMessage, jamais dans l'URL) ;
    `onContentUpdated(doc)` pour le rendu incrémental, ou `incremental:false` + re-rendu après `saved:true`.
 5. Exemples : `examples/demo-site` (JS natif, incrémental), `examples/demo-ssr` (Node SSR, rechargement contrôlé).
+
+## Déclarer les blocs pris en charge
+
+Le site déclare les blocs imbriqués qu’il sait rendre et les **versions exactes** de leur
+schéma. Les types de contenu (page, article…) ne sont pas contrôlés.
+
+```js
+import { createEpicCMS } from '<CMS>/sdk/preview-bridge.js';
+const site = createEpicCMS({
+  space: 'atelier',
+  components: { hero: renderHero, cards: renderCards, card: renderCard },
+  versions: { hero: [1, 2] },          // par défaut : [1]
+});
+site.supports('hero', 2);              // true
+site.preview({ cmsOrigin: '<CMS>', incremental: true, onInit, onContentUpdated });
+```
+
+La déclaration est dérivée du registre de rendu : un bloc absent du registre n’est jamais
+annoncé. `createBridge({ space, siteBlocks })` reste possible sans registre.
+
+- **Aperçu** : `bridge_ready` transmet `space` et `siteBlocks`. L’éditeur refuse un site qui
+  annonce un autre espace, signale les blocs non pris en charge et masque les blocs
+  incompatibles dans l’ajout de bloc. Une déclaration détectée n’est pas enregistrée
+  automatiquement.
+- **Paramètres → Aperçu → Compatibilité du site** : « Détecter les blocs du site » charge
+  l’URL d’aperçu dans une iframe cachée, sans jeton de preview, et lit uniquement
+  `bridge_ready`. La personne relit puis applique la déclaration (`PATCH /api/v1/spaces/{space}`
+  avec `siteBlocks`, droit `settings:write`, audité). Le rapport liste les brouillons concernés.
+- **Effets d’une déclaration enregistrée** : la publication (humaine, API ou Epic) est refusée
+  en 422 avec `unsupported_block` ou `unsupported_block_version` ; Epic ne propose que des
+  blocs pris en charge ; `list_components` (MCP) indique `siteSupported`.
+- **Valeurs** : `null` = compatibilité inconnue (aucun contrôle) ; `{}` = aucun bloc rendu.
+  Modifier l’URL d’aperçu efface la déclaration, qui doit être redétectée.
+
+### Vérifier en CI
+
+```powershell
+$env:EPICCMS_URL='https://cms.example.org'; $env:EPICCMS_SPACE='atelier'; $env:EPICCMS_TOKEN='<jeton lecture>'
+npx epiccms check blocs.json
+```
+
+`check` (paquet `@epiccms/preview-bridge`) compare un fichier de déclaration (ou, à défaut,
+celle enregistrée dans l’espace) aux composants et à tous les brouillons, toutes langues.
+Code de sortie : 0 compatible, 1 bloc ou brouillon incompatible, 2 erreur. Le jeton n’est lu
+que dans l’environnement et n’est jamais affiché.
+

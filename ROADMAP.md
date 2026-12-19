@@ -121,6 +121,7 @@ Le [serveur MCP](docs/adr/ADR-001-EpicCMS.md#7-serveur-mcp-natif) permet déjà 
 
 | ID | Travail à réaliser | Statut |
 |---|---|---|
+| F8 | [Compatibilité des blocs avec le site](docs/integration/site.md#déclarer-les-blocs-pris-en-charge) : déclaration des versions exactes par le SDK, détection depuis l’aperçu, blocage de la publication, filtrage pour Epic et l’éditeur, `epiccms check` en CI ([ADR-007](docs/adr/ADR-007-site-block-compatibility.md)) | ✅ |
 | F5 | Générer des types TypeScript à partir des schémas de composants | ⬜ |
 | F6 | Exemples Next.js, Nuxt, Astro et Symfony/Twig : Delivery, aperçu et rendu des blocs, sans framework obligatoire | ⬜ |
 | F7 | Explorateur API interactif intégré à l’administration | ⬜ |

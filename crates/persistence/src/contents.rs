@@ -614,6 +614,7 @@ pub async fn referencing_items<'e>(
 
 #[derive(Debug, Clone, FromRow)]
 pub struct ContentSummaryRow {
+    pub block_versions: sqlx::types::Json<std::collections::BTreeMap<String, Vec<i32>>>,
     pub id: Uuid,
     pub name: String,
     pub folder_id: Option<Uuid>,
@@ -651,7 +652,8 @@ pub async fn search<'e>(
 ) -> Result<Vec<ContentSummaryRow>, sqlx::Error> {
     let mut qb: QueryBuilder<Postgres> = QueryBuilder::new(
         "SELECT i.id, i.name, i.folder_id, d.key AS content_type, cl.locale, cl.path, cl.version, cl.workflow_state,
-                cl.published_version, cl.published_at, cl.updated_at, cl.archived, r.author_label, r.author_kind
+                cl.published_version, cl.published_at, cl.updated_at, cl.archived, r.author_label, r.author_kind,
+                r.schema_versions - d.key AS block_versions
          FROM content_locales cl
          JOIN content_items i ON i.id = cl.item_id
          JOIN component_definitions d ON d.id = i.content_type_id

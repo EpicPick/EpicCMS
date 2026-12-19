@@ -235,9 +235,19 @@ paths:
     patch:
       summary: "PATCH /spaces/{space}"
       x-required-scope: "authenticated"
+      description: "`siteBlocks` (settings:write) déclare les blocs imbriqués rendus par le site et leurs versions exactes ; `null` rend la compatibilité inconnue. Changer `previewUrl` sans `siteBlocks` l’efface."
       parameters:
         - {name: space, in: path, required: true, schema: {type: string}}
-      requestBody: {content: {application/json: {schema: {type: object}}}}
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                siteBlocks:
+                  type: [object, "null"]
+                  maxProperties: 500
+                  additionalProperties: {type: array, minItems: 1, maxItems: 64, items: {type: integer, minimum: 1}}
       responses: {"200": {description: OK}, "4XX": {$ref: "#/components/responses/Problem"}}
   /api/v1/spaces/{space}/dashboard:
     get:
@@ -445,6 +455,7 @@ paths:
     get:
       summary: "GET /spaces/{space}/contents"
       x-required-scope: "content:read"
+      description: "Chaque ligne porte `blockVersions` : versions des blocs imbriqués du brouillon courant (hors type de contenu)."
       parameters:
         - {name: space, in: path, required: true, schema: {type: string}}
       responses: {"200": {description: OK}, "4XX": {$ref: "#/components/responses/Problem"}}

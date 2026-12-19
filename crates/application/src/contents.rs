@@ -1144,8 +1144,15 @@ pub(crate) async fn validate_publication(
     content: Value,
 ) -> AppResult<()> {
     let doc = Document::from_value(content).map_err(AppError::Internal)?;
-    let reg = registry(db, space).await?;
-    let (mut blocking, completeness, _) = validate_full(app, space, &reg, &doc).await?;
+    let reg = registry(&mut *db, space).await?;
+    let (mut blocking, completeness, refs) = validate_full(app, space, &reg, &doc).await?;
+    if let Some(site) = epiccms_persistence::spaces::site_blocks(db, space).await? {
+        blocking.extend(epiccms_domain::compatibility::issues(
+            &site,
+            &doc.component,
+            &refs,
+        ));
+    }
     blocking.extend(completeness);
     if !blocking.is_empty() {
         return Err(AppError::Validation(blocking));

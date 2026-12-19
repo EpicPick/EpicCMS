@@ -32,7 +32,45 @@ import {
 
 export * from './protocol.js';
 
-export const BRIDGE_VERSION = '0.1.0';
+export const BRIDGE_VERSION = '0.2.0';
+
+/** Nested block renderers only. Each version must be explicitly supported. */
+export type SiteBlocks = Readonly<Record<string, readonly number[]>>;
+
+export function validateSiteBlocks(value: unknown): asserts value is SiteBlocks {
+  if (!value || typeof value !== 'object' || Array.isArray(value) || Object.keys(value).length > 500)
+    throw new Error('Invalid siteBlocks object');
+  for (const [key, versions] of Object.entries(value)) {
+    if (!/^[a-z][a-z0-9_]{0,63}$/.test(key) || !Array.isArray(versions) ||
+        versions.length < 1 || versions.length > 64 ||
+        versions.some(v => !Number.isInteger(v) || v < 1 || v > 2147483647))
+      throw new Error(`Invalid schema versions for ${key}`);
+  }
+}
+
+/** Build the declaration from the same registry used to render the site. */
+export function createEpicCMS<T extends Record<string, unknown>>(options: {
+  space: string;
+  components: T;
+  versions?: Partial<Record<keyof T, readonly number[]>>;
+}) {
+  const { space, components, versions } = options;
+  if (!space.trim()) throw new Error('A space slug is required');
+  const siteBlocks: SiteBlocks = Object.fromEntries(Object.keys(components).map(key => {
+    if (components[key] == null) throw new Error(`Missing renderer: ${key}`);
+    return [key, versions?.[key] ?? [1]];
+  }));
+  validateSiteBlocks(siteBlocks);
+  return {
+    space, components, siteBlocks,
+    supports(key: string, version: number) {
+      return Object.prototype.hasOwnProperty.call(siteBlocks, key) && siteBlocks[key].includes(version);
+    },
+    preview(bridge: BridgeOptions) {
+      return createBridge({ ...bridge, space, siteBlocks });
+    },
+  };
+}
 
 export interface PreviewContext extends EditorInitPayload {
   sessionId: string;
@@ -41,6 +79,8 @@ export interface PreviewContext extends EditorInitPayload {
 }
 
 export interface BridgeOptions {
+  space?: string;
+  siteBlocks?: SiteBlocks;
   /** Exact origin of the EpicCMS admin allowed to drive this page. */
   cmsOrigin: string;
   /** true if the site re-renders from `content_updated` snapshots without reloading. */
@@ -135,6 +175,7 @@ export function createBridge(options: BridgeOptions): Bridge | null {
   const params = new URLSearchParams(window.location.search);
   const sessionId = options.sessionId ?? params.get('epic_preview');
   if (!sessionId || window.parent === window) return null;
+  if (options.siteBlocks !== undefined) validateSiteBlocks(options.siteBlocks);
   const cmsOrigin = new URL(options.cmsOrigin).origin;
   let ctx: PreviewContext | null = null;
   let selected: string | null = null;
@@ -170,6 +211,7 @@ export function createBridge(options: BridgeOptions): Bridge | null {
       switch (msg.type) {
         case 'editor_init': {
           const p = msg.payload as EditorInitPayload;
+          if (options.space && p.space !== options.space) throw new Error('Unexpected EpicCMS space');
           if (typeof p.token !== 'string' || typeof p.contentId !== 'string') throw new Error('invalid editor_init payload');
           ctx = {
             ...p,
@@ -259,7 +301,8 @@ export function createBridge(options: BridgeOptions): Bridge | null {
     window.setTimeout(() => window.scrollTo(0, Number(savedScroll)), 50);
   }
   document.documentElement.setAttribute('data-epic-preview', 'true');
-  send('bridge_ready', { incremental: !!options.incremental, bridgeVersion: BRIDGE_VERSION, framework: options.framework ?? null, path: window.location.pathname });
+  send('bridge_ready', { incremental: !!options.incremental, bridgeVersion: BRIDGE_VERSION, framework: options.framework ?? null, path: window.location.pathname,
+    space: options.space, siteBlocks: options.siteBlocks });
 
   return {
     sessionId,

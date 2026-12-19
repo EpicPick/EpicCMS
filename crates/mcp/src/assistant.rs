@@ -269,7 +269,7 @@ impl AssistantMcp {
                 let list = schemas::list(app, &access).await?;
                 to_value(
                     list.into_iter()
-                        .map(|c| json!({"key": c.key, "name": c.name, "kind": c.kind, "category": c.category, "tags": c.tags, "description": c.description,
+                        .map(|c| json!({"key": c.key,"version":c.latest_version,"siteSupported":access.space.site_blocks.as_ref().filter(|_|c.kind=="nested").map(|site|epiccms_domain::compatibility::supports(site,&c.key,c.latest_version)), "name": c.name, "kind": c.kind, "category": c.category, "tags": c.tags, "description": c.description,
                             "fields": c.schema.fields.iter().map(|f| json!({"key": f.key, "type": f.kind.type_name(), "required": f.required})).collect::<Vec<_>>()}))
                         .collect::<Vec<_>>(),
                 )

@@ -8,6 +8,7 @@
 
 pub mod assistant;
 pub mod auth;
+pub mod compatibility;
 pub mod diff;
 pub mod document;
 pub mod hash;

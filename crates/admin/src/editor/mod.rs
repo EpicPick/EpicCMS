@@ -239,6 +239,19 @@ pub fn Editor() -> impl IntoView {
                 }.into_any() }}
             </div>
             <workflow::ReviewBar model=model/>
+            {move ||{
+                let problems=model.site_issues();
+                let saved=model.space.with_value(|s|s.site_blocks.clone());
+                let live=model.live_blocks.get();
+                let changed=live.is_some() && live!=saved;
+                let status=if !problems.is_empty(){format!("Publication bloquée · {}",problems.join(" · "))}
+                    else if live.is_none() && saved.is_none(){"Compatibilité inconnue · Aucun bloc déclaré dans Paramètres → Aperçu.".into()}
+                    else{"Versions des blocs compatibles".into()};
+                view!{<div class="site-check" class:site-blocked=!problems.is_empty() data-testid="site-check">
+                    {status}
+                    {changed.then_some(" · Déclaration détectée dans l’aperçu. Synchronisez-la dans Paramètres → Aperçu pour Epic et la publication.")}
+                </div>}
+            }}
             {move || match model.status.get() {
                 SaveStatus::Conflict(v) => view! {
                     <div class="banner banner-warn" role="alert" style="border-radius:0" data-testid="conflict-banner">

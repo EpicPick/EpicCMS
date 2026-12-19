@@ -37,6 +37,7 @@ pub fn space(s: &spaces::SpaceRow, role: Option<String>, scopes: Vec<String>) ->
     let fallbacks: BTreeMap<String, String> =
         serde_json::from_value(s.locale_fallbacks.clone()).unwrap_or_default();
     c::SpaceDto {
+        site_blocks: s.site_blocks.as_ref().map(|b| b.0.clone()),
         id: s.id,
         organization_id: s.organization_id,
         slug: s.slug.clone(),
@@ -83,6 +84,7 @@ pub fn state_of(published_version: Option<i32>, version: i32, archived: bool) ->
 
 pub fn summary(r: contents::ContentSummaryRow) -> c::ContentSummaryDto {
     c::ContentSummaryDto {
+        block_versions: r.block_versions.0,
         state: state_of(r.published_version, r.version, r.archived),
         id: r.id,
         name: r.name,

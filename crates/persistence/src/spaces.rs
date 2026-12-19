@@ -1,8 +1,12 @@
 //! Organizations, spaces and memberships.
 use chrono::{DateTime, Utc};
 use serde_json::Value;
+use sqlx::types::Json;
 use sqlx::{FromRow, PgExecutor};
+use std::collections::BTreeMap;
 use uuid::Uuid;
+
+type SiteBlocks = Json<BTreeMap<String, Vec<i32>>>;
 
 #[derive(Debug, Clone, FromRow)]
 pub struct OrganizationRow {
@@ -54,6 +58,7 @@ pub async fn list_orgs<'e>(db: impl PgExecutor<'e>) -> Result<Vec<OrganizationRo
 
 #[derive(Debug, Clone, FromRow)]
 pub struct SpaceRow {
+    pub site_blocks: Option<SiteBlocks>,
     pub id: Uuid,
     pub organization_id: Uuid,
     pub slug: String,
@@ -72,7 +77,7 @@ pub struct SpaceRow {
 }
 
 const SPACE_COLS: &str = "s.id, s.organization_id, s.slug, s.name, s.locales, s.default_locale, s.locale_fallbacks, \
-    s.preview_url, s.preview_origins, s.agent_publish_policy, s.guidelines, s.delivery_generation, s.created_at, s.archived_at, s.is_template";
+    s.preview_url, s.preview_origins, s.agent_publish_policy, s.guidelines, s.delivery_generation, s.created_at, s.archived_at, s.is_template, s.site_blocks";
 
 pub struct NewSpace<'a> {
     pub id: Uuid,
@@ -151,6 +156,8 @@ pub async fn list_spaces_for_user<'e>(
 }
 
 pub struct SpaceUpdate<'a> {
+    pub site_blocks: Option<&'a SiteBlocks>,
+    pub update_blocks: bool,
     pub name: &'a str,
     pub locales: &'a [String],
     pub default_locale: &'a str,
@@ -169,6 +176,7 @@ pub async fn update_space<'e>(
     sqlx::query_as(crate::sql!(
         "UPDATE spaces AS s SET name = $2, locales = $3, default_locale = $4, locale_fallbacks = $5,
            preview_url = $6, preview_origins = $7, agent_publish_policy = $8, guidelines = $9,
+           site_blocks = CASE WHEN $10 THEN $11 WHEN preview_url IS DISTINCT FROM $6 THEN NULL ELSE site_blocks END,
            delivery_generation = delivery_generation + 1
          WHERE s.id = $1 RETURNING {SPACE_COLS}"
     ))
@@ -181,8 +189,20 @@ pub async fn update_space<'e>(
     .bind(u.preview_origins)
     .bind(u.agent_publish_policy)
     .bind(u.guidelines)
+    .bind(u.update_blocks)
+    .bind(u.site_blocks)
     .fetch_one(db)
     .await
+}
+
+pub async fn site_blocks(
+    db: impl PgExecutor<'_>,
+    space_id: Uuid,
+) -> Result<Option<SiteBlocks>, sqlx::Error> {
+    sqlx::query_scalar("SELECT site_blocks FROM spaces WHERE id=$1")
+        .bind(space_id)
+        .fetch_one(db)
+        .await
 }
 
 /// Invalidates every delivery cache key of the space (keys embed the generation).

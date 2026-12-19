@@ -1,5 +1,6 @@
 // Demo site entry: public mode (Delivery API) or preview mode (Preview Bridge).
 import { renderFooter, renderPage, renderHeader, el } from '/render.js';
+import { renderers } from '/render-core.js';
 
 async function loadConfig() {
   try {
@@ -44,10 +45,11 @@ async function publicMode() {
 }
 
 async function previewMode() {
-  const { createBridge } = await import(`${config.cms}/sdk/preview-bridge.js`);
+  const { createEpicCMS } = await import(`${config.cms}/sdk/preview-bridge.js`);
+  const site = createEpicCMS({space:config.space, components:renderers});
   let refs = { contents: {}, assets: {} };
   let page = null;
-  const bridge = createBridge({
+  const bridge = site.preview({
     cmsOrigin: config.cms,
     incremental: true,
     framework: 'vanilla-js',

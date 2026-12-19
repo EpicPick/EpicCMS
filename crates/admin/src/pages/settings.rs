@@ -7,6 +7,7 @@ use epiccms_shared_contracts::*;
 use leptos::prelude::*;
 use leptos::task::spawn_local;
 
+mod compatibility;
 mod storyblok;
 mod workflow;
 
@@ -52,14 +53,19 @@ pub fn Settings() -> impl IntoView {
     }
 }
 
-async fn save_space(req: UpdateSpaceRequest) {
+/// Reads the route and app state synchronously: the returned future runs outside
+/// the reactive owner, where contexts are unavailable.
+fn save_space(req: UpdateSpaceRequest) -> impl std::future::Future<Output = ()> {
     let slug = space_slug().get_untracked();
-    match api::patch::<_, SpaceDto>(&format!("spaces/{slug}"), &req).await {
-        Ok(_) => {
-            refresh_session().await;
-            state().toast("Paramètres enregistrés");
+    let st = state();
+    async move {
+        match api::patch::<_, SpaceDto>(&format!("spaces/{slug}"), &req).await {
+            Ok(_) => {
+                refresh_session().await;
+                st.toast("Paramètres enregistrés");
+            }
+            Err(e) => st.error(e.message()),
         }
-        Err(e) => state().error(e.message()),
     }
 }
 
@@ -149,6 +155,7 @@ fn PreviewSettings() -> impl IntoView {
   import { createBridge } from 'CMS_ORIGIN/sdk/preview-bridge.js';
   createBridge({
     cmsOrigin: 'CMS_ORIGIN',
+    siteBlocks: { hero: [1], cards: [1], card: [1] },
     incremental: true,
     onInit: async (ctx) => render((await ctx.fetchDraft()).data),
     onContentUpdated: (doc) => render({ content: doc.fields }),
@@ -168,6 +175,7 @@ fn PreviewSettings() -> impl IntoView {
                 <span class="help">"Seules ces origines peuvent échanger des messages avec l'éditeur et lire la Preview API (CORS)."</span></div>
             <button class="btn btn-primary" style="margin-top:16px" disabled=!writable on:click=save>"Enregistrer"</button>
         </div></section>
+        <compatibility::SiteCompatibility/>
         <section class="card" style="margin-top:20px"><div class="card-head"><h3>"Intégrer le Preview Bridge"</h3></div><div class="card-body">
             <p class="small muted" style="margin-bottom:10px">"Aucun framework imposé : marquez vos blocs avec data-epic-block-id, autorisez l'iframe (CSP frame-ancestors) et chargez le bridge."</p>
             <pre class="textarea code" style="white-space:pre-wrap;min-height:auto">{bridge}</pre>

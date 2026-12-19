@@ -72,6 +72,10 @@ impl Envelope {
 #[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq)]
 #[serde(rename_all = "camelCase")]
 pub struct BridgeCapabilities {
+    #[serde(default)]
+    pub space: Option<String>,
+    #[serde(default)]
+    pub site_blocks: Option<crate::SiteBlocks>,
     /// The site re-renders from `content_updated` snapshots without reloading.
     #[serde(default)]
     pub incremental: bool,

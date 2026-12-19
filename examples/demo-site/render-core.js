@@ -96,7 +96,7 @@ const ICON_PATHS = {
 };
 const icon = (name) => h('svg', { class: 'ico', viewBox: '0 0 24 24', 'aria-hidden': 'true' }, h('path', { d: ICON_PATHS[name] || ICON_PATHS.check }));
 
-const renderers = {
+export const renderers = {
   // ---------------------------------------------------------------- headers
   hero: (f, refs) => h('section', { class: `hero hero-${f.variant || 'dark'}` },
     h('div', { class: 'hero-text' }, field('eyebrow', 'p', f.eyebrow, { class: 'eyebrow' }), h('h1', { 'data-epic-field': 'title' }, f.title || ''),

@@ -16,7 +16,7 @@ const config = (() => {
 })();
 const cms = process.env.EPICCMS_ORIGIN || config.cms;
 
-import { blocks, toHtml } from '../demo-site/render-core.js';
+import { blocks, toHtml, renderers } from '../demo-site/render-core.js';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 // Block renderers are shared with the browser demo (render-core.js); this server only
@@ -40,6 +40,7 @@ async function rerender() {
   bridge.refresh();
 }
 const bridge = createBridge({
+  space: ${JSON.stringify(config.space)}, siteBlocks: ${JSON.stringify(Object.fromEntries(Object.keys(renderers).map(k=>[k,[1]])))},
   cmsOrigin: '${cms}', incremental: false, framework: 'node-ssr',
   async onInit(c) { ctx = c; await rerender(); },
   async onContentUpdated(doc, payload) { if (payload.saved) await rerender(); },

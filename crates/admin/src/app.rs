@@ -68,8 +68,10 @@ fn Session(children: ChildrenFn) -> impl IntoView {
             }
         });
     }
+    // A memo: refreshing the session must not remount the page and reset its state.
+    let ready = Memo::new(move |_| st.session.with(|s| s.is_some()));
     move || {
-        if st.session.with(|s| s.is_some()) {
+        if ready.get() {
             children().into_any()
         } else {
             view! { <Loading/> }.into_any()
@@ -228,6 +230,8 @@ fn Shell() -> impl IntoView {
     let st = state();
     let slug = space_slug();
     let space = current_space();
+    // Keyed on the space id: switching spaces remounts the page, saving its settings does not.
+    let found = Memo::new(move |_| space.with(|s| s.as_ref().map(|s| s.id)));
     let navigate = use_navigate();
     Effect::new(move |_| crate::state::local_set("epiccms-space", &slug.get()));
     let base = move || format!("/s/{}", slug.get());
@@ -270,7 +274,7 @@ fn Shell() -> impl IntoView {
                 </div>
             </nav>
             <main class="main">
-                {move || if space.get().is_some() { view! { <Outlet/> }.into_any() } else { view! { <div class="page"><crate::ui::Empty title="Espace introuvable" text="Cet espace n'existe pas ou vous n'y avez pas accès."/></div> }.into_any() }}
+                {move || if found.get().is_some() { view! { <Outlet/> }.into_any() } else { view! { <div class="page"><crate::ui::Empty title="Espace introuvable" text="Cet espace n'existe pas ou vous n'y avez pas accès."/></div> }.into_any() }}
             </main>
         </div>
     }

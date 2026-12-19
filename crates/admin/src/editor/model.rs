@@ -56,6 +56,7 @@ pub struct PreviewLink {
 
 #[derive(Clone, Copy)]
 pub struct Model {
+    pub live_blocks: RwSignal<Option<SiteBlocks>>,
     pub space: StoredValue<SpaceDto>,
     pub content_id: Uuid,
     pub locale: RwSignal<String>,
@@ -80,6 +81,7 @@ pub struct Model {
 impl Model {
     pub fn new(space: SpaceDto, content_id: Uuid, locale: String) -> Self {
         Self {
+            live_blocks: RwSignal::new(None),
             space: StoredValue::new(space),
             content_id,
             locale: RwSignal::new(locale),
@@ -111,7 +113,42 @@ impl Model {
             .with_value(|s| s.scopes.iter().any(|x| x == scope))
     }
 
+    pub fn supports(&self, key: &str, version: i32) -> bool {
+        let matches = |b: &SiteBlocks| epiccms_domain::compatibility::supports(b, key, version);
+        self.space
+            .with_value(|s| s.site_blocks.as_ref().is_none_or(matches))
+            && self
+                .live_blocks
+                .with_untracked(|live| live.as_ref().is_none_or(matches))
+    }
+
+    pub fn site_issues(&self) -> Vec<String> {
+        let live = self.live_blocks.get();
+        let saved = self.space.with_value(|s| s.site_blocks.clone());
+        if live.is_none() && saved.is_none() {
+            return vec![];
+        }
+        self.doc.with(|d| {
+            let Some(d) = d else {
+                return vec![];
+            };
+            let refs = self.registry.with(|reg| validate_document(d, reg).1);
+            let mut messages = vec![];
+            for site in [saved, live].into_iter().flatten() {
+                for issue in epiccms_domain::compatibility::issues(&site, &d.component, &refs) {
+                    if !messages.contains(&issue.message) {
+                        messages.push(issue.message);
+                    }
+                }
+            }
+            messages
+        })
+    }
+
     pub fn validated(&self) -> bool {
+        if !self.site_issues().is_empty() {
+            return false;
+        }
         self.meta.with(|m| {
             m.as_ref().is_some_and(|c| {
                 c.locale == self.locale.get()

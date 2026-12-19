@@ -32,6 +32,7 @@ pub fn PreviewStage(
 
     // 1. preview session (short-lived token, never in the URL)
     let start = move || {
+        model.live_blocks.set(None);
         stage.set(Stage::Loading);
         let slug = model.slug();
         spawn_local(async move {
@@ -117,6 +118,16 @@ pub fn PreviewStage(
             MessageType::BridgeReady => {
                 let caps: BridgeCapabilities =
                     serde_json::from_value(msg.payload.clone()).unwrap_or_default();
+                if caps.space.as_ref().is_some_and(|s| s != &session.space) {
+                    stage.set(Stage::Failed(
+                        "Le site déclare un autre espace EpicCMS.".into(),
+                    ));
+                    return;
+                }
+                model.live_blocks.set(
+                    caps.site_blocks
+                        .filter(epiccms_domain::compatibility::valid),
+                );
                 model.preview.update_value(|p| {
                     p.ready = true;
                     p.incremental = caps.incremental;

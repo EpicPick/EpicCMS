@@ -362,12 +362,30 @@ pub async fn update(
             "guidelines are limited to 20000 bytes",
         ));
     }
+    let update_blocks = req.site_blocks.is_some();
+    let mut blocks = req.site_blocks.flatten();
+    if let Some(b) = blocks.as_mut() {
+        if !epiccms_domain::compatibility::valid(b) {
+            return Err(AppError::invalid(
+                "/siteBlocks",
+                "invalid_site_blocks",
+                "Expected up to 500 valid keys with 1–64 positive schema versions each",
+            ));
+        }
+        for versions in b.values_mut() {
+            versions.sort_unstable();
+            versions.dedup();
+        }
+    }
+    let blocks = blocks.map(sqlx::types::Json);
     let fallbacks_json = serde_json::to_value(&fallbacks).unwrap_or_default();
     let mut tx = app.db.begin().await?;
     let row = repo::update_space(
         &mut *tx,
         s.id,
         SpaceUpdate {
+            update_blocks,
+            site_blocks: blocks.as_ref(),
             name: &name,
             locales: &locales,
             default_locale: &default_locale,
@@ -385,7 +403,7 @@ pub async fn update(
         Some(s.id),
         "space.updated",
         Some(("space", s.id)),
-        json!({"locales": locales, "previewOrigins": origins, "agentPublishPolicy": policy.as_str()}),
+        json!({"locales": locales, "previewOrigins": origins, "agentPublishPolicy": policy.as_str(),"siteBlocksChanged":s.site_blocks!=row.site_blocks,"siteBlockCount":row.site_blocks.as_ref().map(|b|b.len())}),
     )
     .await?;
     tx.commit().await?;
