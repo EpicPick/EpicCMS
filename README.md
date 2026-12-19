@@ -48,7 +48,7 @@ $env:EPICCMS_ADMIN_PASSWORD = "<mot de passe fort>"; cargo run -p epiccms-api --
 ```powershell
 cargo test --workspace                                   # unitaires + intégration (PostgreSQL réel)
 npx playwright test -c tests/e2e/playwright.config.ts    # recette navigateur (stack démarrée + seed)
-node tests/bench/seed.mjs; node tests/bench/load.mjs 30 100 0.7   # benchmark Delivery
+# Benchmark Delivery sur base dédiée : voir docs/recette/RAPPORT.md (limites, Redis et peuplement).
 ```
 
 ## Documentation

@@ -2,7 +2,7 @@
 // Usage: node tests/bench/seed.mjs  (needs var/demo-credentials.json for the admin login)
 import { readFileSync, writeFileSync } from 'node:fs';
 const BASE = process.env.CMS || 'http://localhost:8080';
-const creds = JSON.parse(readFileSync('var/demo-credentials.json', 'utf8'));
+const creds = JSON.parse(readFileSync(process.env.BENCH_CREDENTIALS || 'var/demo-credentials.json', 'utf8'));
 const SPACES = Number(process.env.SPACES || 10), PER_SPACE = Number(process.env.PER_SPACE || 1000), CONC = 16;
 let cookie = '', csrf = '';
 async function api(method, path, body) {
@@ -12,6 +12,7 @@ async function api(method, path, body) {
   return t ? JSON.parse(t) : null;
 }
 const login = await fetch(`${BASE}/api/v1/auth/login`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(creds.users.admin) });
+if (!login.ok) throw new Error(`Login failed: ${login.status}`);
 cookie = login.headers.get('set-cookie').split(';')[0];
 csrf = (await login.json()).csrfToken;
 const components = JSON.parse(readFileSync('tests/bench/components.json', 'utf8'));
@@ -28,8 +29,8 @@ const out = { spaces: {} };
 const t0 = Date.now();
 for (let s = 0; s < SPACES; s++) {
   const slug = `bench-${s}`;
-  try { await api('POST', 'spaces', { organization: 'bench', name: `Bench ${s}`, slug, locales: ['fr-FR', 'en-GB', 'de-DE'] }); } catch (e) { if (!String(e).includes('409')) throw e; }
-  for (const c of components) await api('POST', `spaces/${slug}/components`, { schema: c }).catch(() => {});
+  await api('POST', 'spaces', { organization: 'bench', name: `Bench ${s}`, slug, locales: ['fr-FR', 'en-GB', 'de-DE'] });
+  for (const c of components) await api('POST', `spaces/${slug}/components`, { schema: c });
   const tok = await api('POST', `spaces/${slug}/tokens`, { kind: 'delivery', name: 'bench' });
   out.spaces[slug] = { token: tok.secret, count: PER_SPACE };
   await pool(PER_SPACE, async (i) => {
