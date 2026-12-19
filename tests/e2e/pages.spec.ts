@@ -4,7 +4,16 @@ import { login, shot } from './helpers';
 test('composants : aperçu du site et changement de sélection', async ({ page }) => {
   await login(page);
   await page.goto('/s/atelier/components');
-  await page.locator('[data-component=card]').click();
+  const filter = page.getByRole('textbox', { name: 'Filtrer les composants' });
+  await filter.fill('Carte');
+  await filter.press('Tab');
+  await expect(page.getByRole('button', { name: 'Créer un composant' })).toBeFocused();
+  await page.keyboard.press('Tab');
+  const card = page.getByRole('button', { name: /^Carte v1$/ });
+  await expect(card).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(card).toHaveAttribute('aria-pressed', 'true');
+  await filter.clear();
   const preview = page.getByTestId('component-preview');
   const frame = preview.frameLocator('iframe');
   await expect(frame.locator('.card h3')).toHaveText('Mobilier sur mesure');
@@ -12,7 +21,12 @@ test('composants : aperçu du site et changement de sélection', async ({ page }
   await expect.poll(() => preview.locator('iframe').evaluate(el => el.clientHeight)).toBeGreaterThan(250);
   await expect.poll(() => frame.locator('.card-img').evaluate((el: HTMLImageElement) => el.naturalWidth)).toBeGreaterThan(0);
   await shot(page, '04b-apercu-carte');
-  await page.locator('[data-component=hero]').click();
+  const field = page.getByRole('button', { name: /^Titre title/ });
+  await field.press('Space');
+  await expect(field).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByTestId('field-props')).toBeVisible();
+  await page.getByRole('button', { name: /^Hero v1$/ }).press('Space');
+  await expect(card).toHaveAttribute('aria-pressed', 'false');
   await expect(frame.locator('.hero h1')).toHaveText('Le bois au quotidien');
 });
 

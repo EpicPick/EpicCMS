@@ -142,9 +142,9 @@ pub fn Components() -> impl IntoView {
                 {move || current().map(|c| format!("Créer la version {}", c.latest_version + 1)).unwrap_or_else(|| "Créer la version".into())}</button>
         </TopBar>
         <div class="page"><div class="schema-layout">
-            <aside class="card">
+            <aside class="card" aria-label="Liste des composants">
                 <div class="toolbar"><input class="input" placeholder="Composant" aria-label="Filtrer les composants" prop:value=move || filter.get() on:input=move |ev| filter.set(event_target_value(&ev))/>
-                    <button class="btn btn-sm btn-primary" disabled=move || !writable() on:click=move |_| show_new.set(true) data-testid="new-component">"＋"</button></div>
+                    <button class="btn btn-sm btn-primary" aria-label="Créer un composant" disabled=move || !writable() on:click=move |_| show_new.set(true) data-testid="new-component">"＋"</button></div>
                 <div class="card-body" style="padding:8px">
                 <Suspense fallback=|| view! { <Loading/> }>
                     {move || list.get().map(|r| match r {
@@ -155,10 +155,10 @@ pub fn Components() -> impl IntoView {
                                 view! {
                                     <div class="block-field-label">{label}</div>
                                     {group.into_iter().map(|c| { let k = c.key.clone(); let k2 = k.clone(); let name = c.name.clone(); view! {
-                                        <div class="tree-row" class:active=move || selected_key.get().as_ref() == Some(&k) data-component=k2.clone()
+                                        <button type="button" class="tree-row" aria-pressed=move || (selected_key.get().as_ref() == Some(&k)).to_string() data-component=k2.clone()
                                             style:display=move || { let f = filter.get().to_lowercase(); if f.is_empty() || name.to_lowercase().contains(&f) { "" } else { "none" } }
                                             on:click=move |_| { selected_key.set(Some(k2.clone())); json_mode.set(false); }>
-                                            <span class="type-icon">{type_initials(&c.key)}</span>{c.name.clone()}<span class="spacer"></span><span class="tag">{format!("v{}", c.latest_version)}</span></div>
+                                            <span class="type-icon" aria-hidden="true">{type_initials(&c.key)}</span>{c.name.clone()}<span class="spacer"></span><span class="tag">{format!("v{}", c.latest_version)}</span></button>
                                     }}).collect::<Vec<_>>()}
                                 }
                             }).collect::<Vec<_>>()}
@@ -184,14 +184,21 @@ pub fn Components() -> impl IntoView {
                         }.into_any() } else { view! {
                             <div data-testid="field-rows">
                             {draft.get().map(|s| s.fields).unwrap_or_default().into_iter().enumerate().map(|(i, f)| { let t = f.kind.type_name(); view! {
-                                <div class="field-row" class:selected=move || selected_field.get() == Some(i) on:click=move |_| selected_field.set(Some(i)) data-field=f.key.clone()>
-                                    <span class="grip">"⋮⋮"</span><span class=type_class(t)>{type_short(t)}</span>
-                                    <div><strong>{f.label.clone().unwrap_or(f.key.clone())}</strong>" "<span class="tag">{f.key.clone()}</span>
-                                        <div class="xs muted">{format!("{t}{}{}", if f.required { " · requis" } else { "" }, if f.translatable { " · traduisible" } else { "" })}</div></div>
+                                <div class="field-row" class:selected=move || selected_field.get() == Some(i) data-field=f.key.clone()>
+                                    <span class="grip" aria-hidden="true">"⋮⋮"</span><span class=type_class(t) aria-hidden="true">{type_short(t)}</span>
+                                    <button type="button" class="field-select" aria-pressed=move || (selected_field.get() == Some(i)).to_string() on:click=move |_| selected_field.set(Some(i))>
+                                        <strong>{f.label.clone().unwrap_or(f.key.clone())}</strong>" "<span class="tag">{f.key.clone()}</span>
+                                        <span class="xs muted">{format!("{t}{}{}", if f.required { " · requis" } else { "" }, if f.translatable { " · traduisible" } else { "" })}</span></button>
                                     {f.required.then(|| view! { <span class="badge plain">"requis"</span> })}
                                     <div class="row">
-                                        <button class="btn btn-sm btn-ghost btn-icon" aria-label="Monter" disabled=move || !writable() || i == 0 on:click=move |ev| { ev.stop_propagation(); draft.update(|d| if let Some(d) = d { d.fields.swap(i, i - 1); }); }>"↑"</button>
-                                        <button class="btn btn-sm btn-ghost btn-icon" aria-label="Retirer le champ" disabled=move || !writable() on:click=move |ev| { ev.stop_propagation(); draft.update(|d| if let Some(d) = d { d.fields.remove(i); }); selected_field.set(None); }>"✕"</button>
+                                        <button class="btn btn-sm btn-ghost btn-icon" aria-label=format!("Monter le champ {}", f.key) disabled=move || !writable() || i == 0 on:click=move |_| {
+                                            draft.update(|d| if let Some(d) = d { d.fields.swap(i, i - 1); });
+                                            selected_field.update(|sel| {
+                                                if *sel == Some(i) { *sel = Some(i - 1); }
+                                                else if *sel == Some(i - 1) { *sel = Some(i); }
+                                            });
+                                        }>"↑"</button>
+                                        <button class="btn btn-sm btn-ghost btn-icon" aria-label=format!("Retirer le champ {}", f.key) disabled=move || !writable() on:click=move |_| { draft.update(|d| if let Some(d) = d { d.fields.remove(i); }); selected_field.set(None); }>"✕"</button>
                                     </div>
                                 </div>
                             }}).collect::<Vec<_>>()}
@@ -214,7 +221,7 @@ pub fn Components() -> impl IntoView {
                     s.preview_origins.contains(&origin).then_some(origin)
                 }).unwrap_or_default();
                 view! {
-                    <section class="card" data-testid="component-preview">
+                    <section class="card" aria-label="Aperçu du composant" data-testid="component-preview">
                         <div class="card-head"><h3>"Aperçu"</h3>
                             <span class="tag">{key.clone()}</span><span class="spacer"></span>
                             <span class="help">"Exemple de rendu"</span>
