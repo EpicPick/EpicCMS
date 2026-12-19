@@ -128,6 +128,10 @@ pub fn router(state: ApiState) -> Router {
             post(apply_assistant_plan),
         )
         .route(
+            "/spaces/{space}/contents/{id}/assistant/seo",
+            post(assistant_seo),
+        )
+        .route(
             "/spaces/{space}/contents/{id}/assistant/rewrite",
             post(assistant_rewrite),
         )
@@ -904,6 +908,24 @@ async fn assistant_rewrite(
         req.expected_version = im;
     }
     let res = appl::assistant::propose_rewrite(&s.app, &auth.actor, &access, id, req)
+        .await
+        .map_err(|e| precondition(e, im.is_some()))?;
+    Ok(Json(res))
+}
+
+async fn assistant_seo(
+    State(s): State<ApiState>,
+    auth: Auth,
+    headers: HeaderMap,
+    Path((space, id)): Path<(String, Uuid)>,
+    Json(mut req): Json<AssistantSeoRequest>,
+) -> R<Json<AssistantProposalDto>> {
+    let access = s.app.access(&auth.actor, &space).await?;
+    let im = if_match(&headers);
+    if req.expected_version.is_none() {
+        req.expected_version = im;
+    }
+    let res = appl::assistant::propose_seo(&s.app, &auth.actor, &access, id, req)
         .await
         .map_err(|e| precondition(e, im.is_some()))?;
     Ok(Json(res))

@@ -26,6 +26,21 @@ impl AssistantProvider for Scripted {
         self.seen.lock().unwrap().push(input.clone());
         Box::pin(async move {
             let p = |v: Value| Ok(RewriteOutput::Proposal(v.as_object().unwrap().clone()));
+            if input.component == "SEO" {
+                let hint = input
+                    .instruction
+                    .split("Consigne : ")
+                    .nth(1)
+                    .unwrap_or_default();
+                return match hint {
+                    "refuse" => Ok(RewriteOutput::Refused("pas assez de texte".into())),
+                    "robots" => p(json!({"robots": "noindex"})),
+                    "long" => p(json!({"title": "x".repeat(61)})),
+                    _ => p(
+                        json!({"title": "Atelier Lumen — ébénisterie", "description": "Mobilier sur mesure à Lyon."}),
+                    ),
+                };
+            }
             match input.instruction.as_str() {
                 "refuse" => Ok(RewriteOutput::Refused("je ne peux pas".into())),
                 "panne" => Err("upstream timeout".into()),
@@ -323,5 +338,107 @@ async fn propose_accept_refuse_and_guards(pool: sqlx::PgPool) {
             .as_array()
             .unwrap()
             .is_empty()
+    );
+}
+
+#[sqlx::test(migrator = "epiccms_persistence::MIGRATOR")]
+async fn seo_suggestion_from_page_text(pool: sqlx::PgPool) {
+    let (env, provider) = start_assistant(pool).await;
+    env.space("alpha", None).await;
+    env.space("beta", None).await;
+    let admin = &env.admin;
+    let page = env.page("alpha", "Page", "/page").await;
+    let id = page["id"].as_str().unwrap().to_string();
+    let base = format!("/api/v1/spaces/alpha/contents/{id}");
+    let url = format!("{base}/assistant/seo");
+    admin
+        .ok(
+            Method::POST,
+            &format!("{base}/revisions"),
+            json!({"expectedVersion": 2, "operations": [{"op": "set_seo", "seo": {"robots": "index, follow"}}]}),
+        )
+        .await;
+
+    // Proposal from the page text; nothing is written.
+    let p = admin
+        .ok(
+            Method::POST,
+            &url,
+            json!({"locale": "fr-FR", "expectedVersion": 3}),
+        )
+        .await;
+    assert_eq!(p["outcome"], "proposal");
+    assert_eq!(p["operations"][0]["op"], "set_seo");
+    assert_eq!(p["operations"][0]["seo"]["robots"], "index, follow");
+    assert_eq!(p["changes"][0]["label"], "Titre SEO");
+    assert_eq!(p["changes"][1]["after"], "Mobilier sur mesure à Lyon.");
+    assert_eq!(admin.json(&base).await["version"], 3);
+    {
+        let seen = provider.seen.lock().unwrap();
+        let input = seen.last().unwrap();
+        assert!(
+            input.source.contains("Hero Page"),
+            "page text is the source"
+        );
+        let keys: Vec<_> = input.fields.iter().map(|f| f.key.as_str()).collect();
+        assert_eq!(keys, ["title", "description"]);
+        assert_eq!(input.fields[0].max_length, Some(60));
+    }
+
+    // Accepting is an ordinary revision of the returned operations.
+    let saved = admin
+        .ok(
+            Method::POST,
+            &format!("{base}/revisions"),
+            json!({"expectedVersion": 3, "operations": p["operations"]}),
+        )
+        .await;
+    assert_eq!(saved["version"], 4);
+    let doc = admin.json(&base).await;
+    assert_eq!(
+        doc["document"]["seo"]["title"],
+        "Atelier Lumen — ébénisterie"
+    );
+    assert_eq!(doc["document"]["seo"]["robots"], "index, follow");
+
+    // Guards: refusal, forbidden field, length, stale version, editor rights, isolation.
+    let ask =
+        |hint: &str, v: i64| json!({"locale": "fr-FR", "expectedVersion": v, "instruction": hint});
+    let r = admin.ok(Method::POST, &url, ask("refuse", 4)).await;
+    assert_eq!(r["outcome"], "refused");
+    for (hint, code) in [("robots", "field_not_allowed"), ("long", "too_long")] {
+        let r = admin.post(&url, ask(hint, 4)).await;
+        assert_eq!(r.status(), StatusCode::UNPROCESSABLE_ENTITY);
+        assert_eq!(r.json::<Value>().await.unwrap()["errors"][0]["code"], code);
+    }
+    // The same suggestion again changes nothing.
+    let r = admin.post(&url, ask("", 4)).await;
+    assert_eq!(
+        r.json::<Value>().await.unwrap()["errors"][0]["code"],
+        "no_change"
+    );
+    assert_eq!(
+        admin.post(&url, ask("", 3)).await.status(),
+        StatusCode::CONFLICT
+    );
+    let viewer = env.user("viewer@example.org", "alpha", "viewer").await;
+    assert_eq!(
+        viewer.post(&url, ask("", 4)).await.status(),
+        StatusCode::FORBIDDEN
+    );
+    let other = format!("/api/v1/spaces/beta/contents/{id}/assistant/seo");
+    assert_eq!(
+        admin.post(&other, ask("", 4)).await.status(),
+        StatusCode::NOT_FOUND
+    );
+    let audit = admin
+        .json("/api/v1/spaces/alpha/audit?action=assistant.")
+        .await;
+    assert!(
+        audit["data"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|e| e["changes"]["task"] == "seo")
     );
 }

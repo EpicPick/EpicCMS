@@ -141,6 +141,31 @@ Accepter une proposition remet le circuit de validation au brouillon et ne publi
 jamais. Les lecteurs ne voient pas le panneau, et les jetons API ou MCP ne peuvent pas
 appeler l'assistant.
 
+## Suggérer le titre SEO et la métadescription
+
+Dans la section **SEO** de la page (inspecteur, racine du document),
+**Suggérer titre et description** propose un titre (60 caractères au plus) et une
+métadescription (160 caractères au plus) à partir du texte visible de la page : champs
+`text`, `textarea` et richtext de la page et de tous ses blocs, dans l'ordre, limité à
+8 000 caractères. Une consigne facultative (mot-clé, public) peut être ajoutée.
+
+La proposition s'affiche avant/après avec le nombre de caractères, comme une réécriture.
+**Accepter** crée une révision avec l'opération `set_seo`, qui conserve l'URL canonique,
+les robots et l'image de partage. Le modèle ne peut modifier que ces deux champs : toute
+autre clé, un texte trop long ou des retours à la ligne sont refusés. Le texte de la page
+est une donnée non fiable, transmise en lecture seule (`source`). Le fournisseur simulé
+reprend la première ligne du texte comme titre et la suite comme description.
+
+`POST /api/v1/spaces/{space}/contents/{id}/assistant/seo` :
+
+```json
+{"locale":"fr-FR","instruction":"artisans lyonnais","expectedVersion":3}
+```
+
+La réponse a la même forme qu'une réécriture (`changes` : `title`, `description`) ;
+l'audit `assistant.proposed` porte `"task": "seo"`. Erreur supplémentaire :
+`no_source_text` (422) si la page n'a aucun texte.
+
 ## Management API
 
 `GET /api/v1/spaces/{space}/assistant` renvoie

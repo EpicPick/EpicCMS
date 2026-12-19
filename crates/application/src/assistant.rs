@@ -14,11 +14,12 @@ use crate::error::{AppError, AppResult};
 use crate::schemas::registry;
 use crate::{App, SpaceAccess, audit};
 use epiccms_domain::assistant::{
-    AssistantError, ContextField, MAX_INSTRUCTION_CHARS, proposal_operation, rewritable_context,
+    AssistantError, ContextField, FieldRewrite, MAX_INSTRUCTION_CHARS, page_text,
+    proposal_operation, rewritable_context, seo_context, seo_operation,
 };
 use epiccms_domain::auth::{ActorKind, Scope};
 use epiccms_domain::document::SchemaLookup;
-use epiccms_domain::ops::find_block;
+use epiccms_domain::ops::{Operation, find_block};
 use epiccms_domain::{Document, ValidationIssue};
 use epiccms_persistence::contents as repo;
 use epiccms_shared_contracts::*;
@@ -41,6 +42,8 @@ pub struct RewriteInput {
     /// Editorial guidelines of the space (tone, vocabulary); may be empty.
     pub guidelines: String,
     pub fields: Vec<ContextField>,
+    /// Read-only page text (SEO suggestions); empty for block rewrites.
+    pub source: String,
 }
 
 /// What a provider answers.
@@ -74,6 +77,25 @@ impl AssistantProvider for SimulatedProvider {
     fn rewrite<'a>(&'a self, input: &'a RewriteInput) -> ProviderFuture<'a> {
         Box::pin(async move {
             let mut out = Map::new();
+            if !input.source.trim().is_empty() {
+                // SEO: first line as title, the rest as description.
+                let lines: Vec<&str> = input
+                    .source
+                    .lines()
+                    .map(str::trim)
+                    .filter(|l| !l.is_empty())
+                    .collect();
+                let rest = lines[1..].join(" ");
+                for f in &input.fields {
+                    let text = if f.key == "title" || rest.is_empty() {
+                        lines[0].to_string()
+                    } else {
+                        rest.clone()
+                    };
+                    out.insert(f.key.clone(), Value::String(shorten(&text, f.max_length)));
+                }
+                return Ok(RewriteOutput::Proposal(out));
+            }
             for f in input.fields.iter().filter(|f| !f.value.trim().is_empty()) {
                 let suffix = format!(" — {}", input.instruction.replace(['\n', '\r'], " "));
                 let mut text = format!("{}{suffix}", f.value.trim());
@@ -99,6 +121,17 @@ impl AssistantProvider for SimulatedProvider {
     }
 }
 
+/// Cuts `text` at the last whole word that fits in `max` characters (ellipsis included).
+fn shorten(text: &str, max: Option<usize>) -> String {
+    let text = text.trim();
+    let Some(max) = max.filter(|m| text.chars().count() > *m) else {
+        return text.to_string();
+    };
+    let cut: String = text.chars().take(max.saturating_sub(1)).collect();
+    let cut = cut.rfind(' ').map(|i| &cut[..i]).unwrap_or(&cut);
+    format!("{}…", cut.trim_end_matches([',', ';', ':', ' ']))
+}
+
 /// Only interactive users may call the assistant: tokens and MCP agents already drive
 /// their own models, and this keeps provider costs tied to people.
 fn usable(app: &App, actor: &Actor, access: &SpaceAccess) -> bool {
@@ -122,14 +155,16 @@ fn invalid(path: &str, e: &AssistantError) -> AppError {
     AppError::Validation(vec![ValidationIssue::new(path, e.code(), e.to_string())])
 }
 
-/// Computes a rewrite proposal for one block of the draft in the active locale.
-pub async fn propose_rewrite(
+/// Checks shared by every assistant task and returns the provider, the locale and the
+/// draft document at the expected version.
+async fn load_draft(
     app: &App,
     actor: &Actor,
     access: &SpaceAccess,
     content_id: Uuid,
-    req: AssistantRewriteRequest,
-) -> AppResult<AssistantProposalDto> {
+    locale: Option<&str>,
+    expected: Option<i32>,
+) -> AppResult<(std::sync::Arc<dyn AssistantProvider>, String, i32, Document)> {
     access.require(Scope::ContentWrite)?;
     if actor.kind != ActorKind::User {
         return Err(AppError::forbidden(
@@ -140,25 +175,9 @@ pub async fn propose_rewrite(
         .assistant
         .clone()
         .ok_or_else(|| AppError::Unavailable("the editor assistant is not enabled".into()))?;
-    let instruction = req.instruction.trim().to_string();
-    if instruction.is_empty() {
-        return Err(AppError::invalid(
-            "/instruction",
-            "required",
-            "an instruction is required",
-        ));
-    }
-    if instruction.chars().count() > MAX_INSTRUCTION_CHARS {
-        return Err(AppError::invalid(
-            "/instruction",
-            "too_long",
-            format!("the instruction is limited to {MAX_INSTRUCTION_CHARS} characters"),
-        ));
-    }
-    let expected = req
-        .expected_version
-        .ok_or_else(|| AppError::bad("expectedVersion (or If-Match) is required"))?;
-    let locale = resolve_locale(access, req.locale.as_deref())?;
+    let expected =
+        expected.ok_or_else(|| AppError::bad("expectedVersion (or If-Match) is required"))?;
+    let locale = resolve_locale(access, locale)?;
     let item = repo::find_item(&app.db, access.id(), content_id)
         .await?
         .ok_or_else(|| AppError::not_found("content"))?;
@@ -183,6 +202,46 @@ pub async fn propose_rewrite(
         .await?
         .ok_or_else(|| AppError::not_found("revision"))?;
     let doc = Document::from_value(rev.content).map_err(AppError::Internal)?;
+    Ok((provider, locale, expected, doc))
+}
+
+fn check_instruction(text: &str, required: bool) -> AppResult<String> {
+    let instruction = text.trim().to_string();
+    if required && instruction.is_empty() {
+        return Err(AppError::invalid(
+            "/instruction",
+            "required",
+            "an instruction is required",
+        ));
+    }
+    if instruction.chars().count() > MAX_INSTRUCTION_CHARS {
+        return Err(AppError::invalid(
+            "/instruction",
+            "too_long",
+            format!("the instruction is limited to {MAX_INSTRUCTION_CHARS} characters"),
+        ));
+    }
+    Ok(instruction)
+}
+
+/// Computes a rewrite proposal for one block of the draft in the active locale.
+pub async fn propose_rewrite(
+    app: &App,
+    actor: &Actor,
+    access: &SpaceAccess,
+    content_id: Uuid,
+    req: AssistantRewriteRequest,
+) -> AppResult<AssistantProposalDto> {
+    let instruction = check_instruction(&req.instruction, true)?;
+    let (provider, locale, expected, doc) = load_draft(
+        app,
+        actor,
+        access,
+        content_id,
+        req.locale.as_deref(),
+        req.expected_version,
+    )
+    .await?;
     let (component, version, fields) = match req.block_id {
         None => (
             doc.component.clone(),
@@ -215,7 +274,110 @@ pub async fn propose_rewrite(
         component: schema.name.clone(),
         guidelines: access.space.guidelines.clone(),
         fields: context.clone(),
+        source: String::new(),
     };
+    let block_id = req.block_id;
+    run(
+        app,
+        actor,
+        access,
+        provider,
+        Task {
+            content_id,
+            locale,
+            expected,
+            block_id,
+            instruction,
+            kind: "rewrite",
+        },
+        input,
+        |p| proposal_operation(block_id, &context, p),
+    )
+    .await
+}
+
+/// Instruction sent with every SEO request; the person may add a hint.
+const SEO_INSTRUCTION: &str = "Propose un titre SEO et une métadescription fidèles au \
+contenu de la page (champ source), dans la langue de la locale, sans promesse absente du \
+texte. Titre : 60 caractères au plus. Métadescription : une ou deux phrases, 160 caractères \
+au plus.";
+
+/// Suggests the SEO title and meta description of the draft from its visible text (F4).
+pub async fn propose_seo(
+    app: &App,
+    actor: &Actor,
+    access: &SpaceAccess,
+    content_id: Uuid,
+    req: AssistantSeoRequest,
+) -> AppResult<AssistantProposalDto> {
+    let hint = check_instruction(req.instruction.as_deref().unwrap_or_default(), false)?;
+    let (provider, locale, expected, doc) = load_draft(
+        app,
+        actor,
+        access,
+        content_id,
+        req.locale.as_deref(),
+        req.expected_version,
+    )
+    .await?;
+    let reg = registry(&app.db, access.id()).await?;
+    let source = page_text(&doc, &reg).map_err(|e| invalid("/fields", &e))?;
+    let context = seo_context(doc.seo.as_ref());
+    let instruction = if hint.is_empty() {
+        SEO_INSTRUCTION.to_string()
+    } else {
+        format!("{SEO_INSTRUCTION} Consigne : {hint}")
+    };
+    let input = RewriteInput {
+        instruction,
+        locale: locale.clone(),
+        component: "SEO".into(),
+        guidelines: access.space.guidelines.clone(),
+        fields: context.clone(),
+        source,
+    };
+    let current = doc.seo.clone();
+    run(
+        app,
+        actor,
+        access,
+        provider,
+        Task {
+            content_id,
+            locale,
+            expected,
+            block_id: None,
+            instruction: hint,
+            kind: "seo",
+        },
+        input,
+        |p| seo_operation(current.as_ref(), &context, p),
+    )
+    .await
+}
+
+struct Task {
+    content_id: Uuid,
+    locale: String,
+    expected: i32,
+    block_id: Option<Uuid>,
+    /// What the person typed (recorded in the audit log).
+    instruction: String,
+    kind: &'static str,
+}
+
+/// Calls the provider, checks its answer with `convert`, then dry-runs the operation
+/// with the same rules as a real save. Nothing is written except the audit event.
+#[allow(clippy::too_many_arguments)]
+async fn run(
+    app: &App,
+    actor: &Actor,
+    access: &SpaceAccess,
+    provider: std::sync::Arc<dyn AssistantProvider>,
+    task: Task,
+    input: RewriteInput,
+    convert: impl Fn(&Map<String, Value>) -> Result<(Operation, Vec<FieldRewrite>), AssistantError>,
+) -> AppResult<AssistantProposalDto> {
     let started = std::time::Instant::now();
     let answer = tokio::time::timeout(PROVIDER_TIMEOUT, provider.rewrite(&input))
         .await
@@ -229,10 +391,10 @@ pub async fn propose_rewrite(
     let mut dto = AssistantProposalDto {
         outcome: "refused".into(),
         provider: provider.name().to_string(),
-        content_id,
-        locale: locale.clone(),
-        block_id: req.block_id,
-        base_version: expected,
+        content_id: task.content_id,
+        locale: task.locale.clone(),
+        block_id: task.block_id,
+        base_version: task.expected,
         reason: None,
         changes: vec![],
         operations: vec![],
@@ -244,18 +406,9 @@ pub async fn propose_rewrite(
             dto.reason = Some(reason.chars().take(500).collect());
             "refused"
         }
-        RewriteOutput::Proposal(p) => match proposal_operation(req.block_id, &context, &p) {
+        RewriteOutput::Proposal(p) => match convert(&p) {
             Err(e) => {
-                record(
-                    app,
-                    actor,
-                    access,
-                    content_id,
-                    &dto,
-                    &instruction,
-                    "invalid",
-                )
-                .await?;
+                record(app, actor, access, &task, &dto, "invalid").await?;
                 return Err(invalid("/proposal", &e));
             }
             Ok((op, changes)) => {
@@ -264,10 +417,10 @@ pub async fn propose_rewrite(
                     app,
                     actor,
                     access,
-                    content_id,
+                    task.content_id,
                     SaveRevisionRequest {
-                        locale: Some(locale.clone()),
-                        expected_version: Some(expected),
+                        locale: Some(task.locale.clone()),
+                        expected_version: Some(task.expected),
                         operations: vec![op.clone()],
                         dry_run: true,
                         ..Default::default()
@@ -277,16 +430,7 @@ pub async fn propose_rewrite(
                 let dry = match dry {
                     Ok(d) => d,
                     Err(e) => {
-                        record(
-                            app,
-                            actor,
-                            access,
-                            content_id,
-                            &dto,
-                            &instruction,
-                            "invalid",
-                        )
-                        .await?;
+                        record(app, actor, access, &task, &dto, "invalid").await?;
                         return Err(e);
                     }
                 };
@@ -297,7 +441,8 @@ pub async fn propose_rewrite(
                 dto.changes = changes
                     .into_iter()
                     .map(|c| AssistantFieldChange {
-                        label: context
+                        label: input
+                            .fields
                             .iter()
                             .find(|f| f.key == c.field)
                             .map(|f| f.label.clone())
@@ -311,16 +456,7 @@ pub async fn propose_rewrite(
             }
         },
     };
-    record(
-        app,
-        actor,
-        access,
-        content_id,
-        &dto,
-        &instruction,
-        audit_outcome,
-    )
-    .await?;
+    record(app, actor, access, &task, &dto, audit_outcome).await?;
     Ok(dto)
 }
 
@@ -328,9 +464,8 @@ async fn record(
     app: &App,
     actor: &Actor,
     access: &SpaceAccess,
-    content_id: Uuid,
+    task: &Task,
     dto: &AssistantProposalDto,
-    instruction: &str,
     outcome: &str,
 ) -> AppResult<()> {
     audit::record(
@@ -338,10 +473,11 @@ async fn record(
         actor,
         Some(access.id()),
         "assistant.proposed",
-        Some(("content", content_id)),
+        Some(("content", task.content_id)),
         json!({
-            "locale": dto.locale, "blockId": dto.block_id, "version": dto.base_version,
-            "provider": dto.provider, "outcome": outcome, "instruction": instruction,
+            "task": task.kind, "locale": dto.locale, "blockId": dto.block_id,
+            "version": dto.base_version, "provider": dto.provider, "outcome": outcome,
+            "instruction": task.instruction,
             "fields": dto.changes.iter().map(|c| c.field.as_str()).collect::<Vec<_>>(),
         }),
     )
@@ -359,6 +495,7 @@ mod tests {
             locale: "fr-FR".into(),
             component: "Hero".into(),
             guidelines: String::new(),
+            source: String::new(),
             fields: vec![
                 ContextField {
                     key: "title".into(),
@@ -390,5 +527,23 @@ mod tests {
             SimulatedProvider.rewrite(&empty).await.unwrap(),
             RewriteOutput::Refused(_)
         ));
+    }
+
+    #[tokio::test]
+    async fn simulated_seo_is_derived_from_the_page_text() {
+        let input = RewriteInput {
+            instruction: SEO_INSTRUCTION.into(),
+            locale: "fr-FR".into(),
+            component: "SEO".into(),
+            guidelines: String::new(),
+            fields: seo_context(None),
+            source: "Des solutions sur mesure\nAgencement, mobilier et restauration : un atelier, un interlocuteur, des matériaux choisis pour durer longtemps dans votre maison, vos commerces ou vos bureaux à Lyon et alentour.".into(),
+        };
+        let RewriteOutput::Proposal(p) = SimulatedProvider.rewrite(&input).await.unwrap() else {
+            panic!("expected a proposal")
+        };
+        assert_eq!(p["title"], "Des solutions sur mesure");
+        let d = p["description"].as_str().unwrap();
+        assert!(d.starts_with("Agencement") && d.ends_with('…') && d.chars().count() <= 160);
     }
 }

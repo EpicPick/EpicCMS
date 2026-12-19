@@ -686,6 +686,23 @@ paths:
         - {name: space, in: path, required: true, schema: {type: string}}
         - {name: plan, in: path, required: true, schema: {type: string}}
       responses: {"200": {description: OK}, "4XX": {$ref: "#/components/responses/Problem"}}
+  /api/v1/spaces/{space}/contents/{id}/assistant/seo:
+    post:
+      summary: "Suggérer le titre SEO et la métadescription depuis le texte de la page (rien n’est enregistré)"
+      x-required-scope: "content:write"
+      parameters:
+        - {name: space, in: path, required: true, schema: {type: string}}
+        - {name: id, in: path, required: true, schema: {type: string}}
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                locale: {type: string}
+                instruction: {type: string, maxLength: 500}
+                expectedVersion: {type: integer}
+      responses: {"200": {description: "Proposition (opération set_seo) ou refus"}, "4XX": {$ref: "#/components/responses/Problem"}}
   /api/v1/spaces/{space}/contents/{id}/assistant/rewrite:
     post:
       summary: "POST /spaces/{space}/contents/{id}/assistant/rewrite — propose a rewrite of one block (never written)"

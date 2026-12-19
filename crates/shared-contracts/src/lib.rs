@@ -639,6 +639,20 @@ pub struct AssistantRewriteRequest {
     pub expected_version: Option<i32>,
 }
 
+/// Request for an SEO title and meta description suggestion (F4).
+#[derive(Debug, Clone, Serialize, Deserialize, Default)]
+#[serde(rename_all = "camelCase")]
+pub struct AssistantSeoRequest {
+    #[serde(default)]
+    pub locale: Option<String>,
+    /// Optional hint (audience, keyword); the page text is always the source.
+    #[serde(default)]
+    pub instruction: Option<String>,
+    /// Draft version the proposal is based on (may also be given with `If-Match`).
+    #[serde(default)]
+    pub expected_version: Option<i32>,
+}
+
 /// One message of a conversation with Epic. The client keeps the history.
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 #[serde(rename_all = "camelCase")]

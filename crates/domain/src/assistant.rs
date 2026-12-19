@@ -2,8 +2,10 @@
 //! context sent to a language model, and the strict conversion of its answer into a
 //! single block operation. A model answer is untrusted data: it can only replace the
 //! plain-text fields that were offered to it, never add fields, blocks or structure.
+use crate::document::{Document, SchemaLookup, Seo};
 use crate::ops::Operation;
-use crate::schema::{ComponentSchema, FieldKind};
+use crate::richtext;
+use crate::schema::{ComponentSchema, FieldDef, FieldKind};
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 use uuid::Uuid;
@@ -12,6 +14,11 @@ use uuid::Uuid;
 pub const MAX_INSTRUCTION_CHARS: usize = 500;
 /// Maximum total length of the field values sent as context, in characters.
 pub const MAX_CONTEXT_CHARS: usize = 20_000;
+/// SEO suggestions (F4): lengths displayed without truncation by search engines.
+pub const SEO_TITLE_MAX: usize = 60;
+pub const SEO_DESCRIPTION_MAX: usize = 160;
+/// Page text sent as read-only context for SEO suggestions, in characters.
+pub const MAX_SOURCE_CHARS: usize = 8_000;
 
 /// One rewritable field offered to the model.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -53,6 +60,8 @@ pub enum AssistantError {
     EmptyValue(String),
     #[error("the proposal does not change anything")]
     NoChange,
+    #[error("the page has no text to summarize")]
+    NoSourceText,
 }
 
 impl AssistantError {
@@ -66,6 +75,7 @@ impl AssistantError {
             AssistantError::ControlCharacters(_) => "control_characters",
             AssistantError::EmptyValue(_) => "empty_value",
             AssistantError::NoChange => "no_change",
+            AssistantError::NoSourceText => "no_source_text",
         }
     }
 }
@@ -162,7 +172,118 @@ pub fn proposal_operation(
     if fields.is_empty() {
         return Err(AssistantError::NoChange);
     }
+    // Same order as the fields offered to the model (schema order).
+    changes.sort_by_key(|c| context.iter().position(|f| f.key == c.field));
     Ok((Operation::UpdateBlock { block_id, fields }, changes))
+}
+
+/// The two SEO fields offered to the model, with their current values.
+pub fn seo_context(seo: Option<&Seo>) -> Vec<ContextField> {
+    let value = |v: Option<&String>| v.cloned().unwrap_or_default();
+    vec![
+        ContextField {
+            key: "title".into(),
+            label: "Titre SEO".into(),
+            kind: "text".into(),
+            max_length: Some(SEO_TITLE_MAX),
+            value: value(seo.and_then(|s| s.title.as_ref())),
+        },
+        ContextField {
+            key: "description".into(),
+            label: "Métadescription".into(),
+            kind: "text".into(),
+            max_length: Some(SEO_DESCRIPTION_MAX),
+            value: value(seo.and_then(|s| s.description.as_ref())),
+        },
+    ]
+}
+
+/// Visible text of a document (text, textarea and richtext fields of the root and of
+/// every nested block, in order), bounded to [`MAX_SOURCE_CHARS`].
+pub fn page_text(doc: &Document, schemas: &dyn SchemaLookup) -> Result<String, AssistantError> {
+    let mut parts = vec![];
+    if let Some(schema) = schemas.get(&doc.component, doc.schema_version) {
+        collect(&schema.fields, &doc.fields, schemas, &mut parts, 0);
+    }
+    let mut text = parts.join("\n");
+    if text.trim().is_empty() {
+        return Err(AssistantError::NoSourceText);
+    }
+    if text.chars().count() > MAX_SOURCE_CHARS {
+        text = text.chars().take(MAX_SOURCE_CHARS).collect();
+    }
+    Ok(text)
+}
+
+fn collect(
+    defs: &[FieldDef],
+    fields: &Map<String, Value>,
+    schemas: &dyn SchemaLookup,
+    out: &mut Vec<String>,
+    depth: usize,
+) {
+    if depth > 16 {
+        return;
+    }
+    for def in defs {
+        let Some(v) = fields.get(&def.key) else {
+            continue;
+        };
+        match &def.kind {
+            FieldKind::Text { .. } | FieldKind::Textarea { .. } => {
+                if let Some(t) = v.as_str().map(str::trim).filter(|t| !t.is_empty()) {
+                    out.push(t.to_string());
+                }
+            }
+            FieldKind::Richtext { .. } => {
+                let t = richtext::plain_text(v);
+                if !t.trim().is_empty() {
+                    out.push(t.trim().to_string());
+                }
+            }
+            FieldKind::Object { fields: inner } => {
+                if let Some(o) = v.as_object() {
+                    collect(inner, o, schemas, out, depth + 1);
+                }
+            }
+            FieldKind::Blocks { .. } => {
+                for b in v.as_array().into_iter().flatten() {
+                    let (Some(key), Some(version), Some(f)) = (
+                        b.get("component").and_then(Value::as_str),
+                        b.get("schemaVersion").and_then(Value::as_i64),
+                        b.get("fields").and_then(Value::as_object),
+                    ) else {
+                        continue;
+                    };
+                    if let Some(schema) = schemas.get(key, version as i32) {
+                        collect(&schema.fields, f, schemas, out, depth + 1);
+                    }
+                }
+            }
+            _ => {}
+        }
+    }
+}
+
+/// Turns a model proposal for the SEO fields into one `set_seo` operation that keeps
+/// the other SEO settings (canonical URL, robots, social image).
+pub fn seo_operation(
+    current: Option<&Seo>,
+    context: &[ContextField],
+    proposal: &Map<String, Value>,
+) -> Result<(Operation, Vec<FieldRewrite>), AssistantError> {
+    let (op, changes) = proposal_operation(None, context, proposal)?;
+    let Operation::UpdateBlock { fields, .. } = op else {
+        unreachable!("proposal_operation returns update_block")
+    };
+    let mut seo = current.cloned().unwrap_or_default();
+    if let Some(t) = fields.get("title").and_then(Value::as_str) {
+        seo.title = Some(t.to_string());
+    }
+    if let Some(d) = fields.get("description").and_then(Value::as_str) {
+        seo.description = Some(d.to_string());
+    }
+    Ok((Operation::SetSeo { seo }, changes))
 }
 
 #[cfg(test)]
@@ -267,6 +388,56 @@ mod tests {
         assert_eq!(
             check(json!({"title":"  "})).unwrap_err().code(),
             "empty_value"
+        );
+    }
+
+    #[test]
+    fn seo_suggestion_uses_page_text_and_keeps_other_settings() {
+        use std::collections::HashMap;
+        let page: ComponentSchema =
+            serde_json::from_value(json!({"key":"page","kind":"root","name":"Page","fields":[
+            {"key":"title","type":"text"},{"key":"body","type":"blocks"}]}))
+            .unwrap();
+        let mut reg: HashMap<(String, i32), ComponentSchema> = HashMap::new();
+        reg.insert(("page".into(), 1), page);
+        reg.insert(("hero".into(), 1), hero());
+        let doc: Document = serde_json::from_value(json!({"component":"page","schemaVersion":1,
+            "fields":{"title":"Accueil","body":[{"id":Uuid::now_v7(),"component":"hero","schemaVersion":1,
+                "fields":{"title":"Ébéniste à Lyon","variant":"dark","description":{"type":"doc","content":[
+                    {"type":"paragraph","content":[{"type":"text","text":"Mobilier sur mesure."}]}]}}}]},
+            "seo":{"title":"Ancien","canonical":"https://example.org/"}})).unwrap();
+        let text = page_text(&doc, &reg).unwrap();
+        assert!(text.starts_with("Accueil\nÉbéniste à Lyon"));
+        assert!(text.contains("Mobilier sur mesure.") && !text.contains("dark"));
+        let ctx = seo_context(doc.seo.as_ref());
+        assert_eq!(ctx[0].value, "Ancien");
+        let p = json!({"title":"Ébéniste à Lyon — mobilier sur mesure","description":"Atelier lyonnais."});
+        let (op, changes) = seo_operation(doc.seo.as_ref(), &ctx, p.as_object().unwrap()).unwrap();
+        assert_eq!(changes.len(), 2);
+        let Operation::SetSeo { seo } = op else {
+            panic!("expected set_seo")
+        };
+        assert_eq!(seo.canonical.as_deref(), Some("https://example.org/"));
+        assert_eq!(seo.description.as_deref(), Some("Atelier lyonnais."));
+        let long = json!({"description": "x".repeat(SEO_DESCRIPTION_MAX + 1)});
+        assert_eq!(
+            seo_operation(None, &ctx, long.as_object().unwrap())
+                .unwrap_err()
+                .code(),
+            "too_long"
+        );
+        assert_eq!(
+            seo_operation(None, &ctx, json!({"robots":"noindex"}).as_object().unwrap())
+                .unwrap_err()
+                .code(),
+            "field_not_allowed"
+        );
+        let empty: Document =
+            serde_json::from_value(json!({"component":"page","schemaVersion":1,"fields":{}}))
+                .unwrap();
+        assert_eq!(
+            page_text(&empty, &reg).unwrap_err().code(),
+            "no_source_text"
         );
     }
 }

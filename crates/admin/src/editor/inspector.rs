@@ -549,6 +549,7 @@ fn SeoSection(model: Model) -> impl IntoView {
                 <input id="seo-title" class="input" readonly=readonly maxlength="200" prop:value=move || seo.get().title.unwrap_or_default() on:input=move |ev| { let v = opt(event_target_value(&ev)); set(&|s| s.title = v.clone()) }/></div>
             <div class="field"><label class="label" for="seo-desc">"Description"</label>
                 <textarea id="seo-desc" class="textarea" readonly=readonly maxlength="400" style="min-height:64px" prop:value=move || seo.get().description.unwrap_or_default() on:input=move |ev| { let v = opt(event_target_value(&ev)); set(&|s| s.description = v.clone()) }></textarea></div>
+            {(model.assistant.with_untracked(|a| a.enabled) && model.can("content:write")).then(|| view! { <super::assistant::SeoAssistant model/> })}
             <div class="form-grid">
                 <div class="field"><label class="label" for="seo-canonical">"URL canonique"</label>
                     <input id="seo-canonical" class="input mono" readonly=readonly prop:value=move || seo.get().canonical.unwrap_or_default() on:input=move |ev| { let v = opt(event_target_value(&ev)); set(&|s| s.canonical = v.clone()) }/></div>
