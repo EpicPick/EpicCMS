@@ -57,8 +57,19 @@ async fn page_lifecycle_and_draft_isolation(pool: sqlx::PgPool) {
     assert_eq!(body["data"]["revision"], 2);
 
     // edit the draft: published version is unchanged
-    let r = env.admin.ok(Method::POST, &format!("/api/v1/spaces/alpha/contents/{id}/revisions"), json!({"expectedVersion": 2, "operations": [{"op": "set_field", "block_id": block_id, "field": "title", "value": "Brouillon secret"}]})).await;
+    let r = env.admin.ok(Method::POST, &format!("/api/v1/spaces/alpha/contents/{id}/revisions"), json!({"expectedVersion": 2, "operations": [
+        {"op": "set_field", "block_id": block_id, "field": "title", "value": "Brouillon secret"},
+        {"op": "set_field", "field": "title", "value": "Titre privé"}
+    ]})).await;
     assert_eq!(r["version"], 3);
+    for path in [
+        "/delivery/v1/alpha/contents",
+        "/delivery/v1/alpha/content?slug=/services",
+    ] {
+        let (status, public) = env.delivery(&token, path).await;
+        assert_eq!(status, StatusCode::OK);
+        assert!(!public.to_string().contains("Titre privé"));
+    }
     let (_, body) = env
         .delivery(&token, "/delivery/v1/alpha/content?slug=/services")
         .await;

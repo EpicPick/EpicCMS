@@ -118,7 +118,7 @@ async fn cache_key(app: &App, space_id: Uuid, parts: &str) -> Option<String> {
             g
         }
     };
-    Some(format!("epiccms:d:{space_id}:{generation}:{parts}"))
+    Some(format!("epiccms:d:v2:{space_id}:{generation}:{parts}"))
 }
 
 async fn cached_or<F, Fut>(app: &App, space_id: Uuid, parts: String, build: F) -> AppResult<Cached>

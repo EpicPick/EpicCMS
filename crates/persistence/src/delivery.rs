@@ -20,10 +20,13 @@ pub struct ResolvedRow {
     pub updated_at: DateTime<Utc>,
 }
 
-/// Published projection. Joins strictly on `published_revision_id`: drafts can never leak.
-const PUBLISHED: &str =
-    "SELECT cl.item_id, d.key AS content_type, i.name, cl.locale, cl.path, r.id AS revision_id,
-        r.revision_number, r.content, r.content_hash, cl.published_at, cl.updated_at
+/// The internal item name tracks the latest draft. Derive public names from
+/// the published translation, including for embedded references and lists.
+const PUBLISHED: &str = "SELECT cl.item_id, d.key AS content_type,
+        COALESCE(CASE WHEN jsonb_typeof(r.content #> '{fields,title}') = 'string'
+            THEN NULLIF(btrim(r.content #>> '{fields,title}'), '') END, cl.path) AS name,
+        cl.locale, cl.path, r.id AS revision_id,
+        r.revision_number, r.content, r.content_hash, cl.published_at, r.created_at AS updated_at
     FROM content_locales cl
     JOIN content_revisions r ON r.id = cl.published_revision_id
     JOIN content_items i ON i.id = cl.item_id
