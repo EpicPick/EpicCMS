@@ -88,6 +88,7 @@ fn rt(src: &str) -> Value {
     parse_markup(src)
 }
 
+#[allow(clippy::too_many_arguments)]
 async fn create_page(
     app: &App,
     actor: &Actor,

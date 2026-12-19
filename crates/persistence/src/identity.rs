@@ -99,6 +99,7 @@ pub struct SessionRow {
     pub last_seen_at: DateTime<Utc>,
 }
 
+#[allow(clippy::too_many_arguments)]
 pub async fn insert_session<'e>(
     db: impl PgExecutor<'e>,
     id: Uuid,

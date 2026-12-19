@@ -436,10 +436,37 @@ pub async fn import_zip(
         errors: vec![],
     };
 
-    // 1. components: nested first so that dependencies exist
-    let mut ordered: Vec<&ExportedComponent> = comps.iter().collect();
-    ordered.sort_by_key(|c| if c.kind == "nested" { 0 } else { 1 });
+    // 1. components, in dependency order (a component is created once every nested
+    //    component it references exists)
     let mut reg = schemas::registry(&app.db, access.id()).await?;
+    let mut pending: Vec<&ExportedComponent> = comps.iter().collect();
+    let mut ordered: Vec<&ExportedComponent> = Vec::new();
+    let mut known: std::collections::HashSet<String> = reg.latest.keys().cloned().collect();
+    while !pending.is_empty() {
+        let before = pending.len();
+        pending.retain(|c| {
+            let deps = c
+                .versions
+                .last()
+                .map(|s| s.referenced_components())
+                .unwrap_or_default();
+            if deps.iter().all(|d| d == &c.key || known.contains(d)) {
+                known.insert(c.key.clone());
+                ordered.push(c);
+                false
+            } else {
+                true
+            }
+        });
+        if pending.len() == before {
+            for c in &pending {
+                report
+                    .errors
+                    .push(format!("component {}: unresolved dependencies", c.key));
+            }
+            break;
+        }
+    }
     for c in &ordered {
         let Some(latest) = c.versions.last().cloned() else {
             continue;

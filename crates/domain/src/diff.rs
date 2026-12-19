@@ -7,6 +7,7 @@ use std::collections::BTreeSet;
 use uuid::Uuid;
 
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub struct DocumentDiff {
     pub root_fields: Vec<FieldChange>,
     pub blocks_added: Vec<BlockRef>,
@@ -64,6 +65,7 @@ impl DocumentDiff {
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub struct FieldChange {
     pub field: String,
     pub before: Option<Value>,
@@ -71,12 +73,14 @@ pub struct FieldChange {
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub struct BlockRef {
     pub id: Uuid,
     pub component: String,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub struct BlockMove {
     pub id: Uuid,
     pub component: String,
@@ -85,6 +89,7 @@ pub struct BlockMove {
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub struct BlockChange {
     pub id: Uuid,
     pub component: String,

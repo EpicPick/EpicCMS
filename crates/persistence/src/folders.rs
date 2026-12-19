@@ -65,6 +65,7 @@ pub async fn list<'e>(
 }
 
 /// Moves/renames a folder and rewrites the paths of its whole subtree.
+#[allow(clippy::too_many_arguments)]
 pub async fn update<'e>(
     db: impl PgExecutor<'e>,
     space_id: Uuid,

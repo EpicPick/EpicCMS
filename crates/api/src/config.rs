@@ -134,3 +134,31 @@ impl Config {
         }
     }
 }
+
+impl Config {
+    /// Configuration for integration tests (in-memory storage, no Redis, permissive limits).
+    pub fn for_tests(database_url: &str) -> Self {
+        Self {
+            bind: "127.0.0.1:0".into(),
+            public_url: "http://localhost:8080".into(),
+            database_url: database_url.into(),
+            db_max_connections: 5,
+            auto_migrate: false,
+            secret_key: AppConfig::for_tests().secret_key,
+            storage: StorageConfig::Memory,
+            redis_url: None,
+            admin_dir: PathBuf::from("../admin/dist"),
+            bridge_file: PathBuf::from("../../packages/preview-bridge/dist/preview-bridge.js"),
+            cookie_secure: false,
+            require_https_webhooks: false,
+            embedded_worker: false,
+            mcp_allowed_hosts: vec![],
+            metrics_token: None,
+            log_json: false,
+            max_upload_bytes: 5 * 1024 * 1024,
+            rate_delivery_per_sec: 10_000,
+            rate_management_per_sec: 10_000,
+            rate_mcp_per_sec: 10_000,
+        }
+    }
+}

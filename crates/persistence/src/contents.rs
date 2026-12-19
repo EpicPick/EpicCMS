@@ -439,6 +439,7 @@ pub async fn set_published<'e>(
     .map(|_| ())
 }
 
+#[allow(clippy::too_many_arguments)]
 pub async fn insert_publication_event<'e>(
     db: impl PgExecutor<'e>,
     space_id: Uuid,
@@ -506,7 +507,7 @@ pub async fn referencing_items<'e>(
     target_id: Uuid,
 ) -> Result<Vec<(Uuid, String, bool)>, sqlx::Error> {
     sqlx::query_as(
-        "SELECT DISTINCT cl.item_id, cl.locale, (cl.published_revision_id = r.source_revision_id) AS published
+        "SELECT DISTINCT cl.item_id, cl.locale, COALESCE(cl.published_revision_id = r.source_revision_id, false) AS published
          FROM relations r
          JOIN content_locales cl ON cl.space_id = r.space_id
               AND (cl.draft_revision_id = r.source_revision_id OR cl.published_revision_id = r.source_revision_id)

@@ -70,11 +70,13 @@ pub async fn run(app: App, cfg: WorkerConfig, mut shutdown: watch::Receiver<bool
 }
 
 pub async fn tick(app: &App, cfg: &WorkerConfig) -> Result<TickStats, sqlx::Error> {
-    let mut stats = TickStats::default();
-    stats.events = process_outbox(app, cfg).await?;
-    let (ok, failed) = process_deliveries(app, cfg).await?;
-    stats.deliveries_ok = ok;
-    stats.deliveries_failed = failed;
+    let events = process_outbox(app, cfg).await?;
+    let (deliveries_ok, deliveries_failed) = process_deliveries(app, cfg).await?;
+    let stats = TickStats {
+        events,
+        deliveries_ok,
+        deliveries_failed,
+    };
     if let Ok(q) = repo::stats(&app.db, None).await {
         metrics::gauge!("epiccms_outbox_pending").set(q.outbox_pending as f64);
         metrics::gauge!("epiccms_webhook_deliveries_pending").set(q.deliveries_pending as f64);
