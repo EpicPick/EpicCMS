@@ -2,7 +2,8 @@
 
 ## Ce qui marche (vérifié)
 - Image Docker construite, test [Compose local](docs/runbooks/deployment.md) réussi via Caddy en HTTPS. Projet de test démonté après vérification.
-- `cargo test --workspace` : 52 tests réussis, dont OpenAPI et panne S3. Formatage, Clippy, `cargo deny check`, bridge et admin release validés.
+- `cargo test --workspace` : 54 tests réussis, dont OpenAPI, panne S3 et publication programmée. Formatage, Clippy, `cargo deny check`, bridge et admin release validés.
+- [Publication programmée](docs/api/publication.md) : migration 0002 et worker requis. Le nom public vient du titre publié ou, à défaut, du chemin. Purger les éventuels caches HTTP externes de l’ancienne version.
 - Playwright : 15/15 sur une base dédiée, avec texte riche, navigation clavier dans les composants, aperçu et contrat OpenAPI de sauvegarde. Exécuter `npm ci` avant Trunk. Les exemples de rendu du site sont décrits dans le [runbook](docs/runbooks/development.md).
 - Benchmark Delivery : 149 465 requêtes sans erreur ; restauration, indisponibilité S3 et redémarrage du worker vérifiés. Détail et protocole : [rapport de recette](docs/recette/RAPPORT.md).
 - Démarrage : voir README « Démarrage rapide ». Identifiants de démo : `var/demo-credentials.json` (git-ignoré, générés par `seed-demo`).

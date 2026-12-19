@@ -115,6 +115,15 @@ components:
         warnings: {type: array, items: {type: string}}
         createdBlocks: {type: array, items: {type: string, format: uuid}}
         document: {$ref: "#/components/schemas/Document"}
+    PublicationSchedule:
+      type: object
+      required: [id, locale, revision, publishAt, failure]
+      properties:
+        id: {type: string, format: uuid}
+        locale: {type: string}
+        revision: {type: integer, minimum: 1}
+        publishAt: {type: string, format: date-time}
+        failure: {type: [string, "null"]}
   headers:
     Version:
       required: true
@@ -399,6 +408,51 @@ paths:
         - {name: space, in: path, required: true, schema: {type: string}}
         - {name: id, in: path, required: true, schema: {type: string}}
       responses: {"200": {description: OK}, "4XX": {$ref: "#/components/responses/Problem"}}
+  /api/v1/spaces/{space}/contents/{id}/schedule:
+    parameters:
+      - {name: space, in: path, required: true, schema: {type: string}}
+      - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+    get:
+      summary: Read the scheduled publication for a locale (human session)
+      x-required-scope: "content:publish"
+      parameters:
+        - {name: locale, in: query, schema: {type: string}}
+      responses:
+        "200":
+          description: Pending or failed job, null when absent
+          content: {application/json: {schema: {anyOf: [{$ref: "#/components/schemas/PublicationSchedule"}, {type: "null"}]}}}
+        "4XX": {$ref: "#/components/responses/Problem"}
+    post:
+      summary: Schedule the current draft revision (human session)
+      x-required-scope: "content:publish"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [revision, publishAt]
+              properties:
+                locale: {type: [string, "null"]}
+                revision: {type: integer, minimum: 1}
+                publishAt: {type: string, format: date-time}
+      responses:
+        "201":
+          description: Scheduled
+          content: {application/json: {schema: {$ref: "#/components/schemas/PublicationSchedule"}}}
+        "4XX": {$ref: "#/components/responses/Problem"}
+  /api/v1/spaces/{space}/contents/{id}/schedule/{job}:
+    delete:
+      summary: Cancel a specific scheduled publication (human session)
+      x-required-scope: "content:publish"
+      parameters:
+        - {name: space, in: path, required: true, schema: {type: string}}
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+        - {name: job, in: path, required: true, schema: {type: string, format: uuid}}
+        - {name: locale, in: query, schema: {type: string}}
+      responses:
+        "204": {description: Cancelled}
+        "4XX": {$ref: "#/components/responses/Problem"}
   /api/v1/spaces/{space}/contents/{id}/publish:
     post:
       summary: "POST /spaces/{space}/contents/{id}/publish"

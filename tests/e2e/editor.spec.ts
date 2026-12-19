@@ -114,6 +114,24 @@ test.describe.serial('ADR §13 — parcours visuel complet', () => {
     await login(page);
     await page.goto(editorUrl);
     await waitSaved(page);
+    const schedule = page.getByTestId('schedule');
+    await schedule.click();
+    const date = await page.evaluate(() => {
+      const d = new Date(Date.now() + 86400000);
+      return new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
+    });
+    await page.getByLabel('Date et heure locales').fill(date);
+    await shot(page, '03d-programmation');
+    await page.getByRole('button', { name: 'Confirmer la programmation' }).click();
+    await expect(schedule).toHaveText('Programmée');
+    expect((await delivery(request, `/atelier/content?slug=${path}`)).status()).toBe(404);
+    await page.reload();
+    await waitSaved(page);
+    await expect(schedule).toHaveText('Programmée');
+    await schedule.click();
+    await expect(page.getByRole('dialog')).toContainText(date.replace('T', ' '));
+    await page.getByRole('button', { name: 'Annuler la programmation' }).click();
+    await expect(schedule).toHaveText('Programmer');
     await page.getByTestId('publish').click();
     await expect(page.locator('.toast').last()).toContainText('publiée');
     let res = await delivery(request, `/atelier/content?slug=${path}`);

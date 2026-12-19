@@ -108,7 +108,13 @@ jeton `ecms_mcp_*` en `Authorization: Bearer`. OAuth 2.1 est documenté comme é
 acceptent un en-tête d'autorisation statique.
 
 ### 2.12 Hors MVP (phase 4, conformément à l'ADR-001)
-Publication programmée, dérivés WebP/AVIF, import Storyblok, workflows personnalisés,
+La [publication programmée](../api/publication.md) est implémentée avec une tâche
+PostgreSQL par traduction. Le worker verrouille la traduction et la tâche avec
+`FOR UPDATE SKIP LOCKED` et partage la transaction métier de publication immédiate.
+La suppression de la tâche, les pointeurs de publication, l’audit et l’outbox sont
+validés ensemble. Le worker réévalue les droits du compte humain à l’échéance.
+
+Restent à réaliser : dérivés WebP/AVIF, import Storyblok, workflows personnalisés,
 RLS PostgreSQL (défense en profondeur à valider), OIDC.
 
 ## 3. Dépendances et justification

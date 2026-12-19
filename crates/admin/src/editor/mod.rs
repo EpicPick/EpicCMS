@@ -4,6 +4,7 @@ pub mod history;
 pub mod inspector;
 pub mod model;
 pub mod preview;
+mod schedule;
 pub mod tree;
 
 use crate::api;
@@ -91,7 +92,7 @@ pub fn Editor() -> impl IntoView {
         let req = PublishRequest {
             locale: Some(model.locale.get_untracked()),
             revision: model.version.get_untracked(),
-            idempotency_key: Some(format!("ui-{}-{}", id, model.version.get_untracked())),
+            idempotency_key: Some(Uuid::now_v7().to_string()),
         };
         spawn_local(async move {
             match api::post::<_, PublishResult>(
@@ -217,6 +218,7 @@ pub fn Editor() -> impl IntoView {
                     <button class="btn btn-sm btn-ghost" disabled=!can_publish on:click=unpublish>"Dépublier"</button>
                 })}
                 {if can_publish { view! {
+                    <schedule::Schedule model=model/>
                     <button class="btn btn-success" data-testid="publish" on:click=publish
                         disabled=move || model.status.get() != SaveStatus::Saved || model.meta.with(|m| m.as_ref().is_some_and(|m| m.published_version == Some(model.version.get())))>
                         {move || format!("Publier rév. {}", model.version.get())}</button>

@@ -626,6 +626,8 @@ pub async fn update_meta(
         }
         repo::set_archived(&mut *tx, access.id(), id, archived).await?;
         if archived {
+            let cancelled = repo::remove_schedule(&mut *tx, access.id(), id, None).await?;
+            changes.insert("cancelledSchedules".into(), json!(cancelled));
             outbox::emit(
                 &mut *tx,
                 access.id(),
@@ -931,6 +933,8 @@ pub async fn restore(
 
 // ---------------------------------------------------------------- publication
 
+pub mod schedules;
+
 /// Publishes the exact revision `req.revision`. Agents (MCP) additionally need the space
 /// policy to allow it and, with `approval_required`, a valid approval bound to the hash.
 pub async fn publish(
@@ -953,83 +957,8 @@ pub async fn publish(
     {
         return Ok(prev);
     }
-    let policy: AgentPublishPolicy = access
-        .space
-        .agent_publish_policy
-        .parse()
-        .unwrap_or(AgentPublishPolicy::Forbidden);
-    if actor.is_agent() && policy == AgentPublishPolicy::Forbidden {
-        return Err(AppError::forbidden(
-            "this space does not allow agents to publish; use request_publication",
-        ));
-    }
     let mut tx = app.db.begin().await?;
-    let loc = repo::lock_locale(&mut *tx, access.id(), id, &locale)
-        .await?
-        .ok_or_else(|| AppError::not_found("content"))?;
-    if loc.archived {
-        return Err(AppError::conflict("archived contents cannot be published"));
-    }
-    let rev = repo::find_revision_by_number(&mut *tx, access.id(), id, &locale, req.revision)
-        .await?
-        .ok_or_else(|| AppError::not_found("revision"))?;
-    let mut approval: Option<Uuid> = None;
-    if actor.is_agent() && policy == AgentPublishPolicy::ApprovalRequired {
-        approval =
-            workflow::find_valid_approval(&mut *tx, access.id(), rev.id, &rev.content_hash).await?;
-        if approval.is_none() {
-            return Err(AppError::forbidden(
-                "publication requires a human approval of this exact revision",
-            ));
-        }
-    }
-    let doc = Document::from_value(rev.content.clone()).map_err(AppError::Internal)?;
-    let reg = registry(&mut *tx, access.id()).await?;
-    let (blocking, completeness, _) = validate_full(app, access.id(), &reg, &doc).await?;
-    let all: Vec<ValidationIssue> = blocking.into_iter().chain(completeness).collect();
-    if !all.is_empty() {
-        return Err(AppError::Validation(all));
-    }
-    repo::set_published(
-        &mut *tx,
-        access.id(),
-        id,
-        &locale,
-        Some(rev.id),
-        Some(rev.revision_number),
-    )
-    .await?;
-    repo::insert_publication_event(
-        &mut *tx,
-        access.id(),
-        id,
-        &locale,
-        Some(rev.id),
-        "publish",
-        actor.kind.as_str(),
-        actor.id,
-    )
-    .await?;
-    let generation = spaces::bump_generation(&mut *tx, access.id()).await?;
-    if let Some(a) = approval {
-        workflow::decide_publication_request(&mut *tx, access.id(), a, "published", None).await?;
-    }
-    audit::record(
-        &mut *tx,
-        actor,
-        Some(access.id()),
-        "content.published",
-        Some(("content", id)),
-        json!({"locale": locale, "revision": rev.revision_number, "hash": rev.content_hash, "approval": approval}),
-    )
-    .await?;
-    outbox::emit(
-        &mut *tx,
-        access.id(),
-        events::CONTENT_PUBLISHED,
-        json!({"contentId": id, "locale": locale, "revision": rev.revision_number, "path": loc.path, "generation": generation}),
-    )
-    .await?;
+    let generation = publish_locked(app, &mut tx, actor, access, id, &locale, req.revision).await?;
     tx.commit().await?;
     app.cache.set_generation(access.id(), generation).await;
     let after = repo::find_locale(&app.db, access.id(), id, &locale)
@@ -1053,6 +982,107 @@ pub async fn publish(
     Ok(result)
 }
 
+async fn publish_locked(
+    app: &App,
+    tx: &mut Tx<'_>,
+    actor: &Actor,
+    access: &SpaceAccess,
+    id: Uuid,
+    locale: &str,
+    revision: i32,
+) -> AppResult<i64> {
+    access.require(Scope::ContentPublish)?;
+    let policy = access
+        .space
+        .agent_publish_policy
+        .parse()
+        .unwrap_or(AgentPublishPolicy::Forbidden);
+    if actor.is_agent() && policy == AgentPublishPolicy::Forbidden {
+        return Err(AppError::forbidden(
+            "this space does not allow agents to publish; use request_publication",
+        ));
+    }
+    let tx = &mut **tx;
+    let loc = repo::lock_locale(&mut *tx, access.id(), id, locale)
+        .await?
+        .ok_or_else(|| AppError::not_found("content"))?;
+    if loc.archived {
+        return Err(AppError::conflict("archived contents cannot be published"));
+    }
+    let rev = repo::find_revision_by_number(&mut *tx, access.id(), id, locale, revision)
+        .await?
+        .ok_or_else(|| AppError::not_found("revision"))?;
+    let mut approval: Option<Uuid> = None;
+    if actor.is_agent() && policy == AgentPublishPolicy::ApprovalRequired {
+        approval =
+            workflow::find_valid_approval(&mut *tx, access.id(), rev.id, &rev.content_hash).await?;
+        if approval.is_none() {
+            return Err(AppError::forbidden(
+                "publication requires a human approval of this exact revision",
+            ));
+        }
+    }
+    validate_publication(app, tx, access.id(), rev.content).await?;
+    let schedules = repo::remove_schedule(&mut *tx, access.id(), id, Some(locale)).await?;
+    repo::set_published(
+        &mut *tx,
+        access.id(),
+        id,
+        locale,
+        Some(rev.id),
+        Some(rev.revision_number),
+    )
+    .await?;
+    repo::insert_publication_event(
+        &mut *tx,
+        access.id(),
+        id,
+        locale,
+        Some(rev.id),
+        "publish",
+        actor.kind.as_str(),
+        actor.id,
+    )
+    .await?;
+    let generation = spaces::bump_generation(&mut *tx, access.id()).await?;
+    if let Some(a) = approval {
+        workflow::decide_publication_request(&mut *tx, access.id(), a, "published", None).await?;
+    }
+    audit::record(
+        &mut *tx,
+        actor,
+        Some(access.id()),
+        "content.published",
+        Some(("content", id)),
+        json!({"locale": locale, "revision": rev.revision_number, "hash": rev.content_hash, "approval": approval, "clearedSchedules": schedules}),
+    )
+    .await?;
+    outbox::emit(
+        &mut *tx,
+        access.id(),
+        events::CONTENT_PUBLISHED,
+        json!({"contentId": id, "locale": locale, "revision": rev.revision_number, "path": loc.path, "generation": generation}),
+    )
+    .await?;
+    Ok(generation)
+}
+
+async fn validate_publication(
+    app: &App,
+    db: &mut sqlx::PgConnection,
+    space: Uuid,
+    content: Value,
+) -> AppResult<()> {
+    let doc = Document::from_value(content).map_err(AppError::Internal)?;
+    let reg = registry(db, space).await?;
+    let (mut blocking, completeness, _) = validate_full(app, space, &reg, &doc).await?;
+    blocking.extend(completeness);
+    if !blocking.is_empty() {
+        return Err(AppError::Validation(blocking));
+    }
+    Ok(())
+}
+
 pub async fn unpublish(
     app: &App,
     actor: &Actor,
@@ -1072,6 +1102,7 @@ pub async fn unpublish(
     if loc.published_revision_id.is_none() {
         return Err(AppError::conflict("content is not published"));
     }
+    let cancelled = repo::remove_schedule(&mut *tx, access.id(), id, Some(&locale)).await?;
     repo::set_published(&mut *tx, access.id(), id, &locale, None, None).await?;
     repo::insert_publication_event(
         &mut *tx,
@@ -1091,7 +1122,7 @@ pub async fn unpublish(
         Some(access.id()),
         "content.unpublished",
         Some(("content", id)),
-        json!({"locale": locale}),
+        json!({"locale": locale, "cancelledSchedules": cancelled}),
     )
     .await?;
     outbox::emit(

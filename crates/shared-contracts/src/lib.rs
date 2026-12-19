@@ -456,6 +456,24 @@ pub struct SaveRevisionResult {
     pub document: Document,
 }
 
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ScheduleRequest {
+    pub locale: Option<String>,
+    pub revision: i32,
+    pub publish_at: DateTime<Utc>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct PublicationSchedule {
+    pub id: Uuid,
+    pub locale: String,
+    pub revision: i32,
+    pub publish_at: DateTime<Utc>,
+    pub failure: Option<String>,
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize, Default)]
 #[serde(rename_all = "camelCase")]
 pub struct PublishRequest {

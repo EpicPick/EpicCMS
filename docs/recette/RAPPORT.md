@@ -6,16 +6,17 @@ Périmètre : MVP, [ADR-001 §10 et §13](../adr/ADR-001-EpicCMS.md). Les mesure
 
 | Scénario | Résultat et preuve |
 |---|---|
-| Rust et PostgreSQL | 52 tests réussis, aucun ignoré (`cargo test --workspace`, PostgreSQL et Redis configurés). `cargo fmt --all --check` et `cargo clippy --workspace --all-targets -- -D warnings` réussis. |
+| Rust et PostgreSQL | 54 tests réussis, aucun ignoré (`cargo test --workspace`, PostgreSQL et Redis configurés). `cargo fmt --all --check` et `cargo clippy --workspace --all-targets -- -D warnings` réussis. |
 | Contenu et isolation | `content_lifecycle` et `isolation` : cycle de vie, brouillon, publication multilingue, migration de schéma et séparation des espaces. |
 | API et MCP | `every_route_is_documented` vérifie les chemins Management et trois chemins de référence. `openapi.spec.ts` valide les schémas de création de contenu et de sauvegarde contre le YAML servi, les codes 200/201/400/409/412/422, les types MIME, `ETag` et `X-Request-Id`. Les autres opérations restent à couvrir. Client rmcp : politique de publication, brouillon d’agent et approbation humaine. |
 | Sécurité | Tests Rust réussis : RBAC, CSRF, jetons, XSS, fichiers, références, SSRF, CORS et preview. Pas d’audit exhaustif. |
-| Playwright Chromium | 15/15 en 35,1 s sur une base dédiée avec stockage local et admin release (ports 8097, 4007, 4107). Création de schéma, blocs, média, publication, restauration, conflit, formulaire, permissions, messages forgés et SSR. Édition → iframe : 35 ms sur une observation, Playwright inclus. |
+| Playwright Chromium | 15/15 en 38,5 s sur une base dédiée avec stockage local et admin release (ports 8097, 4007, 4107). Création de schéma, blocs, média, publication, restauration, conflit, formulaire, permissions, messages forgés et SSR. Édition → iframe : 47 ms sur une observation, Playwright inclus. |
+| [Publication programmée](captures/03d-programmation.png) | Chromium : saisie en heure locale, conservation après rechargement et annulation. PostgreSQL : échéance avancée en base, deux workers concurrents, un seul événement, révision 2 publiée malgré un brouillon 3, contrôle du nom public, révocation des droits et isolation des espaces. |
 | Export et import | `export_import_roundtrip` réussi. |
 | Dépendances | `cargo deny check` réussi pour le workspace avec une dérogation explicite : `chrono` non maintenu (RUSTSEC-2026-0543). Prévoir le remplacement des types de date et vérifier les dépendances transitives. L’admin a son propre verrou Cargo. |
 | Édition visuelle | [Texte riche](captures/03c-texte-riche.png) : saisie, gras, italique, rendu dans l’iframe, sauvegarde et retour sur le bloc. Tests complémentaires pour les listes, les liens, l’annulation, la lecture seule et le collage filtré. |
 | Composants | [Aperçu de carte](captures/04b-apercu-carte.png) : depuis le filtre, navigation par Tab, sélection par Entrée, activation d’un champ et passage à Hero par Espace. Vérification du focus, de l’état `aria-pressed`, du rendu et de la maquette de secours. |
-| Expérience | [17 captures](captures/), dont [éditeur](captures/03-editeur-visuel.png), [mobile](captures/03b-editeur-mobile.png), [historique](captures/05-historique-diff.png), [conflit](captures/06-conflit.png) et [SSR](captures/07-second-client-ssr.png). Accessibilité complète, zoom, champs longs et très grands arbres à vérifier. |
+| Expérience | [18 captures](captures/), dont [éditeur](captures/03-editeur-visuel.png), [mobile](captures/03b-editeur-mobile.png), [historique](captures/05-historique-diff.png), [conflit](captures/06-conflit.png) et [SSR](captures/07-second-client-ssr.png). Accessibilité complète, zoom, champs longs et très grands arbres à vérifier. |
 
 ### Intégration continue
 

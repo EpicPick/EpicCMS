@@ -8,7 +8,7 @@ CMS headless visuel, auto-hébergé et « AI-native », écrit en Rust.
   contextuel, glisser-déposer et clavier, autosave avec contrôle de conflits, aperçu
   desktop/tablette/mobile, mode formulaire, historique et diff.
 - **Schémas dynamiques versionnés** (18 types de champs), migrations explicites avec dry-run.
-- **Révisions immuables**, publication d'une révision exacte, restauration, multilingue avec
+- **Révisions immuables**, publication immédiate ou [programmée](docs/api/publication.md) d'une révision exacte, restauration, multilingue avec
   repli explicite, SEO, redirections, sitemap.
 - **Serveur MCP natif** (Streamable HTTP) adossé aux mêmes services que l'API REST : 26 outils,
   dry-run, idempotence, refus de publication par défaut, approbation humaine liée au hash.

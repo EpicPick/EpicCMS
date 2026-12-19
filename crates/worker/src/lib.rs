@@ -70,6 +70,9 @@ pub async fn run(app: App, cfg: WorkerConfig, mut shutdown: watch::Receiver<bool
 }
 
 pub async fn tick(app: &App, cfg: &WorkerConfig) -> Result<TickStats, sqlx::Error> {
+    if let Err(e) = epiccms_application::contents::schedules::run_due(app, cfg.batch_size).await {
+        tracing::warn!(code = e.code(), "scheduled publication deferred");
+    }
     let events = process_outbox(app, cfg).await?;
     let (deliveries_ok, deliveries_failed) = process_deliveries(app, cfg).await?;
     let stats = TickStats {

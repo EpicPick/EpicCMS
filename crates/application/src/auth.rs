@@ -26,7 +26,7 @@ pub struct SessionPrincipal {
     pub csrf_token: String,
 }
 
-fn user_actor(u: &identity::UserRow) -> Actor {
+pub(crate) fn user_actor(u: &identity::UserRow) -> Actor {
     Actor {
         kind: ActorKind::User,
         id: Some(u.id),

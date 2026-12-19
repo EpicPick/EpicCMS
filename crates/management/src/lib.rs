@@ -102,6 +102,14 @@ pub fn router(state: ApiState) -> Router {
             get(compare_revisions),
         )
         .route("/spaces/{space}/contents/{id}/publish", post(publish))
+        .route(
+            "/spaces/{space}/contents/{id}/schedule",
+            get(schedule).post(schedule_publish),
+        )
+        .route(
+            "/spaces/{space}/contents/{id}/schedule/{job}",
+            delete(cancel_schedule),
+        )
         .route("/spaces/{space}/contents/{id}/unpublish", post(unpublish))
         .route("/spaces/{space}/contents/{id}/restore", post(restore))
         .route(
@@ -668,6 +676,41 @@ async fn compare_revisions(
     Ok(Json(
         contents::compare(&s.app, &access, id, q.locale.as_deref(), q.from, q.to).await?,
     ))
+}
+
+async fn schedule(
+    State(s): State<ApiState>,
+    auth: Auth,
+    Path((space, id)): Path<(String, Uuid)>,
+    Query(q): Query<LocaleQuery>,
+) -> R<Json<Option<PublicationSchedule>>> {
+    let access = s.app.access(&auth.actor, &space).await?;
+    Ok(Json(
+        contents::schedules::get(&s.app, &auth.actor, &access, id, q.locale.as_deref()).await?,
+    ))
+}
+
+async fn schedule_publish(
+    State(s): State<ApiState>,
+    auth: Auth,
+    Path((space, id)): Path<(String, Uuid)>,
+    Json(req): Json<ScheduleRequest>,
+) -> R<Response> {
+    let access = s.app.access(&auth.actor, &space).await?;
+    Ok(created(
+        contents::schedules::create(&s.app, &auth.actor, &access, id, req).await?,
+    ))
+}
+
+async fn cancel_schedule(
+    State(s): State<ApiState>,
+    auth: Auth,
+    Path((space, id, job)): Path<(String, Uuid, Uuid)>,
+    Query(q): Query<LocaleQuery>,
+) -> R<StatusCode> {
+    let access = s.app.access(&auth.actor, &space).await?;
+    contents::schedules::cancel(&s.app, &auth.actor, &access, id, q.locale.as_deref(), job).await?;
+    Ok(StatusCode::NO_CONTENT)
 }
 
 async fn publish(

@@ -130,6 +130,86 @@ pub async fn set_archived<'e>(
     .map(|_| ())
 }
 
+#[derive(sqlx::FromRow)]
+pub struct Schedule {
+    pub id: Uuid,
+    pub space_id: Uuid,
+    pub item_id: Uuid,
+    pub locale: String,
+    pub revision: i32,
+    pub publish_at: DateTime<Utc>,
+    pub user_id: Uuid,
+    pub failure: Option<String>,
+}
+
+pub async fn schedule<'e>(
+    db: impl PgExecutor<'e>,
+    space: Uuid,
+    item: Uuid,
+    locale: &str,
+) -> Result<Option<Schedule>, sqlx::Error> {
+    sqlx::query_as(
+        "SELECT * FROM publication_schedules WHERE space_id=$1 AND item_id=$2 AND locale=$3",
+    )
+    .bind(space)
+    .bind(item)
+    .bind(locale)
+    .fetch_optional(db)
+    .await
+}
+
+pub async fn insert_schedule<'e>(
+    db: impl PgExecutor<'e>,
+    s: &Schedule,
+) -> Result<Schedule, sqlx::Error> {
+    sqlx::query_as(
+        "INSERT INTO publication_schedules (id,space_id,item_id,locale,revision,publish_at,user_id)
+        VALUES ($1,$2,$3,$4,$5,$6,$7) RETURNING *",
+    )
+    .bind(s.id)
+    .bind(s.space_id)
+    .bind(s.item_id)
+    .bind(&s.locale)
+    .bind(s.revision)
+    .bind(s.publish_at)
+    .bind(s.user_id)
+    .fetch_one(db)
+    .await
+}
+
+pub async fn remove_schedule<'e>(
+    db: impl PgExecutor<'e>,
+    space: Uuid,
+    item: Uuid,
+    locale: Option<&str>,
+) -> Result<Vec<Uuid>, sqlx::Error> {
+    sqlx::query_scalar("DELETE FROM publication_schedules WHERE space_id=$1 AND item_id=$2 AND ($3::text IS NULL OR locale=$3) RETURNING id")
+        .bind(space).bind(item).bind(locale).fetch_all(db).await
+}
+
+// Workers and editors serialize on the same locale row, always before modifying the job.
+pub async fn claim_schedule<'e>(db: impl PgExecutor<'e>) -> Result<Option<Schedule>, sqlx::Error> {
+    sqlx::query_as("SELECT s.* FROM publication_schedules s
+        JOIN content_locales l ON l.space_id=s.space_id AND l.item_id=s.item_id AND l.locale=s.locale
+        WHERE s.failure IS NULL AND s.publish_at <= now()
+        ORDER BY s.publish_at LIMIT 1 FOR UPDATE OF l, s SKIP LOCKED")
+        .fetch_optional(db).await
+}
+
+pub async fn fail_schedule<'e>(
+    db: impl PgExecutor<'e>,
+    s: &Schedule,
+    code: &str,
+) -> Result<(), sqlx::Error> {
+    sqlx::query("UPDATE publication_schedules SET failure=$3 WHERE space_id=$1 AND id=$2")
+        .bind(s.space_id)
+        .bind(s.id)
+        .bind(code)
+        .execute(db)
+        .await?;
+    Ok(())
+}
+
 // ---------------------------------------------------------------- revisions
 
 #[derive(Debug, Clone, FromRow)]
