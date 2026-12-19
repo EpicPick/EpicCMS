@@ -15,6 +15,7 @@ pub struct LoginOutcome {
     pub csrf_token: String,
     pub expires_at: DateTime<Utc>,
     pub user: UserDto,
+    pub actor: Actor,
 }
 
 /// Authenticated browser session.
@@ -101,6 +102,7 @@ pub async fn login(
         csrf_token: csrf,
         expires_at,
         user: mappers::user(&user),
+        actor: user_actor(&user),
     })
 }
 

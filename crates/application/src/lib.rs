@@ -26,6 +26,8 @@ pub mod spaces;
 pub mod webhooks;
 
 pub use actor::{Actor, SpaceAccess};
+#[cfg(feature = "axum")]
+pub use error::ApiError;
 pub use error::{AppError, AppResult};
 
 use epiccms_persistence::PgPool;

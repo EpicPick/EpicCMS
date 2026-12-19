@@ -9,3 +9,4 @@ playwright-report/
 /data/
 /var/
 packages/preview-bridge/dist/
+examples/**/config.local.*

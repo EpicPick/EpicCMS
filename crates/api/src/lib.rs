@@ -1,1 +1,469 @@
+//! Composition root of the EpicCMS server.
 #![forbid(unsafe_code)]
+
+pub mod config;
+pub mod seed;
+
+use axum::body::Body;
+use axum::extract::{MatchedPath, Request, State};
+use axum::http::{HeaderName, HeaderValue, Method, StatusCode, header};
+use axum::middleware::{self, Next};
+use axum::response::{IntoResponse, Response};
+use axum::routing::get;
+use axum::{Json, Router};
+use config::Config;
+use epiccms_application::cache::Cache;
+use epiccms_application::{App, AppConfig, AppError};
+use epiccms_domain::auth::TokenKind;
+use epiccms_management::ApiState;
+use governor::{DefaultKeyedRateLimiter, Quota};
+use metrics_exporter_prometheus::PrometheusHandle;
+use rmcp::transport::streamable_http_server::session::local::LocalSessionManager;
+use rmcp::transport::streamable_http_server::{StreamableHttpServerConfig, StreamableHttpService};
+use serde_json::json;
+use sha2::{Digest, Sha256};
+use std::num::NonZeroU32;
+use std::path::PathBuf;
+use std::sync::{Arc, RwLock};
+use std::time::{Duration, Instant};
+use tower_http::compression::CompressionLayer;
+use tower_http::request_id::{MakeRequestUuid, PropagateRequestIdLayer, SetRequestIdLayer};
+use tower_http::services::{ServeDir, ServeFile};
+use tower_http::trace::TraceLayer;
+
+pub const OPENAPI: &str = include_str!("../../../docs/api/openapi.yaml");
+
+/// Builds the application state from configuration.
+pub async fn build_app(cfg: &Config) -> anyhow::Result<App> {
+    let db = epiccms_persistence::connect(&cfg.database_url, cfg.db_max_connections).await?;
+    if cfg.auto_migrate {
+        epiccms_persistence::migrate(&db).await?;
+    }
+    let storage = epiccms_storage::Storage::new(&cfg.storage)?;
+    let cache = match &cfg.redis_url {
+        Some(url) => Cache::connect(url).await,
+        None => Cache::disabled(),
+    };
+    Ok(App::new(db, storage, cache, cfg.app_config()))
+}
+
+#[derive(Clone)]
+pub struct HttpState {
+    pub app: App,
+    pub cfg: Arc<Config>,
+    pub metrics: Option<PrometheusHandle>,
+    limits: Arc<Limits>,
+    csp: Arc<RwLock<(Instant, String)>>,
+    inline_hashes: Arc<Vec<String>>,
+}
+
+struct Limits {
+    delivery: DefaultKeyedRateLimiter<String>,
+    management: DefaultKeyedRateLimiter<String>,
+    mcp: DefaultKeyedRateLimiter<String>,
+    login: DefaultKeyedRateLimiter<String>,
+}
+
+fn nz(n: u32) -> NonZeroU32 {
+    NonZeroU32::new(n.max(1)).expect("non zero")
+}
+
+impl Limits {
+    fn new(cfg: &Config) -> Self {
+        Self {
+            delivery: DefaultKeyedRateLimiter::keyed(
+                Quota::per_second(nz(cfg.rate_delivery_per_sec))
+                    .allow_burst(nz(cfg.rate_delivery_per_sec * 4)),
+            ),
+            management: DefaultKeyedRateLimiter::keyed(
+                Quota::per_second(nz(cfg.rate_management_per_sec))
+                    .allow_burst(nz(cfg.rate_management_per_sec * 4)),
+            ),
+            mcp: DefaultKeyedRateLimiter::keyed(
+                Quota::per_second(nz(cfg.rate_mcp_per_sec))
+                    .allow_burst(nz(cfg.rate_mcp_per_sec * 3)),
+            ),
+            login: DefaultKeyedRateLimiter::keyed(Quota::per_minute(nz(10)).allow_burst(nz(10))),
+        }
+    }
+}
+
+/// sha256 hashes of inline `<script>` blocks of the admin index (for a strict CSP).
+fn inline_script_hashes(index_html: &str) -> Vec<String> {
+    let mut out = Vec::new();
+    let mut rest = index_html;
+    while let Some(start) = rest.find("<script") {
+        let after = &rest[start..];
+        let Some(open_end) = after.find('>') else {
+            break;
+        };
+        let tag = &after[..open_end];
+        let body_start = open_end + 1;
+        let Some(close) = after[body_start..].find("</script>") else {
+            break;
+        };
+        let body = &after[body_start..body_start + close];
+        if !tag.contains(" src=") && !body.trim().is_empty() {
+            use base64::Engine;
+            let digest = Sha256::digest(body.as_bytes());
+            out.push(format!(
+                "'sha256-{}'",
+                base64::engine::general_purpose::STANDARD.encode(digest)
+            ));
+        }
+        rest = &after[body_start + close + 9..];
+    }
+    out
+}
+
+pub fn router(app: App, cfg: Arc<Config>, metrics: Option<PrometheusHandle>) -> Router {
+    let index_html = std::fs::read_to_string(cfg.admin_dir.join("index.html")).unwrap_or_default();
+    let state = HttpState {
+        app: app.clone(),
+        cfg: cfg.clone(),
+        metrics,
+        limits: Arc::new(Limits::new(&cfg)),
+        csp: Arc::new(RwLock::new((
+            Instant::now() - Duration::from_secs(3600),
+            String::new(),
+        ))),
+        inline_hashes: Arc::new(inline_script_hashes(&index_html)),
+    };
+    let api_state = ApiState {
+        app: app.clone(),
+        cookie_secure: cfg.cookie_secure,
+        require_https_webhooks: cfg.require_https_webhooks,
+        openapi: Arc::new(OPENAPI.to_string()),
+    };
+
+    let mcp_service = {
+        let app = app.clone();
+        let mut mcp_cfg = StreamableHttpServerConfig::default()
+            .with_legacy_session_mode(false)
+            .with_json_response(true)
+            .with_sse_keep_alive(None)
+            .with_max_request_body_bytes(2 * 1024 * 1024 + 7 * 1024 * 1024);
+        mcp_cfg = if cfg.mcp_allowed_hosts.is_empty() {
+            mcp_cfg.disable_allowed_hosts()
+        } else {
+            mcp_cfg.with_allowed_hosts(cfg.mcp_allowed_hosts.clone())
+        };
+        StreamableHttpService::new(
+            move || Ok(epiccms_mcp::EpicMcp::new(app.clone())),
+            Arc::new(LocalSessionManager::default()),
+            mcp_cfg,
+        )
+    };
+
+    let admin_index = cfg.admin_dir.join("index.html");
+    let admin = ServeDir::new(&cfg.admin_dir).fallback(ServeFile::new(admin_index));
+
+    let mut r = Router::new()
+        .route("/health/live", get(live))
+        .route("/health/ready", get(ready))
+        .route("/metrics", get(metrics_endpoint))
+        .route("/sdk/preview-bridge.js", get(bridge_js))
+        .with_state(state.clone())
+        .nest("/api/v1", epiccms_management::router(api_state))
+        .nest(
+            "/delivery/v1",
+            epiccms_delivery::delivery_router(app.clone()),
+        )
+        .nest("/preview/v1", epiccms_delivery::preview_router(app.clone()))
+        .nest_service("/mcp", mcp_service)
+        .fallback_service(admin);
+    r = r
+        .layer(middleware::from_fn_with_state(state.clone(), guard))
+        .layer(middleware::from_fn(problem_request_id))
+        .layer(middleware::from_fn(track_metrics))
+        .layer(CompressionLayer::new())
+        .layer(TraceLayer::new_for_http())
+        .layer(PropagateRequestIdLayer::new(HeaderName::from_static(
+            "x-request-id",
+        )))
+        .layer(SetRequestIdLayer::new(
+            HeaderName::from_static("x-request-id"),
+            MakeRequestUuid,
+        ));
+    r
+}
+
+async fn live() -> Json<serde_json::Value> {
+    Json(json!({"status": "ok"}))
+}
+
+/// Readiness: database, object storage and (if configured) Redis. No secrets exposed.
+async fn ready(State(s): State<HttpState>) -> Response {
+    let db = epiccms_persistence::ping(&s.app.db).await.is_ok();
+    let storage = s.app.storage.health().await.is_ok();
+    let cache = if s.app.cache.enabled() {
+        Some(s.app.cache.ping().await.is_ok())
+    } else {
+        None
+    };
+    let ok = db && storage;
+    let body = json!({"status": if ok { "ready" } else { "degraded" }, "database": db, "storage": storage, "cache": cache});
+    (
+        (if ok {
+            StatusCode::OK
+        } else {
+            StatusCode::SERVICE_UNAVAILABLE
+        }),
+        Json(body),
+    )
+        .into_response()
+}
+
+async fn metrics_endpoint(State(s): State<HttpState>, headers: axum::http::HeaderMap) -> Response {
+    if let Some(expected) = &s.cfg.metrics_token {
+        let sent = headers
+            .get(header::AUTHORIZATION)
+            .and_then(|v| v.to_str().ok())
+            .and_then(|v| v.strip_prefix("Bearer "))
+            .unwrap_or("");
+        if !epiccms_application::security::constant_time_eq(sent.as_bytes(), expected.as_bytes()) {
+            return StatusCode::UNAUTHORIZED.into_response();
+        }
+    }
+    match &s.metrics {
+        Some(h) => (
+            [(header::CONTENT_TYPE, "text/plain; version=0.0.4")],
+            h.render(),
+        )
+            .into_response(),
+        None => StatusCode::NOT_FOUND.into_response(),
+    }
+}
+
+async fn bridge_js(State(s): State<HttpState>) -> Response {
+    match tokio::fs::read(&s.cfg.bridge_file).await {
+        Ok(bytes) => (
+            [
+                (header::CONTENT_TYPE, "text/javascript; charset=utf-8"),
+                (header::CACHE_CONTROL, "public, max-age=300"),
+                (header::ACCESS_CONTROL_ALLOW_ORIGIN, "*"),
+            ],
+            bytes,
+        )
+            .into_response(),
+        Err(_) => (
+            StatusCode::NOT_FOUND,
+            "preview bridge not built: run `npm run build:bridge`",
+        )
+            .into_response(),
+    }
+}
+
+fn client_ip(req: &Request) -> String {
+    req.headers()
+        .get("x-forwarded-for")
+        .and_then(|v| v.to_str().ok())
+        .and_then(|v| v.split(',').next())
+        .map(|v| v.trim().to_string())
+        .or_else(|| {
+            req.extensions()
+                .get::<axum::extract::ConnectInfo<std::net::SocketAddr>>()
+                .map(|c| c.0.ip().to_string())
+        })
+        .unwrap_or_else(|| "local".into())
+}
+
+fn rate_key(req: &Request) -> String {
+    let token = req
+        .headers()
+        .get(header::AUTHORIZATION)
+        .and_then(|v| v.to_str().ok())
+        .map(|t| {
+            use base64::Engine;
+            base64::engine::general_purpose::STANDARD_NO_PAD
+                .encode(&Sha256::digest(t.as_bytes())[..12])
+        });
+    token.unwrap_or_else(|| format!("ip:{}", client_ip(req)))
+}
+
+fn problem(status: StatusCode, code: &str, detail: &str) -> Response {
+    let body = json!({"type": format!("https://epiccms.dev/problems/{code}"), "title": code.replace('-', " "), "status": status.as_u16(), "detail": detail});
+    let mut res = (status, Json(body)).into_response();
+    res.headers_mut().insert(
+        header::CONTENT_TYPE,
+        HeaderValue::from_static("application/problem+json"),
+    );
+    res
+}
+
+/// Rate limits, MCP authentication pre-check and security headers.
+async fn guard(State(s): State<HttpState>, req: Request, next: Next) -> Response {
+    let path = req.uri().path().to_string();
+    let key = rate_key(&req);
+    let limited = if path.starts_with("/delivery/") || path.starts_with("/preview/") {
+        s.limits.delivery.check_key(&key).is_err()
+    } else if path.starts_with("/mcp") {
+        s.limits.mcp.check_key(&key).is_err()
+    } else if path == "/api/v1/auth/login" {
+        s.limits
+            .login
+            .check_key(&format!("login:{}", client_ip(&req)))
+            .is_err()
+    } else if path.starts_with("/api/") {
+        s.limits.management.check_key(&key).is_err()
+    } else {
+        false
+    };
+    if limited {
+        let mut res = problem(
+            StatusCode::TOO_MANY_REQUESTS,
+            "rate-limited",
+            "too many requests",
+        );
+        res.headers_mut()
+            .insert(header::RETRY_AFTER, HeaderValue::from_static("1"));
+        return res;
+    }
+    if path.starts_with("/mcp") && req.method() != Method::OPTIONS {
+        let token = req
+            .headers()
+            .get(header::AUTHORIZATION)
+            .and_then(|v| v.to_str().ok())
+            .and_then(|v| v.strip_prefix("Bearer "))
+            .map(str::to_string);
+        let ok = match token {
+            Some(t) => epiccms_application::auth::authenticate_token(&s.app, &t, &[TokenKind::Mcp])
+                .await
+                .is_ok(),
+            None => false,
+        };
+        if !ok {
+            let mut res = problem(
+                StatusCode::UNAUTHORIZED,
+                "unauthorized",
+                "a valid MCP token is required (Authorization: Bearer ecms_mcp_...)",
+            );
+            res.headers_mut().insert(
+                header::WWW_AUTHENTICATE,
+                HeaderValue::from_static("Bearer realm=\"epiccms-mcp\""),
+            );
+            return res;
+        }
+    }
+    let is_admin_page = !(path.starts_with("/api/")
+        || path.starts_with("/delivery/")
+        || path.starts_with("/preview/")
+        || path.starts_with("/mcp")
+        || path.starts_with("/health")
+        || path == "/metrics"
+        || path.starts_with("/sdk/"));
+    let mut res = next.run(req).await;
+    let h = res.headers_mut();
+    h.insert(
+        header::X_CONTENT_TYPE_OPTIONS,
+        HeaderValue::from_static("nosniff"),
+    );
+    h.insert(
+        header::REFERRER_POLICY,
+        HeaderValue::from_static("strict-origin-when-cross-origin"),
+    );
+    if is_admin_page {
+        h.insert(header::X_FRAME_OPTIONS, HeaderValue::from_static("DENY"));
+        if let Ok(v) = HeaderValue::from_str(&admin_csp(&s).await) {
+            h.insert(header::CONTENT_SECURITY_POLICY, v);
+        }
+    }
+    res
+}
+
+/// Strict CSP for the admin. `frame-src` lists the preview origins of every space
+/// (refreshed every 30 s); inline scripts are allowed by hash only.
+async fn admin_csp(s: &HttpState) -> String {
+    {
+        let guard = s.csp.read().expect("csp lock");
+        if guard.0.elapsed() < Duration::from_secs(30) && !guard.1.is_empty() {
+            return guard.1.clone();
+        }
+    }
+    let origins: Vec<String> = sqlx::query_scalar(
+        "SELECT DISTINCT unnest(preview_origins) FROM spaces WHERE archived_at IS NULL",
+    )
+    .fetch_all(&s.app.db)
+    .await
+    .unwrap_or_default();
+    let frames = if origins.is_empty() {
+        "'none'".to_string()
+    } else {
+        origins.join(" ")
+    };
+    let scripts = std::iter::once("'self'".to_string())
+        .chain(["'wasm-unsafe-eval'".to_string()])
+        .chain(s.inline_hashes.iter().cloned())
+        .collect::<Vec<_>>()
+        .join(" ");
+    let csp = format!(
+        "default-src 'self'; script-src {scripts}; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self'; frame-src {frames}; frame-ancestors 'none'; base-uri 'none'; form-action 'self'; object-src 'none'"
+    );
+    *s.csp.write().expect("csp lock") = (Instant::now(), csp.clone());
+    csp
+}
+
+/// Adds the request id to Problem Details bodies produced by handlers.
+async fn problem_request_id(req: Request, next: Next) -> Response {
+    let rid = req
+        .headers()
+        .get("x-request-id")
+        .and_then(|v| v.to_str().ok())
+        .map(str::to_string);
+    let res = next.run(req).await;
+    let is_problem = res
+        .headers()
+        .get(header::CONTENT_TYPE)
+        .is_some_and(|v| v.as_bytes().starts_with(b"application/problem+json"));
+    if !is_problem || rid.is_none() {
+        return res;
+    }
+    let (mut parts, body) = res.into_parts();
+    let Ok(bytes) = axum::body::to_bytes(body, 1024 * 1024).await else {
+        return Response::from_parts(parts, Body::empty());
+    };
+    let mut v: serde_json::Value = serde_json::from_slice(&bytes).unwrap_or_else(|_| json!({}));
+    if let Some(o) = v.as_object_mut()
+        && !o.contains_key("requestId")
+    {
+        o.insert("requestId".into(), json!(rid));
+    }
+    let out = serde_json::to_vec(&v).unwrap_or_default();
+    parts.headers.remove(header::CONTENT_LENGTH);
+    Response::from_parts(parts, Body::from(out))
+}
+
+async fn track_metrics(req: Request, next: Next) -> Response {
+    let start = Instant::now();
+    let route = req
+        .extensions()
+        .get::<MatchedPath>()
+        .map(|m| m.as_str().to_string())
+        .unwrap_or_else(|| {
+            let p = req.uri().path();
+            ["/api/v1", "/delivery/v1", "/preview/v1", "/mcp", "/health"]
+                .iter()
+                .find(|x| p.starts_with(*x))
+                .map(|x| x.to_string())
+                .unwrap_or_else(|| "/admin".into())
+        });
+    let method = req.method().to_string();
+    let res = next.run(req).await;
+    let status = res.status().as_u16().to_string();
+    metrics::counter!("epiccms_http_requests_total", "route" => route.clone(), "method" => method.clone(), "status" => status).increment(1);
+    metrics::histogram!("epiccms_http_request_duration_seconds", "route" => route, "method" => method).record(start.elapsed().as_secs_f64());
+    res
+}
+
+/// Maps configuration errors for the CLI.
+pub fn app_error(e: AppError) -> anyhow::Error {
+    anyhow::anyhow!("{e}: {:?}", e.problem(None).detail)
+}
+
+pub fn default_admin_dir() -> PathBuf {
+    PathBuf::from("crates/admin/dist")
+}
+
+pub fn test_app_config() -> AppConfig {
+    AppConfig::for_tests()
+}

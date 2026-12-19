@@ -1,1 +1,1174 @@
+//! Management API (`/api/v1`). Thin HTTP adapter over `epiccms-application`: every handler
+//! authenticates, resolves the space, and calls the same use case as the MCP server.
 #![forbid(unsafe_code)]
+
+pub mod extract;
+
+use axum::body::Bytes;
+use axum::extract::{DefaultBodyLimit, Path, Query, State};
+use axum::http::{HeaderMap, HeaderValue, StatusCode, header};
+use axum::response::{IntoResponse, Response};
+use axum::routing::{delete, get, patch, post, put};
+use axum::{Json, Router};
+use epiccms_application::{
+    self as appl, ApiError, App, AppError, approvals, assets, audit, contents, exchange, folders,
+    preview, schemas, spaces, webhooks,
+};
+use epiccms_shared_contracts::*;
+use extract::{Auth, SESSION_COOKIE, if_match};
+use serde::Deserialize;
+use std::sync::Arc;
+use uuid::Uuid;
+
+#[derive(Clone)]
+pub struct ApiState {
+    pub app: App,
+    pub cookie_secure: bool,
+    pub require_https_webhooks: bool,
+    pub openapi: Arc<String>,
+}
+
+type R<T> = Result<T, ApiError>;
+
+fn created<T: serde::Serialize>(v: T) -> Response {
+    (StatusCode::CREATED, Json(v)).into_response()
+}
+
+fn no_content() -> Response {
+    StatusCode::NO_CONTENT.into_response()
+}
+
+pub fn router(state: ApiState) -> Router {
+    let max_upload = state.app.config.max_upload_bytes as usize;
+    Router::new()
+        .route("/openapi.yaml", get(openapi))
+        .route("/auth/login", post(login))
+        .route("/auth/logout", post(logout))
+        .route("/auth/session", get(session))
+        .route("/auth/password", post(change_password))
+        .route("/users", post(create_user))
+        .route("/spaces", get(list_spaces).post(create_space))
+        .route("/spaces/{space}", get(get_space).patch(update_space))
+        .route("/spaces/{space}/dashboard", get(dashboard))
+        .route(
+            "/spaces/{space}/members",
+            get(list_members).post(upsert_member),
+        )
+        .route("/spaces/{space}/members/{user}", delete(remove_member))
+        .route(
+            "/spaces/{space}/tokens",
+            get(list_tokens).post(create_token),
+        )
+        .route("/spaces/{space}/tokens/{id}", delete(revoke_token))
+        .route(
+            "/spaces/{space}/components",
+            get(list_components).post(create_component),
+        )
+        .route("/spaces/{space}/components/{key}", get(get_component))
+        .route(
+            "/spaces/{space}/components/{key}/versions",
+            get(component_versions).post(new_component_version),
+        )
+        .route(
+            "/spaces/{space}/components/{key}/migrate",
+            post(migrate_component),
+        )
+        .route(
+            "/spaces/{space}/folders",
+            get(list_folders).post(create_folder),
+        )
+        .route(
+            "/spaces/{space}/folders/{id}",
+            patch(update_folder).delete(delete_folder),
+        )
+        .route(
+            "/spaces/{space}/contents",
+            get(search_contents).post(create_content),
+        )
+        .route(
+            "/spaces/{space}/contents/{id}",
+            get(get_content).patch(update_content),
+        )
+        .route(
+            "/spaces/{space}/contents/{id}/revisions",
+            get(list_revisions).post(save_revision),
+        )
+        .route(
+            "/spaces/{space}/contents/{id}/revisions/{n}",
+            get(get_revision),
+        )
+        .route(
+            "/spaces/{space}/contents/{id}/compare",
+            get(compare_revisions),
+        )
+        .route("/spaces/{space}/contents/{id}/publish", post(publish))
+        .route("/spaces/{space}/contents/{id}/unpublish", post(unpublish))
+        .route("/spaces/{space}/contents/{id}/restore", post(restore))
+        .route(
+            "/spaces/{space}/contents/{id}/translations",
+            post(create_translation),
+        )
+        .route(
+            "/spaces/{space}/contents/{id}/validate",
+            post(validate_content),
+        )
+        .route("/spaces/{space}/assets", get(list_assets))
+        .route("/spaces/{space}/assets/uploads", post(prepare_upload))
+        .route(
+            "/spaces/{space}/assets/{id}",
+            get(get_asset).patch(update_asset).delete(delete_asset),
+        )
+        .route(
+            "/spaces/{space}/assets/{id}/content",
+            put(upload_asset)
+                .layer(DefaultBodyLimit::max(max_upload))
+                .get(asset_content),
+        )
+        .route(
+            "/spaces/{space}/assets/{id}/complete",
+            post(complete_upload),
+        )
+        .route("/spaces/{space}/assets/{id}/usage", get(asset_usage))
+        .route(
+            "/spaces/{space}/asset-folders",
+            get(asset_folders).post(create_asset_folder),
+        )
+        .route(
+            "/spaces/{space}/preview-sessions",
+            post(create_preview_session),
+        )
+        .route(
+            "/spaces/{space}/webhooks",
+            get(list_webhooks).post(create_webhook),
+        )
+        .route(
+            "/spaces/{space}/webhooks/{id}",
+            patch(update_webhook).delete(delete_webhook),
+        )
+        .route("/spaces/{space}/webhooks/{id}/rotate", post(rotate_webhook))
+        .route(
+            "/spaces/{space}/webhooks/{id}/deliveries",
+            get(webhook_deliveries),
+        )
+        .route(
+            "/spaces/{space}/webhook-deliveries/{id}/retry",
+            post(retry_delivery),
+        )
+        .route("/spaces/{space}/audit", get(list_audit))
+        .route(
+            "/spaces/{space}/publication-requests",
+            get(list_requests).post(create_request),
+        )
+        .route(
+            "/spaces/{space}/publication-requests/{id}/decision",
+            post(decide_request),
+        )
+        .route(
+            "/spaces/{space}/redirects",
+            get(list_redirects).post(create_redirect),
+        )
+        .route("/spaces/{space}/redirects/{id}", delete(delete_redirect))
+        .route("/spaces/{space}/export", get(export))
+        .route(
+            "/spaces/{space}/import",
+            post(import).layer(DefaultBodyLimit::max(200 * 1024 * 1024)),
+        )
+        .with_state(state)
+}
+
+async fn openapi(State(s): State<ApiState>) -> Response {
+    (
+        [(header::CONTENT_TYPE, "application/yaml")],
+        s.openapi.as_str().to_string(),
+    )
+        .into_response()
+}
+
+// ---------------------------------------------------------------- auth
+
+fn session_cookie(value: &str, max_age: i64, secure: bool) -> HeaderValue {
+    let secure = if secure { "; Secure" } else { "" };
+    HeaderValue::from_str(&format!(
+        "{SESSION_COOKIE}={value}; Path=/; HttpOnly; SameSite=Strict; Max-Age={max_age}{secure}"
+    ))
+    .expect("valid cookie")
+}
+
+async fn login(
+    State(s): State<ApiState>,
+    headers: HeaderMap,
+    Json(req): Json<LoginRequest>,
+) -> R<Response> {
+    let ua = headers
+        .get(header::USER_AGENT)
+        .and_then(|v| v.to_str().ok());
+    let ip = headers
+        .get("x-forwarded-for")
+        .and_then(|v| v.to_str().ok())
+        .map(|v| v.split(',').next().unwrap_or("").trim().to_string());
+    let out = appl::auth::login(&s.app, &req.email, &req.password, ua, ip.as_deref()).await?;
+    let max_age = (out.expires_at - chrono::Utc::now()).num_seconds().max(0);
+    let info = appl::auth::session_info(&s.app, &out.actor, &out.csrf_token).await?;
+    let mut res = Json(info).into_response();
+    res.headers_mut().insert(
+        header::SET_COOKIE,
+        session_cookie(&out.session_token, max_age, s.cookie_secure),
+    );
+    Ok(res)
+}
+
+async fn logout(State(s): State<ApiState>, auth: Auth) -> R<Response> {
+    if let Some(p) = &auth.session {
+        appl::auth::logout(&s.app, p).await?;
+    }
+    let mut res = no_content();
+    res.headers_mut()
+        .insert(header::SET_COOKIE, session_cookie("", 0, s.cookie_secure));
+    Ok(res)
+}
+
+async fn session(State(s): State<ApiState>, auth: Auth) -> R<Json<SessionInfo>> {
+    let csrf = auth
+        .session
+        .as_ref()
+        .map(|p| p.csrf_token.clone())
+        .ok_or_else(|| AppError::forbidden("session required"))?;
+    Ok(Json(
+        appl::auth::session_info(&s.app, &auth.actor, &csrf).await?,
+    ))
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct PasswordChange {
+    current_password: String,
+    new_password: String,
+}
+
+async fn change_password(
+    State(s): State<ApiState>,
+    auth: Auth,
+    Json(req): Json<PasswordChange>,
+) -> R<Response> {
+    appl::auth::change_password(
+        &s.app,
+        &auth.actor,
+        &req.current_password,
+        &req.new_password,
+    )
+    .await?;
+    Ok(no_content())
+}
+
+async fn create_user(
+    State(s): State<ApiState>,
+    auth: Auth,
+    Json(req): Json<CreateUserRequest>,
+) -> R<Response> {
+    Ok(created(
+        appl::auth::create_user(&s.app, &auth.actor, req).await?,
+    ))
+}
+
+// ---------------------------------------------------------------- spaces
+
+async fn list_spaces(State(s): State<ApiState>, auth: Auth) -> R<Json<Vec<SpaceDto>>> {
+    Ok(Json(spaces::list(&s.app, &auth.actor).await?))
+}
+
+async fn create_space(
+    State(s): State<ApiState>,
+    auth: Auth,
+    Json(req): Json<CreateSpaceRequest>,
+) -> R<Response> {
+    Ok(created(spaces::create(&s.app, &auth.actor, req).await?))
+}
+
+async fn get_space(
+    State(s): State<ApiState>,
+    auth: Auth,
+    Path(space): Path<String>,
+) -> R<Json<SpaceDto>> {
+    Ok(Json(spaces::get(&s.app, &auth.actor, &space).await?))
+}
+
+async fn update_space(
+    State(s): State<ApiState>,
+    auth: Auth,
+    Path(space): Path<String>,
+    Json(req): Json<UpdateSpaceRequest>,
+) -> R<Json<SpaceDto>> {
+    Ok(Json(
+        spaces::update(&s.app, &auth.actor, &space, req).await?,
+    ))
+}
+
+async fn dashboard(
+    State(s): State<ApiState>,
+    auth: Auth,
+    Path(space): Path<String>,
+) -> R<Json<DashboardDto>> {
+    let access = s.app.access(&auth.actor, &space).await?;
+    Ok(Json(spaces::dashboard(&s.app, &access).await?))
+}
+
+async fn list_members(
+    State(s): State<ApiState>,
+    auth: Auth,
+    Path(space): Path<String>,
+) -> R<Json<Vec<MemberDto>>> {
+    Ok(Json(spaces::members(&s.app, &auth.actor, &space).await?))
+}
+
+async fn upsert_member(
+    State(s): State<ApiState>,
+    auth: Auth,
+    Path(space): Path<String>,
+    Json(req): Json<UpsertMemberRequest>,
+) -> R<Json<MemberDto>> {
+    Ok(Json(
+        spaces::upsert_member(&s.app, &auth.actor, &space, req).await?,
+    ))
+}
+
+async fn remove_member(
+    State(s): State<ApiState>,
+    auth: Auth,
+    Path((space, user)): Path<(String, Uuid)>,
+) -> R<Response> {
+    spaces::remove_member(&s.app, &auth.actor, &space, user).await?;
+    Ok(no_content())
+}
+
+async fn list_tokens(
+    State(s): State<ApiState>,
+    auth: Auth,
+    Path(space): Path<String>,
+) -> R<Json<Vec<TokenDto>>> {
+    Ok(Json(spaces::tokens(&s.app, &auth.actor, &space).await?))
+}
+
+async fn create_token(
+    State(s): State<ApiState>,
+    auth: Auth,
+    Path(space): Path<String>,
+    Json(req): Json<CreateTokenRequest>,
+) -> R<Response> {
+    Ok(created(
+        spaces::create_token(&s.app, &auth.actor, &space, req).await?,
+    ))
+}
+
+async fn revoke_token(
+    State(s): State<ApiState>,
+    auth: Auth,
+    Path((space, id)): Path<(String, Uuid)>,
+) -> R<Response> {
+    spaces::revoke_token(&s.app, &auth.actor, &space, id).await?;
+    Ok(no_content())
+}
+
+// ---------------------------------------------------------------- components
+
+async fn list_components(
+    State(s): State<ApiState>,
+    auth: Auth,
+    Path(space): Path<String>,
+) -> R<Json<Vec<ComponentDto>>> {
+    let access = s.app.access(&auth.actor, &space).await?;
+    Ok(Json(schemas::list(&s.app, &access).await?))
+}
+
+async fn create_component(
+    State(s): State<ApiState>,
+    auth: Auth,
+    Path(space): Path<String>,
+    Json(req): Json<CreateComponentRequest>,
+) -> R<Response> {
+    let access = s.app.access(&auth.actor, &space).await?;
+    Ok(created(
+        schemas::create(&s.app, &auth.actor, &access, req).await?,
+    ))
+}
+
+async fn get_component(
+    State(s): State<ApiState>,
+    auth: Auth,
+    Path((space, key)): Path<(String, String)>,
+) -> R<Json<ComponentDto>> {
+    let access = s.app.access(&auth.actor, &space).await?;
+    Ok(Json(schemas::get(&s.app, &access, &key).await?))
+}
+
+async fn component_versions(
+    State(s): State<ApiState>,
+    auth: Auth,
+    Path((space, key)): Path<(String, String)>,
+) -> R<Json<Vec<ComponentVersionDto>>> {
+    let access = s.app.access(&auth.actor, &space).await?;
+    Ok(Json(schemas::versions(&s.app, &access, &key).await?))
+}
+
+async fn new_component_version(
+    State(s): State<ApiState>,
+    auth: Auth,
+    Path((space, key)): Path<(String, String)>,
+    Json(req): Json<NewVersionRequest>,
+) -> R<Response> {
+    let access = s.app.access(&auth.actor, &space).await?;
+    let res = schemas::new_version(&s.app, &auth.actor, &access, &key, req).await?;
+    Ok(if res.version.is_some() {
+        created(res)
+    } else {
+        Json(res).into_response()
+    })
+}
+
+async fn migrate_component(
+    State(s): State<ApiState>,
+    auth: Auth,
+    Path((space, key)): Path<(String, String)>,
+    Json(req): Json<MigrateComponentRequest>,
+) -> R<Json<MigrationReport>> {
+    let access = s.app.access(&auth.actor, &space).await?;
+    Ok(Json(
+        schemas::migrate(&s.app, &auth.actor, &access, &key, req).await?,
+    ))
+}
+
+// ---------------------------------------------------------------- folders
+
+async fn list_folders(
+    State(s): State<ApiState>,
+    auth: Auth,
+    Path(space): Path<String>,
+) -> R<Json<Vec<FolderDto>>> {
+    let access = s.app.access(&auth.actor, &space).await?;
+    Ok(Json(folders::list(&s.app, &access).await?))
+}
+
+async fn create_folder(
+    State(s): State<ApiState>,
+    auth: Auth,
+    Path(space): Path<String>,
+    Json(req): Json<CreateFolderRequest>,
+) -> R<Response> {
+    let access = s.app.access(&auth.actor, &space).await?;
+    Ok(created(
+        folders::create(&s.app, &auth.actor, &access, req).await?,
+    ))
+}
+
+async fn update_folder(
+    State(s): State<ApiState>,
+    auth: Auth,
+    Path((space, id)): Path<(String, Uuid)>,
+    Json(req): Json<UpdateFolderRequest>,
+) -> R<Json<FolderDto>> {
+    let access = s.app.access(&auth.actor, &space).await?;
+    Ok(Json(
+        folders::update(&s.app, &auth.actor, &access, id, req).await?,
+    ))
+}
+
+async fn delete_folder(
+    State(s): State<ApiState>,
+    auth: Auth,
+    Path((space, id)): Path<(String, Uuid)>,
+) -> R<Response> {
+    let access = s.app.access(&auth.actor, &space).await?;
+    folders::delete(&s.app, &auth.actor, &access, id).await?;
+    Ok(no_content())
+}
+
+// ---------------------------------------------------------------- contents
+
+#[derive(Deserialize, Default)]
+#[serde(rename_all = "camelCase")]
+struct ContentListQuery {
+    locale: Option<String>,
+    folder: Option<Uuid>,
+    #[serde(rename = "type")]
+    content_type: Option<String>,
+    q: Option<String>,
+    status: Option<String>,
+    path: Option<String>,
+    #[serde(default)]
+    archived: bool,
+    cursor: Option<String>,
+    limit: Option<i64>,
+}
+
+async fn search_contents(
+    State(s): State<ApiState>,
+    auth: Auth,
+    Path(space): Path<String>,
+    Query(q): Query<ContentListQuery>,
+) -> R<Json<Page<ContentSummaryDto>>> {
+    let access = s.app.access(&auth.actor, &space).await?;
+    Ok(Json(
+        contents::search(
+            &s.app,
+            &access,
+            contents::ContentQuery {
+                locale: q.locale,
+                folder_id: q.folder,
+                content_type: q.content_type,
+                query: q.q,
+                status: q.status,
+                path_prefix: q.path,
+                include_archived: q.archived,
+                cursor: q.cursor,
+                limit: q.limit,
+            },
+        )
+        .await?,
+    ))
+}
+
+async fn create_content(
+    State(s): State<ApiState>,
+    auth: Auth,
+    Path(space): Path<String>,
+    Json(req): Json<CreateContentRequest>,
+) -> R<Response> {
+    let access = s.app.access(&auth.actor, &space).await?;
+    let dto = contents::create(&s.app, &auth.actor, &access, req).await?;
+    let mut res = created(&dto);
+    res.headers_mut().insert(header::ETAG, etag(dto.version));
+    Ok(res)
+}
+
+#[derive(Deserialize, Default)]
+struct LocaleQuery {
+    locale: Option<String>,
+}
+
+fn etag(version: i32) -> HeaderValue {
+    HeaderValue::from_str(&format!("\"{version}\"")).expect("valid etag")
+}
+
+async fn get_content(
+    State(s): State<ApiState>,
+    auth: Auth,
+    Path((space, id)): Path<(String, Uuid)>,
+    Query(q): Query<LocaleQuery>,
+) -> R<Response> {
+    let access = s.app.access(&auth.actor, &space).await?;
+    let dto = contents::get(&s.app, &access, id, q.locale.as_deref()).await?;
+    let mut res = Json(&dto).into_response();
+    res.headers_mut().insert(header::ETAG, etag(dto.version));
+    res.headers_mut()
+        .insert(header::CACHE_CONTROL, HeaderValue::from_static("no-store"));
+    Ok(res)
+}
+
+async fn update_content(
+    State(s): State<ApiState>,
+    auth: Auth,
+    Path((space, id)): Path<(String, Uuid)>,
+    Json(req): Json<UpdateContentRequest>,
+) -> R<Json<ContentDto>> {
+    let access = s.app.access(&auth.actor, &space).await?;
+    Ok(Json(
+        contents::update_meta(&s.app, &auth.actor, &access, id, req).await?,
+    ))
+}
+
+async fn list_revisions(
+    State(s): State<ApiState>,
+    auth: Auth,
+    Path((space, id)): Path<(String, Uuid)>,
+    Query(q): Query<LocaleQuery>,
+) -> R<Json<Vec<RevisionSummaryDto>>> {
+    let access = s.app.access(&auth.actor, &space).await?;
+    Ok(Json(
+        contents::revisions(&s.app, &access, id, q.locale.as_deref()).await?,
+    ))
+}
+
+/// Maps a version conflict to 412 when the client used `If-Match`.
+fn precondition(e: AppError, used_if_match: bool) -> AppError {
+    match e {
+        AppError::Conflict {
+            message,
+            current_version,
+        } if used_if_match && current_version.is_some() => AppError::PreconditionFailed {
+            message,
+            current_version,
+        },
+        other => other,
+    }
+}
+
+async fn save_revision(
+    State(s): State<ApiState>,
+    auth: Auth,
+    headers: HeaderMap,
+    Path((space, id)): Path<(String, Uuid)>,
+    Json(mut req): Json<SaveRevisionRequest>,
+) -> R<Response> {
+    let access = s.app.access(&auth.actor, &space).await?;
+    let im = if_match(&headers);
+    if req.expected_version.is_none() {
+        req.expected_version = im;
+    }
+    if req.idempotency_key.is_none() {
+        req.idempotency_key = headers
+            .get("idempotency-key")
+            .and_then(|v| v.to_str().ok())
+            .map(str::to_string);
+    }
+    let res = contents::save_revision(&s.app, &auth.actor, &access, id, req)
+        .await
+        .map_err(|e| precondition(e, im.is_some()))?;
+    let status = if res.revision_id.is_some() {
+        StatusCode::CREATED
+    } else {
+        StatusCode::OK
+    };
+    let mut r = (status, Json(&res)).into_response();
+    r.headers_mut().insert(header::ETAG, etag(res.version));
+    Ok(r)
+}
+
+#[derive(Deserialize)]
+struct RevPath {
+    space: String,
+    id: Uuid,
+    n: i32,
+}
+
+async fn get_revision(
+    State(s): State<ApiState>,
+    auth: Auth,
+    Path(p): Path<RevPath>,
+    Query(q): Query<LocaleQuery>,
+) -> R<Json<RevisionDto>> {
+    let access = s.app.access(&auth.actor, &p.space).await?;
+    Ok(Json(
+        contents::revision(&s.app, &access, p.id, q.locale.as_deref(), p.n).await?,
+    ))
+}
+
+#[derive(Deserialize)]
+struct CompareQuery {
+    locale: Option<String>,
+    from: i32,
+    to: i32,
+}
+
+async fn compare_revisions(
+    State(s): State<ApiState>,
+    auth: Auth,
+    Path((space, id)): Path<(String, Uuid)>,
+    Query(q): Query<CompareQuery>,
+) -> R<Json<CompareResult>> {
+    let access = s.app.access(&auth.actor, &space).await?;
+    Ok(Json(
+        contents::compare(&s.app, &access, id, q.locale.as_deref(), q.from, q.to).await?,
+    ))
+}
+
+async fn publish(
+    State(s): State<ApiState>,
+    auth: Auth,
+    headers: HeaderMap,
+    Path((space, id)): Path<(String, Uuid)>,
+    Json(mut req): Json<PublishRequest>,
+) -> R<Json<PublishResult>> {
+    let access = s.app.access(&auth.actor, &space).await?;
+    if req.idempotency_key.is_none() {
+        req.idempotency_key = headers
+            .get("idempotency-key")
+            .and_then(|v| v.to_str().ok())
+            .map(str::to_string);
+    }
+    Ok(Json(
+        contents::publish(&s.app, &auth.actor, &access, id, req).await?,
+    ))
+}
+
+async fn unpublish(
+    State(s): State<ApiState>,
+    auth: Auth,
+    Path((space, id)): Path<(String, Uuid)>,
+    body: Option<Json<LocaleRequest>>,
+) -> R<Json<PublishResult>> {
+    let access = s.app.access(&auth.actor, &space).await?;
+    Ok(Json(
+        contents::unpublish(
+            &s.app,
+            &auth.actor,
+            &access,
+            id,
+            body.map(|b| b.0).unwrap_or_default(),
+        )
+        .await?,
+    ))
+}
+
+async fn restore(
+    State(s): State<ApiState>,
+    auth: Auth,
+    headers: HeaderMap,
+    Path((space, id)): Path<(String, Uuid)>,
+    Json(mut req): Json<RestoreRequest>,
+) -> R<Response> {
+    let access = s.app.access(&auth.actor, &space).await?;
+    let im = if_match(&headers);
+    if req.expected_version.is_none() {
+        req.expected_version = im;
+    }
+    let res = contents::restore(&s.app, &auth.actor, &access, id, req)
+        .await
+        .map_err(|e| precondition(e, im.is_some()))?;
+    Ok(created(res))
+}
+
+async fn create_translation(
+    State(s): State<ApiState>,
+    auth: Auth,
+    Path((space, id)): Path<(String, Uuid)>,
+    Json(req): Json<CreateTranslationRequest>,
+) -> R<Response> {
+    let access = s.app.access(&auth.actor, &space).await?;
+    Ok(created(
+        contents::create_translation(&s.app, &auth.actor, &access, id, req).await?,
+    ))
+}
+
+#[derive(Deserialize, Default)]
+struct ValidateBody {
+    locale: Option<String>,
+    document: Option<Document>,
+}
+
+async fn validate_content(
+    State(s): State<ApiState>,
+    auth: Auth,
+    Path((space, id)): Path<(String, Uuid)>,
+    body: Option<Json<ValidateBody>>,
+) -> R<Json<ValidationReport>> {
+    let access = s.app.access(&auth.actor, &space).await?;
+    let b = body.map(|b| b.0).unwrap_or_default();
+    Ok(Json(
+        contents::validate(&s.app, &access, id, b.locale.as_deref(), b.document).await?,
+    ))
+}
+
+// ---------------------------------------------------------------- assets
+
+#[derive(Deserialize, Default)]
+#[serde(rename_all = "camelCase")]
+struct AssetListQuery {
+    folder: Option<Uuid>,
+    q: Option<String>,
+    mime: Option<String>,
+    cursor: Option<String>,
+    limit: Option<i64>,
+}
+
+async fn list_assets(
+    State(s): State<ApiState>,
+    auth: Auth,
+    Path(space): Path<String>,
+    Query(q): Query<AssetListQuery>,
+) -> R<Json<Page<AssetDto>>> {
+    let access = s.app.access(&auth.actor, &space).await?;
+    Ok(Json(
+        assets::list(
+            &s.app,
+            &access,
+            assets::AssetQuery {
+                folder_id: q.folder,
+                query: q.q,
+                mime_prefix: q.mime,
+                cursor: q.cursor,
+                limit: q.limit,
+            },
+        )
+        .await?,
+    ))
+}
+
+async fn prepare_upload(
+    State(s): State<ApiState>,
+    auth: Auth,
+    Path(space): Path<String>,
+    Json(req): Json<PrepareUploadRequest>,
+) -> R<Response> {
+    let access = s.app.access(&auth.actor, &space).await?;
+    Ok(created(
+        assets::prepare(&s.app, &auth.actor, &access, req).await?,
+    ))
+}
+
+/// Raw upload authorised by the one-time `X-Upload-Token` ticket.
+async fn upload_asset(
+    State(s): State<ApiState>,
+    headers: HeaderMap,
+    Path((space, id)): Path<(String, Uuid)>,
+    body: Bytes,
+) -> R<Response> {
+    let token = headers
+        .get("x-upload-token")
+        .and_then(|v| v.to_str().ok())
+        .ok_or_else(|| AppError::Unauthorized("X-Upload-Token header required".into()))?;
+    assets::upload(&s.app, &space, id, token, body).await?;
+    Ok(no_content())
+}
+
+async fn complete_upload(
+    State(s): State<ApiState>,
+    auth: Auth,
+    Path((space, id)): Path<(String, Uuid)>,
+) -> R<Json<AssetDto>> {
+    let access = s.app.access(&auth.actor, &space).await?;
+    Ok(Json(
+        assets::complete(&s.app, &auth.actor, &access, id).await?,
+    ))
+}
+
+async fn get_asset(
+    State(s): State<ApiState>,
+    auth: Auth,
+    Path((space, id)): Path<(String, Uuid)>,
+) -> R<Json<AssetDto>> {
+    let access = s.app.access(&auth.actor, &space).await?;
+    Ok(Json(assets::get(&s.app, &access, id).await?))
+}
+
+async fn asset_content(
+    State(s): State<ApiState>,
+    auth: Auth,
+    Path((space, id)): Path<(String, Uuid)>,
+) -> R<Response> {
+    let access = s.app.access(&auth.actor, &space).await?;
+    let (bytes, mime, _name) = assets::bytes(&s.app, &access, id).await?;
+    Ok((
+        [
+            (header::CONTENT_TYPE, mime),
+            (header::CACHE_CONTROL, "private, max-age=300".into()),
+            (header::X_CONTENT_TYPE_OPTIONS, "nosniff".into()),
+            (
+                header::CONTENT_SECURITY_POLICY,
+                "default-src 'none'; sandbox".into(),
+            ),
+        ],
+        bytes,
+    )
+        .into_response())
+}
+
+async fn update_asset(
+    State(s): State<ApiState>,
+    auth: Auth,
+    Path((space, id)): Path<(String, Uuid)>,
+    Json(req): Json<UpdateAssetRequest>,
+) -> R<Json<AssetDto>> {
+    let access = s.app.access(&auth.actor, &space).await?;
+    Ok(Json(
+        assets::update(&s.app, &auth.actor, &access, id, req).await?,
+    ))
+}
+
+async fn delete_asset(
+    State(s): State<ApiState>,
+    auth: Auth,
+    Path((space, id)): Path<(String, Uuid)>,
+) -> R<Response> {
+    let access = s.app.access(&auth.actor, &space).await?;
+    assets::delete(&s.app, &auth.actor, &access, id).await?;
+    Ok(no_content())
+}
+
+async fn asset_usage(
+    State(s): State<ApiState>,
+    auth: Auth,
+    Path((space, id)): Path<(String, Uuid)>,
+) -> R<Json<Vec<AssetUsage>>> {
+    let access = s.app.access(&auth.actor, &space).await?;
+    Ok(Json(assets::usage(&s.app, &access, id).await?))
+}
+
+async fn asset_folders(
+    State(s): State<ApiState>,
+    auth: Auth,
+    Path(space): Path<String>,
+) -> R<Json<Vec<AssetFolderDto>>> {
+    let access = s.app.access(&auth.actor, &space).await?;
+    Ok(Json(assets::folders(&s.app, &access).await?))
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct AssetFolderBody {
+    name: String,
+    parent_id: Option<Uuid>,
+}
+
+async fn create_asset_folder(
+    State(s): State<ApiState>,
+    auth: Auth,
+    Path(space): Path<String>,
+    Json(b): Json<AssetFolderBody>,
+) -> R<Response> {
+    let access = s.app.access(&auth.actor, &space).await?;
+    Ok(created(
+        assets::create_folder(&s.app, &auth.actor, &access, &b.name, b.parent_id).await?,
+    ))
+}
+
+// ---------------------------------------------------------------- preview
+
+async fn create_preview_session(
+    State(s): State<ApiState>,
+    auth: Auth,
+    Path(space): Path<String>,
+    Json(req): Json<CreatePreviewSessionRequest>,
+) -> R<Response> {
+    let access = s.app.access(&auth.actor, &space).await?;
+    let dto = preview::create_session(&s.app, &auth.actor, &access, req).await?;
+    let mut res = created(dto);
+    res.headers_mut()
+        .insert(header::CACHE_CONTROL, HeaderValue::from_static("no-store"));
+    Ok(res)
+}
+
+// ---------------------------------------------------------------- webhooks
+
+async fn list_webhooks(
+    State(s): State<ApiState>,
+    auth: Auth,
+    Path(space): Path<String>,
+) -> R<Json<Vec<WebhookDto>>> {
+    let access = s.app.access(&auth.actor, &space).await?;
+    Ok(Json(webhooks::list(&s.app, &access).await?))
+}
+
+async fn create_webhook(
+    State(s): State<ApiState>,
+    auth: Auth,
+    Path(space): Path<String>,
+    Json(req): Json<CreateWebhookRequest>,
+) -> R<Response> {
+    let access = s.app.access(&auth.actor, &space).await?;
+    Ok(created(
+        webhooks::create(&s.app, &auth.actor, &access, req, s.require_https_webhooks).await?,
+    ))
+}
+
+async fn update_webhook(
+    State(s): State<ApiState>,
+    auth: Auth,
+    Path((space, id)): Path<(String, Uuid)>,
+    Json(req): Json<UpdateWebhookRequest>,
+) -> R<Json<WebhookDto>> {
+    let access = s.app.access(&auth.actor, &space).await?;
+    Ok(Json(
+        webhooks::update(
+            &s.app,
+            &auth.actor,
+            &access,
+            id,
+            req,
+            s.require_https_webhooks,
+        )
+        .await?,
+    ))
+}
+
+async fn delete_webhook(
+    State(s): State<ApiState>,
+    auth: Auth,
+    Path((space, id)): Path<(String, Uuid)>,
+) -> R<Response> {
+    let access = s.app.access(&auth.actor, &space).await?;
+    webhooks::delete(&s.app, &auth.actor, &access, id).await?;
+    Ok(no_content())
+}
+
+async fn rotate_webhook(
+    State(s): State<ApiState>,
+    auth: Auth,
+    Path((space, id)): Path<(String, Uuid)>,
+) -> R<Json<WebhookWithSecret>> {
+    let access = s.app.access(&auth.actor, &space).await?;
+    Ok(Json(
+        webhooks::rotate_secret(&s.app, &auth.actor, &access, id).await?,
+    ))
+}
+
+async fn webhook_deliveries(
+    State(s): State<ApiState>,
+    auth: Auth,
+    Path((space, id)): Path<(String, Uuid)>,
+) -> R<Json<Vec<WebhookDeliveryDto>>> {
+    let access = s.app.access(&auth.actor, &space).await?;
+    Ok(Json(webhooks::deliveries(&s.app, &access, id).await?))
+}
+
+async fn retry_delivery(
+    State(s): State<ApiState>,
+    auth: Auth,
+    Path((space, id)): Path<(String, Uuid)>,
+) -> R<Response> {
+    let access = s.app.access(&auth.actor, &space).await?;
+    webhooks::retry(&s.app, &auth.actor, &access, id).await?;
+    Ok(no_content())
+}
+
+// ---------------------------------------------------------------- audit & approvals
+
+#[derive(Deserialize, Default)]
+#[serde(rename_all = "camelCase")]
+struct AuditQueryParams {
+    actor: Option<String>,
+    action: Option<String>,
+    target: Option<Uuid>,
+    cursor: Option<String>,
+    limit: Option<i64>,
+}
+
+async fn list_audit(
+    State(s): State<ApiState>,
+    auth: Auth,
+    Path(space): Path<String>,
+    Query(q): Query<AuditQueryParams>,
+) -> R<Json<Page<AuditEventDto>>> {
+    let access = s.app.access(&auth.actor, &space).await?;
+    Ok(Json(
+        audit::list(
+            &s.app,
+            &access,
+            audit::AuditQuery {
+                actor_kind: q.actor,
+                action: q.action,
+                target_id: q.target,
+                cursor: q.cursor,
+                limit: q.limit,
+            },
+        )
+        .await?,
+    ))
+}
+
+#[derive(Deserialize, Default)]
+struct StatusQuery {
+    status: Option<String>,
+}
+
+async fn list_requests(
+    State(s): State<ApiState>,
+    auth: Auth,
+    Path(space): Path<String>,
+    Query(q): Query<StatusQuery>,
+) -> R<Json<Vec<PublicationRequestDto>>> {
+    let access = s.app.access(&auth.actor, &space).await?;
+    Ok(Json(
+        approvals::list(&s.app, &access, q.status.as_deref()).await?,
+    ))
+}
+
+async fn create_request(
+    State(s): State<ApiState>,
+    auth: Auth,
+    Path(space): Path<String>,
+    Json(req): Json<CreatePublicationRequest>,
+) -> R<Response> {
+    let access = s.app.access(&auth.actor, &space).await?;
+    Ok(created(
+        approvals::request(&s.app, &auth.actor, &access, req).await?,
+    ))
+}
+
+async fn decide_request(
+    State(s): State<ApiState>,
+    auth: Auth,
+    Path((space, id)): Path<(String, Uuid)>,
+    Json(req): Json<DecidePublicationRequest>,
+) -> R<Json<PublicationRequestDto>> {
+    let access = s.app.access(&auth.actor, &space).await?;
+    Ok(Json(
+        approvals::decide(&s.app, &auth.actor, &access, id, req).await?,
+    ))
+}
+
+// ---------------------------------------------------------------- redirects, export, import
+
+async fn list_redirects(
+    State(s): State<ApiState>,
+    auth: Auth,
+    Path(space): Path<String>,
+) -> R<Json<Vec<RedirectDto>>> {
+    let access = s.app.access(&auth.actor, &space).await?;
+    Ok(Json(spaces::redirects(&s.app, &access).await?))
+}
+
+async fn create_redirect(
+    State(s): State<ApiState>,
+    auth: Auth,
+    Path(space): Path<String>,
+    Json(req): Json<CreateRedirectRequest>,
+) -> R<Response> {
+    let access = s.app.access(&auth.actor, &space).await?;
+    Ok(created(
+        spaces::create_redirect(&s.app, &auth.actor, &access, req).await?,
+    ))
+}
+
+async fn delete_redirect(
+    State(s): State<ApiState>,
+    auth: Auth,
+    Path((space, id)): Path<(String, Uuid)>,
+) -> R<Response> {
+    let access = s.app.access(&auth.actor, &space).await?;
+    spaces::delete_redirect(&s.app, &auth.actor, &access, id).await?;
+    Ok(no_content())
+}
+
+#[derive(Deserialize, Default)]
+struct ExportQuery {
+    #[serde(default)]
+    assets: bool,
+}
+
+async fn export(
+    State(s): State<ApiState>,
+    auth: Auth,
+    Path(space): Path<String>,
+    Query(q): Query<ExportQuery>,
+) -> R<Response> {
+    let access = s.app.access(&auth.actor, &space).await?;
+    let zip = exchange::export_zip(&s.app, &auth.actor, &access, q.assets).await?;
+    let name = format!("attachment; filename=\"{}-export.zip\"", access.space.slug);
+    Ok((
+        [
+            (header::CONTENT_TYPE, "application/zip".to_string()),
+            (header::CONTENT_DISPOSITION, name),
+        ],
+        zip,
+    )
+        .into_response())
+}
+
+#[derive(Deserialize, Default)]
+#[serde(rename_all = "camelCase")]
+struct ImportQuery {
+    #[serde(default)]
+    dry_run: bool,
+}
+
+async fn import(
+    State(s): State<ApiState>,
+    auth: Auth,
+    Path(space): Path<String>,
+    Query(q): Query<ImportQuery>,
+    body: Bytes,
+) -> R<Json<ImportReport>> {
+    let access = s.app.access(&auth.actor, &space).await?;
+    Ok(Json(
+        exchange::import_zip(&s.app, &auth.actor, &access, &body, q.dry_run).await?,
+    ))
+}

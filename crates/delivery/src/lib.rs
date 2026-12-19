@@ -1,1 +1,386 @@
+//! Read surfaces consumed by client sites.
+//!
+//! * `/delivery/v1/{space}/…` — published content only, delivery token, ETag/304,
+//!   public cache headers, CORS `*` (no credentials).
+//! * `/preview/v1/{space}/…` — drafts for one preview session, preview token only,
+//!   `Cache-Control: no-store`, CORS restricted to the space's preview origins.
 #![forbid(unsafe_code)]
+
+use axum::extract::{Path, Query, Request, State};
+use axum::http::{HeaderMap, HeaderValue, Method, StatusCode, header};
+use axum::middleware::{self, Next};
+use axum::response::{IntoResponse, Response};
+use axum::routing::get;
+use axum::{Json, Router};
+use epiccms_application::actor::Actor;
+use epiccms_application::delivery::{self, Cached, Fallback, Lookup, Options};
+use epiccms_application::{ApiError, App, AppError, auth, preview};
+use epiccms_domain::auth::TokenKind;
+use serde::Deserialize;
+use uuid::Uuid;
+
+type R<T> = Result<T, ApiError>;
+
+fn token_from(headers: &HeaderMap, query_token: Option<&str>) -> Option<String> {
+    headers
+        .get(header::AUTHORIZATION)
+        .and_then(|v| v.to_str().ok())
+        .and_then(|v| v.strip_prefix("Bearer "))
+        .map(str::to_string)
+        .or_else(|| {
+            headers
+                .get("x-epic-token")
+                .and_then(|v| v.to_str().ok())
+                .map(str::to_string)
+        })
+        .or_else(|| query_token.map(str::to_string))
+}
+
+async fn delivery_actor(
+    app: &App,
+    headers: &HeaderMap,
+    query_token: Option<&str>,
+) -> Result<Actor, AppError> {
+    let token = token_from(headers, query_token)
+        .ok_or_else(|| AppError::Unauthorized("a delivery token is required".into()))?;
+    auth::authenticate_token(app, &token, &[TokenKind::Delivery]).await
+}
+
+/// JSON response with strong ETag, conditional 304 and public caching.
+fn cached_response(c: Cached, headers: &HeaderMap) -> Response {
+    let inm = headers
+        .get(header::IF_NONE_MATCH)
+        .and_then(|v| v.to_str().ok());
+    let mut res = if inm.is_some_and(|v| v.split(',').any(|t| t.trim() == c.etag)) {
+        StatusCode::NOT_MODIFIED.into_response()
+    } else {
+        ([(header::CONTENT_TYPE, "application/json")], c.body).into_response()
+    };
+    let h = res.headers_mut();
+    h.insert(
+        header::ETAG,
+        HeaderValue::from_str(&c.etag).unwrap_or(HeaderValue::from_static("\"\"")),
+    );
+    h.insert(
+        header::CACHE_CONTROL,
+        HeaderValue::from_static("public, max-age=30, stale-while-revalidate=120"),
+    );
+    h.insert(
+        header::VARY,
+        HeaderValue::from_static("Authorization, X-Epic-Token"),
+    );
+    h.insert(
+        "x-epic-cache",
+        HeaderValue::from_static(if c.cache_hit { "hit" } else { "miss" }),
+    );
+    res
+}
+
+pub fn delivery_router(app: App) -> Router {
+    Router::new()
+        .route("/{space}/content", get(by_slug))
+        .route("/{space}/contents", get(list))
+        .route("/{space}/contents/{id}", get(by_id))
+        .route("/{space}/sitemap", get(sitemap))
+        .route("/{space}/redirects", get(redirects))
+        .route("/{space}/assets/{id}", get(asset))
+        .route("/{space}/assets/{id}/{filename}", get(asset_named))
+        .layer(middleware::from_fn(open_cors))
+        .with_state(app)
+}
+
+async fn open_cors(req: Request, next: Next) -> Response {
+    if req.method() == Method::OPTIONS {
+        let mut res = StatusCode::NO_CONTENT.into_response();
+        cors_headers(res.headers_mut(), "*");
+        return res;
+    }
+    let mut res = next.run(req).await;
+    cors_headers(res.headers_mut(), "*");
+    res
+}
+
+fn cors_headers(h: &mut HeaderMap, origin: &str) {
+    if let Ok(v) = HeaderValue::from_str(origin) {
+        h.insert(header::ACCESS_CONTROL_ALLOW_ORIGIN, v);
+    }
+    h.insert(
+        header::ACCESS_CONTROL_ALLOW_METHODS,
+        HeaderValue::from_static("GET, OPTIONS"),
+    );
+    h.insert(
+        header::ACCESS_CONTROL_ALLOW_HEADERS,
+        HeaderValue::from_static("Authorization, X-Epic-Token, If-None-Match, Content-Type"),
+    );
+    h.insert(
+        header::ACCESS_CONTROL_EXPOSE_HEADERS,
+        HeaderValue::from_static("ETag, X-Epic-Cache"),
+    );
+    h.insert(
+        header::ACCESS_CONTROL_MAX_AGE,
+        HeaderValue::from_static("600"),
+    );
+}
+
+#[derive(Deserialize, Default)]
+struct ContentQuery {
+    slug: Option<String>,
+    locale: Option<String>,
+    fallback: Option<String>,
+    resolve: Option<u8>,
+    token: Option<String>,
+}
+
+fn options(q: &ContentQuery) -> Result<Options, AppError> {
+    Ok(Options {
+        locale: q.locale.clone(),
+        fallback: match &q.fallback {
+            Some(f) => f.parse()?,
+            None => Fallback::Chain,
+        },
+        resolve_depth: q.resolve.unwrap_or(1).min(2),
+    })
+}
+
+async fn by_slug(
+    State(app): State<App>,
+    headers: HeaderMap,
+    Path(space): Path<String>,
+    Query(q): Query<ContentQuery>,
+) -> R<Response> {
+    let actor = delivery_actor(&app, &headers, q.token.as_deref()).await?;
+    let slug = q
+        .slug
+        .clone()
+        .ok_or_else(|| AppError::bad("`slug` query parameter is required"))?;
+    let c = delivery::content(&app, &actor, &space, Lookup::Path(slug), options(&q)?).await?;
+    Ok(cached_response(c, &headers))
+}
+
+async fn by_id(
+    State(app): State<App>,
+    headers: HeaderMap,
+    Path((space, id)): Path<(String, Uuid)>,
+    Query(q): Query<ContentQuery>,
+) -> R<Response> {
+    let actor = delivery_actor(&app, &headers, q.token.as_deref()).await?;
+    let c = delivery::content(&app, &actor, &space, Lookup::Id(id), options(&q)?).await?;
+    Ok(cached_response(c, &headers))
+}
+
+#[derive(Deserialize, Default)]
+struct ListQuery {
+    #[serde(rename = "type")]
+    content_type: Option<String>,
+    locale: Option<String>,
+    path: Option<String>,
+    cursor: Option<String>,
+    limit: Option<i64>,
+    resolve: Option<u8>,
+    token: Option<String>,
+}
+
+async fn list(
+    State(app): State<App>,
+    headers: HeaderMap,
+    Path(space): Path<String>,
+    Query(q): Query<ListQuery>,
+) -> R<Response> {
+    let actor = delivery_actor(&app, &headers, q.token.as_deref()).await?;
+    let c = delivery::list(
+        &app,
+        &actor,
+        &space,
+        delivery::ListQuery {
+            content_type: q.content_type,
+            locale: q.locale,
+            path_prefix: q.path,
+            cursor: q.cursor,
+            limit: q.limit,
+            resolve_depth: q.resolve.unwrap_or(0),
+        },
+    )
+    .await?;
+    Ok(cached_response(c, &headers))
+}
+
+#[derive(Deserialize, Default)]
+struct TokenQuery {
+    token: Option<String>,
+}
+
+async fn sitemap(
+    State(app): State<App>,
+    headers: HeaderMap,
+    Path(space): Path<String>,
+    Query(q): Query<TokenQuery>,
+) -> R<Response> {
+    let actor = delivery_actor(&app, &headers, q.token.as_deref()).await?;
+    Ok(cached_response(
+        delivery::sitemap(&app, &actor, &space).await?,
+        &headers,
+    ))
+}
+
+async fn redirects(
+    State(app): State<App>,
+    headers: HeaderMap,
+    Path(space): Path<String>,
+    Query(q): Query<TokenQuery>,
+) -> R<Response> {
+    let actor = delivery_actor(&app, &headers, q.token.as_deref()).await?;
+    Ok(cached_response(
+        delivery::redirects(&app, &actor, &space).await?,
+        &headers,
+    ))
+}
+
+#[derive(Deserialize, Default)]
+struct SigQuery {
+    exp: Option<i64>,
+    sig: Option<String>,
+}
+
+async fn asset(
+    State(app): State<App>,
+    headers: HeaderMap,
+    Path((space, id)): Path<(String, Uuid)>,
+    Query(q): Query<SigQuery>,
+) -> R<Response> {
+    serve_asset(app, headers, space, id, q).await
+}
+
+async fn asset_named(
+    State(app): State<App>,
+    headers: HeaderMap,
+    Path((space, id, _name)): Path<(String, Uuid, String)>,
+    Query(q): Query<SigQuery>,
+) -> R<Response> {
+    serve_asset(app, headers, space, id, q).await
+}
+
+async fn serve_asset(
+    app: App,
+    headers: HeaderMap,
+    space: String,
+    id: Uuid,
+    q: SigQuery,
+) -> R<Response> {
+    let sig = q.exp.zip(q.sig);
+    let a = delivery::asset(&app, &space, id, sig).await?;
+    if headers
+        .get(header::IF_NONE_MATCH)
+        .and_then(|v| v.to_str().ok())
+        == Some(a.etag.as_str())
+    {
+        return Ok(StatusCode::NOT_MODIFIED.into_response());
+    }
+    let cache = if a.public {
+        "public, max-age=86400"
+    } else {
+        "private, max-age=600"
+    };
+    Ok((
+        [
+            (header::CONTENT_TYPE, a.mime),
+            (header::ETAG, a.etag),
+            (header::CACHE_CONTROL, cache.to_string()),
+            (header::X_CONTENT_TYPE_OPTIONS, "nosniff".to_string()),
+            (
+                header::CONTENT_SECURITY_POLICY,
+                "default-src 'none'; sandbox".to_string(),
+            ),
+            (
+                header::CONTENT_DISPOSITION,
+                format!("inline; filename=\"{}\"", a.filename.replace('"', "")),
+            ),
+        ],
+        a.bytes,
+    )
+        .into_response())
+}
+
+// ---------------------------------------------------------------- preview
+
+pub fn preview_router(app: App) -> Router {
+    Router::new()
+        .route(
+            "/{space}/contents/{id}",
+            get(preview_content).options(preview_preflight),
+        )
+        .layer(middleware::from_fn_with_state(app.clone(), preview_cors))
+        .with_state(app)
+}
+
+/// Dynamic CORS: only the space's configured preview origins are allowed.
+async fn preview_cors(State(app): State<App>, req: Request, next: Next) -> Response {
+    let origin = req
+        .headers()
+        .get(header::ORIGIN)
+        .and_then(|v| v.to_str().ok())
+        .map(str::to_string);
+    let space_ref = req
+        .uri()
+        .path()
+        .trim_start_matches('/')
+        .split('/')
+        .next()
+        .unwrap_or("")
+        .to_string();
+    let allowed = match (&origin, app.cached_space(&space_ref).await) {
+        (Some(o), Ok(space)) => space
+            .preview_origins
+            .iter()
+            .any(|p| p == o)
+            .then(|| o.clone()),
+        _ => None,
+    };
+    let mut res = next.run(req).await;
+    let h = res.headers_mut();
+    h.insert(header::VARY, HeaderValue::from_static("Origin"));
+    h.insert(header::CACHE_CONTROL, HeaderValue::from_static("no-store"));
+    if let Some(o) = allowed {
+        if let Ok(v) = HeaderValue::from_str(&o) {
+            h.insert(header::ACCESS_CONTROL_ALLOW_ORIGIN, v);
+        }
+        h.insert(
+            header::ACCESS_CONTROL_ALLOW_METHODS,
+            HeaderValue::from_static("GET, OPTIONS"),
+        );
+        h.insert(
+            header::ACCESS_CONTROL_ALLOW_HEADERS,
+            HeaderValue::from_static("Authorization, Content-Type"),
+        );
+        h.insert(
+            header::ACCESS_CONTROL_MAX_AGE,
+            HeaderValue::from_static("300"),
+        );
+    }
+    res
+}
+
+async fn preview_preflight() -> StatusCode {
+    StatusCode::NO_CONTENT
+}
+
+#[derive(Deserialize, Default)]
+struct PreviewQuery {
+    locale: Option<String>,
+}
+
+async fn preview_content(
+    State(app): State<App>,
+    headers: HeaderMap,
+    Path((space, id)): Path<(String, Uuid)>,
+    Query(q): Query<PreviewQuery>,
+) -> R<Response> {
+    // The token must come from a header: never accepted in the URL.
+    let token = headers
+        .get(header::AUTHORIZATION)
+        .and_then(|v| v.to_str().ok())
+        .and_then(|v| v.strip_prefix("Bearer "))
+        .ok_or_else(|| AppError::Unauthorized("a preview token is required".into()))?;
+    let grant = preview::authenticate(&app, token).await?;
+    let body = preview::draft(&app, &grant, &space, id, q.locale.as_deref()).await?;
+    Ok(Json(body).into_response())
+}

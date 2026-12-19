@@ -1,0 +1,136 @@
+//! Runtime configuration from environment variables (see `.env.example`).
+use epiccms_application::AppConfig;
+use epiccms_storage::StorageConfig;
+use std::path::PathBuf;
+
+#[derive(Debug, Clone)]
+pub struct Config {
+    pub bind: String,
+    pub public_url: String,
+    pub database_url: String,
+    pub db_max_connections: u32,
+    pub auto_migrate: bool,
+    pub secret_key: Vec<u8>,
+    pub storage: StorageConfig,
+    pub redis_url: Option<String>,
+    pub admin_dir: PathBuf,
+    pub bridge_file: PathBuf,
+    pub cookie_secure: bool,
+    pub require_https_webhooks: bool,
+    pub embedded_worker: bool,
+    pub mcp_allowed_hosts: Vec<String>,
+    pub metrics_token: Option<String>,
+    pub log_json: bool,
+    pub max_upload_bytes: i64,
+    pub rate_delivery_per_sec: u32,
+    pub rate_management_per_sec: u32,
+    pub rate_mcp_per_sec: u32,
+}
+
+fn var(name: &str) -> Option<String> {
+    std::env::var(name).ok().filter(|v| !v.trim().is_empty())
+}
+
+fn flag(name: &str, default: bool) -> bool {
+    var(name)
+        .map(|v| matches!(v.to_ascii_lowercase().as_str(), "1" | "true" | "yes" | "on"))
+        .unwrap_or(default)
+}
+
+fn num<T: std::str::FromStr>(name: &str, default: T) -> T {
+    var(name).and_then(|v| v.parse().ok()).unwrap_or(default)
+}
+
+impl Config {
+    pub fn from_env() -> anyhow::Result<Self> {
+        let database_url =
+            var("DATABASE_URL").ok_or_else(|| anyhow::anyhow!("DATABASE_URL is required"))?;
+        let secret = var("EPICCMS_SECRET_KEY").ok_or_else(|| {
+            anyhow::anyhow!("EPICCMS_SECRET_KEY is required (at least 32 random characters)")
+        })?;
+        if secret.len() < 32 {
+            anyhow::bail!("EPICCMS_SECRET_KEY must contain at least 32 characters");
+        }
+        let public_url =
+            var("EPICCMS_PUBLIC_URL").unwrap_or_else(|| "http://localhost:8080".into());
+        let storage = match var("EPICCMS_STORAGE").as_deref().unwrap_or("filesystem") {
+            "s3" => StorageConfig::S3 {
+                endpoint: var("EPICCMS_S3_ENDPOINT").ok_or_else(|| {
+                    anyhow::anyhow!("EPICCMS_S3_ENDPOINT is required for s3 storage")
+                })?,
+                bucket: var("EPICCMS_S3_BUCKET").unwrap_or_else(|| "epiccms".into()),
+                region: var("EPICCMS_S3_REGION").unwrap_or_else(|| "us-east-1".into()),
+                access_key: var("EPICCMS_S3_ACCESS_KEY")
+                    .ok_or_else(|| anyhow::anyhow!("EPICCMS_S3_ACCESS_KEY is required"))?,
+                secret_key: var("EPICCMS_S3_SECRET_KEY")
+                    .ok_or_else(|| anyhow::anyhow!("EPICCMS_S3_SECRET_KEY is required"))?,
+                allow_http: flag("EPICCMS_S3_ALLOW_HTTP", false),
+            },
+            "memory" => StorageConfig::Memory,
+            _ => StorageConfig::Filesystem {
+                root: var("EPICCMS_STORAGE_DIR").unwrap_or_else(|| "var/storage".into()),
+            },
+        };
+        let host = public_url
+            .split("://")
+            .nth(1)
+            .unwrap_or("localhost")
+            .split(['/', ':'])
+            .next()
+            .unwrap_or("localhost")
+            .to_string();
+        let mcp_allowed_hosts = match var("EPICCMS_MCP_ALLOWED_HOSTS").as_deref() {
+            Some("*") => vec![],
+            Some(list) => list.split(',').map(|s| s.trim().to_string()).collect(),
+            None => {
+                let mut v = vec!["localhost".to_string(), "127.0.0.1".into(), "::1".into()];
+                if !v.contains(&host) {
+                    v.push(host);
+                }
+                v
+            }
+        };
+        Ok(Self {
+            bind: var("EPICCMS_BIND").unwrap_or_else(|| "127.0.0.1:8080".into()),
+            cookie_secure: flag("EPICCMS_COOKIE_SECURE", public_url.starts_with("https://")),
+            require_https_webhooks: flag(
+                "EPICCMS_REQUIRE_HTTPS_WEBHOOKS",
+                public_url.starts_with("https://"),
+            ),
+            public_url,
+            database_url,
+            db_max_connections: num("EPICCMS_DB_MAX_CONNECTIONS", 20),
+            auto_migrate: flag("EPICCMS_AUTO_MIGRATE", true),
+            secret_key: secret.into_bytes(),
+            storage,
+            redis_url: var("EPICCMS_REDIS_URL"),
+            admin_dir: var("EPICCMS_ADMIN_DIR")
+                .map(PathBuf::from)
+                .unwrap_or_else(crate::default_admin_dir),
+            bridge_file: var("EPICCMS_BRIDGE_FILE")
+                .map(PathBuf::from)
+                .unwrap_or_else(|| PathBuf::from("packages/preview-bridge/dist/preview-bridge.js")),
+            embedded_worker: flag("EPICCMS_EMBEDDED_WORKER", true),
+            mcp_allowed_hosts,
+            metrics_token: var("EPICCMS_METRICS_TOKEN"),
+            log_json: var("EPICCMS_LOG_FORMAT").as_deref() == Some("json"),
+            max_upload_bytes: num("EPICCMS_MAX_UPLOAD_BYTES", 20 * 1024 * 1024),
+            rate_delivery_per_sec: num("EPICCMS_RATE_DELIVERY", 200),
+            rate_management_per_sec: num("EPICCMS_RATE_MANAGEMENT", 50),
+            rate_mcp_per_sec: num("EPICCMS_RATE_MCP", 10),
+        })
+    }
+
+    pub fn app_config(&self) -> AppConfig {
+        AppConfig {
+            public_url: self.public_url.clone(),
+            secret_key: self.secret_key.clone(),
+            session_ttl_hours: num("EPICCMS_SESSION_TTL_HOURS", 12),
+            max_upload_bytes: self.max_upload_bytes,
+            preview_ttl_minutes: num("EPICCMS_PREVIEW_TTL_MINUTES", 15),
+            approval_ttl_hours: num("EPICCMS_APPROVAL_TTL_HOURS", 72),
+            upload_ttl_minutes: 30,
+            delivery_cache_ttl_secs: num("EPICCMS_DELIVERY_CACHE_TTL", 300),
+        }
+    }
+}
