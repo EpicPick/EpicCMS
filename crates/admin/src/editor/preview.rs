@@ -49,7 +49,7 @@ pub fn PreviewStage(
                 Ok(s) => match s.preview_url.clone() {
                     None => stage.set(Stage::NoPreviewUrl),
                     Some(url) => {
-                        let origin = url.split('/').take(3).collect::<Vec<_>>().join("/");
+                        let origin = epiccms_domain::text::url_origin(&url).unwrap_or_default();
                         model.preview.set_value(PreviewLink {
                             session: Some(s),
                             origin: Some(origin),

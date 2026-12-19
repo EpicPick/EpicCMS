@@ -15,3 +15,10 @@ packages/preview-bridge/dist/
 examples/**/config.local.*
 **/target/
 docs/recette/playwright-results.json
+examples/**/.next/
+examples/**/next-env.d.ts
+examples/**/.nuxt/
+examples/**/.output/
+examples/**/.astro/
+examples/symfony/vendor/
+examples/symfony/var/

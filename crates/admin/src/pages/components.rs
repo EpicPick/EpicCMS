@@ -300,7 +300,7 @@ pub fn Components() -> impl IntoView {
             </section>
             {move || selected_key.get().map(|key| {
                 let origin = space.get().and_then(|s| {
-                    let origin = s.preview_url?.split('/').take(3).collect::<Vec<_>>().join("/");
+                    let origin = epiccms_domain::text::url_origin(&s.preview_url?)?;
                     s.preview_origins.contains(&origin).then_some(origin)
                 }).unwrap_or_default();
                 view! {

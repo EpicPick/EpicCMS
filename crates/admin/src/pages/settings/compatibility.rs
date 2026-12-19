@@ -70,14 +70,7 @@ pub(super) fn SiteCompatibility() -> impl IntoView {
         let Some(s) = space.get_untracked() else {
             return;
         };
-        let origin = url
-            .split('?')
-            .next()
-            .unwrap_or_default()
-            .split('/')
-            .take(3)
-            .collect::<Vec<_>>()
-            .join("/");
+        let origin = epiccms_domain::text::url_origin(&url).unwrap_or_default();
         if ev.origin() != origin || !s.preview_origins.contains(&origin) {
             return;
         }

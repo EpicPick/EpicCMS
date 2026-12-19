@@ -123,8 +123,34 @@ pub fn normalize_email(input: &str) -> Option<String> {
     Some(e)
 }
 
+/// `scheme://host[:port]` of an absolute URL, whatever follows (path, query or fragment).
+pub fn url_origin(url: &str) -> Option<String> {
+    let (scheme, rest) = url.split_once("://")?;
+    let host = rest.split(['/', '?', '#']).next().unwrap_or_default();
+    (!scheme.is_empty() && !host.is_empty()).then(|| format!("{scheme}://{host}"))
+}
+
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn url_origin_ignores_path_query_and_fragment() {
+        for url in [
+            "http://localhost:4200",
+            "http://localhost:4200/",
+            "http://localhost:4200?epic_preview=x&path=/a",
+            "http://localhost:4200#top",
+            "http://localhost:4200/fr/page?x=1",
+        ] {
+            assert_eq!(
+                url_origin(url).as_deref(),
+                Some("http://localhost:4200"),
+                "{url}"
+            );
+        }
+        assert_eq!(url_origin("/relative"), None);
+        assert_eq!(url_origin("http://"), None);
+    }
+
     use super::*;
 
     #[test]

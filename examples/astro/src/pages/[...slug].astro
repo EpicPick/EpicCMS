@@ -1,0 +1,49 @@
+---
+import Site from '../layouts/Site.astro';
+import Blocks from '../components/Blocks.astro';
+import { config, frameHeaders, published, SITE_BLOCKS } from '../lib/cms';
+
+const { cms, space } = config();
+for (const [k, v] of Object.entries(frameHeaders(cms))) Astro.response.headers.set(k, v);
+const preview = Astro.url.searchParams.has('epic_preview');
+const path = '/' + (Astro.params.slug ?? '').split('/').filter(Boolean).map(encodeURIComponent).join('/');
+const data = preview ? null : await published(path);
+if (!preview && !data) Astro.response.status = 404;
+if (preview) Astro.response.headers.set('Cache-Control', 'no-store');
+---
+<Site title={data?.content.title ?? 'Atelier — exemple Astro'}>
+  {preview && <p class="loading" id="epic-preview" data-cms={cms} data-space={space} data-blocks={JSON.stringify(SITE_BLOCKS)}>Connexion à l’éditeur…</p>}
+  {!preview && !data && <section class="text"><h1>Page introuvable</h1><p>Cette page n’existe pas ou n’est pas publiée.</p></section>}
+  {data && !data.content.body?.length && <h1>{data.content.title}</h1>}
+  {data && <Blocks blocks={data.content.body} refs={data.references ?? {}} />}
+</Site>
+
+<script>
+  // Non-incremental preview: after each save, the server renders the draft again.
+  // The short-lived preview token travels in a header, never in a URL.
+  const root = document.getElementById('epic-preview');
+  if (root) {
+    const { cms = '', space = '', blocks = '{}' } = root.dataset;
+    const sdk = await import(/* @vite-ignore */ `${cms}/sdk/preview-bridge.js`);
+    let ctx: { token: string; contentId: string; locale: string; revision: number } | null = null;
+    const main = document.querySelector('main')!;
+    async function render() {
+      if (!ctx) return;
+      const res = await fetch('/epic-preview', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', authorization: `Bearer ${ctx.token}` },
+        body: JSON.stringify({ contentId: ctx.contentId, locale: ctx.locale }),
+      });
+      if (!res.ok) throw new Error(`preview render failed: ${res.status}`);
+      const y = window.scrollY;
+      main.innerHTML = await res.text(); // rendered and escaped by Astro on the server
+      window.scrollTo(0, y);
+      bridge?.refresh();
+    }
+    const bridge = sdk.createBridge({
+      space, siteBlocks: JSON.parse(blocks), cmsOrigin: cms, incremental: false, framework: 'astro',
+      async onInit(c: typeof ctx) { ctx = c; await render(); },
+      async onContentUpdated(_doc: unknown, payload: { saved: boolean }) { if (payload.saved) await render(); },
+    });
+  }
+</script>

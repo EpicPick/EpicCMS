@@ -1,0 +1,55 @@
+---
+// One branch per supported block, typed by the generated declarations.
+// Unsupported blocks are skipped: EpicCMS refuses to publish them for this site.
+import type { EpicNestedBlock } from '../epiccms';
+import { href, isSupported, type Refs } from '../lib/cms';
+import Image from './Image.astro';
+import Richtext from './Richtext.astro';
+interface Props { blocks?: EpicNestedBlock[]; refs: Refs }
+const { blocks = [], refs } = Astro.props;
+---
+{blocks.filter(isSupported).map((b) => (
+  <div data-epic-block-id={b.id} data-epic-component={b.component}>
+    {b.component === 'hero' && (
+      <section class={`hero hero-${b.fields.variant ?? 'dark'}`}>
+        {b.fields.eyebrow && <p class="eyebrow" data-epic-field="eyebrow">{b.fields.eyebrow}</p>}
+        <h1 data-epic-field="title">{b.fields.title}</h1>
+        <div data-epic-field="description"><Richtext doc={b.fields.description} refs={refs} /></div>
+        {b.fields.cta && <a class="button" href={href(b.fields.cta, refs)} data-epic-field="cta">{b.fields.cta.label ?? 'En savoir plus'}</a>}
+        <Image asset={b.fields.image} refs={refs} />
+      </section>
+    )}
+    {b.component === 'text' && (
+      <section class="text">
+        {b.fields.heading && <h2 data-epic-field="heading">{b.fields.heading}</h2>}
+        <div data-epic-field="body"><Richtext doc={b.fields.body} refs={refs} /></div>
+      </section>
+    )}
+    {b.component === 'cards' && (
+      <section class="cards">
+        {b.fields.heading && <h2 data-epic-field="heading">{b.fields.heading}</h2>}
+        <div class={`grid grid-${b.fields.columns ?? '3'}`}><Astro.self blocks={b.fields.items} refs={refs} /></div>
+      </section>
+    )}
+    {b.component === 'card' && (
+      <article class="card">
+        <Image asset={b.fields.image} refs={refs} />
+        <h3 data-epic-field="title">{b.fields.title}</h3>
+        {b.fields.body && <p data-epic-field="body">{b.fields.body}</p>}
+        {b.fields.link && <a href={href(b.fields.link, refs)}>{b.fields.link.label ?? 'Voir'}</a>}
+      </article>
+    )}
+    {b.component === 'faq' && (
+      <section class="faq">
+        {b.fields.heading && <h2 data-epic-field="heading">{b.fields.heading}</h2>}
+        <Astro.self blocks={b.fields.items} refs={refs} />
+      </section>
+    )}
+    {b.component === 'faq_item' && (
+      <details>
+        <summary data-epic-field="question">{b.fields.question}</summary>
+        <Richtext doc={b.fields.answer} refs={refs} />
+      </details>
+    )}
+  </div>
+))}

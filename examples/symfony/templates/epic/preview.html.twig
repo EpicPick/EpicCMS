@@ -1,0 +1,32 @@
+{% extends 'base.html.twig' %}
+{% block body %}<p class="loading">Connexion à l’éditeur…</p>{% endblock %}
+{% block javascripts %}
+<script type="module">
+  // Non-incremental preview: after each save, Twig renders the saved draft again.
+  // The short-lived preview token travels in a header, never in a URL.
+  const sdk = await import({{ (cms ~ '/sdk/preview-bridge.js')|json_encode|raw }});
+  const main = document.querySelector('main');
+  let ctx = null;
+  async function render() {
+    const res = await fetch('/epic-preview', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', authorization: `Bearer ${ctx.token}` },
+      body: JSON.stringify({ contentId: ctx.contentId, locale: ctx.locale }),
+    });
+    if (!res.ok) throw new Error(`preview render failed: ${res.status}`);
+    const y = window.scrollY;
+    main.innerHTML = await res.text(); // rendered and escaped by Twig on the server
+    window.scrollTo(0, y);
+    bridge?.refresh();
+  }
+  const bridge = sdk.createBridge({
+    space: {{ space|json_encode|raw }},
+    siteBlocks: {{ site_blocks|json_encode|raw }},
+    cmsOrigin: {{ cms|json_encode|raw }},
+    incremental: false,
+    framework: 'symfony-twig',
+    async onInit(c) { ctx = c; await render(); },
+    async onContentUpdated(_doc, payload) { if (payload.saved) await render(); },
+  });
+</script>
+{% endblock %}

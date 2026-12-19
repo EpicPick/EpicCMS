@@ -1,0 +1,77 @@
+import { test, expect, type Page } from '@playwright/test';
+import { login, waitSaved } from './helpers';
+
+// Framework examples (F6): published rendering through the Delivery API and live preview
+// in the real editor. Started by playwright.config.ts (see examples/*/README.md).
+const EXAMPLES = [
+  { name: 'Next.js', origin: 'http://localhost:4200', incremental: true },
+  { name: 'Nuxt', origin: 'http://localhost:4300', incremental: true },
+  { name: 'Astro', origin: 'http://localhost:4400', incremental: false },
+  { name: 'Symfony/Twig', origin: 'http://localhost:4500', incremental: false },
+];
+const root = '/api/v1/spaces/atelier';
+let original: { previewUrl: string | null; previewOrigins: string[] };
+
+async function patchSpace(page: Page, data: object) {
+  const csrf = await page.evaluate(async () => (await (await fetch('/api/v1/auth/session')).json()).csrfToken);
+  const res = await page.request.patch(root, { data, headers: { 'x-csrf-token': csrf } });
+  expect(res.ok()).toBe(true);
+}
+
+test.describe.serial('Exemples de frameworks', () => {
+  test.beforeAll(async ({ browser }) => {
+    const page = await browser.newPage();
+    await login(page);
+    original = await (await page.request.get(root)).json();
+    const origins = [...new Set([...original.previewOrigins, ...EXAMPLES.map((e) => e.origin)])];
+    await patchSpace(page, { previewOrigins: origins });
+    // The admin CSP (frame-src) lists the preview origins and is cached for 30 s.
+    await expect.poll(async () => (await page.request.get('/login')).headers()['content-security-policy'],
+      { timeout: 45_000, intervals: [2_000] }).toContain('http://localhost:4500');
+    await page.close();
+  });
+
+  test.afterAll(async ({ browser }) => {
+    const page = await browser.newPage();
+    await login(page);
+    await patchSpace(page, { previewUrl: original.previewUrl, previewOrigins: original.previewOrigins });
+    await page.close();
+  });
+
+  for (const ex of EXAMPLES) {
+    test(`Exemple ${ex.name} : pages publiées et aperçu dans l’éditeur`, async ({ page, request }) => {
+      await page.goto(`${ex.origin}/`);
+      await expect(page.locator('.hero h1')).toHaveText('Des solutions sur mesure');
+      await expect(page.locator('[data-epic-component=faq_item]').first()).toBeAttached();
+      expect((await request.get(`${ex.origin}/services`)).status()).toBe(200);
+      expect((await request.get(`${ex.origin}/nexiste-pas`)).status()).toBe(404);
+
+      await login(page);
+      await patchSpace(page, { previewUrl: ex.origin });
+      const csrf = await page.evaluate(async () => (await (await fetch('/api/v1/auth/session')).json()).csrfToken);
+      const stamp = Date.now();
+      const created = await (await page.request.post(`${root}/contents`, {
+        data: { type: 'page', name: `Exemple ${ex.name} ${stamp}`, path: `/exemple-${stamp}` },
+        headers: { 'x-csrf-token': csrf },
+      })).json();
+      try {
+        await page.goto(`/s/atelier/edit/${created.id}`);
+        await expect(page.getByTestId('bridge-status')).toContainText(ex.incremental ? 'incrémental' : 'rechargement', { timeout: 30_000 });
+        const frame = page.frameLocator('[data-testid=preview-frame]');
+        await page.getByTestId('add-block').click();
+        await page.locator('button[data-component=hero]').click();
+        await page.locator('[data-field=title] input').fill(`Titre ${ex.name}`);
+        // Incremental sites update before the save; the others render the saved draft.
+        if (ex.incremental) await expect(frame.locator('.hero h1')).toHaveText(`Titre ${ex.name}`, { timeout: 5_000 });
+        await waitSaved(page);
+        await expect(frame.locator('.hero h1')).toHaveText(`Titre ${ex.name}`, { timeout: 10_000 });
+        // Clicking a block in the site selects it in the editor.
+        await page.getByTestId('root-node').click();
+        await frame.locator('[data-epic-component=hero] h1').click();
+        await expect(page.locator('[data-field=title] input')).toHaveValue(`Titre ${ex.name}`);
+      } finally {
+        await page.request.patch(`${root}/contents/${created.id}`, { data: { archived: true }, headers: { 'x-csrf-token': csrf } });
+      }
+    });
+  }
+});

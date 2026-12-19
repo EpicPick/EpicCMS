@@ -1,0 +1,19 @@
+---
+// HTML fragment of a saved draft, requested by the preview script with the editor token.
+import Blocks from '../components/Blocks.astro';
+import { draft } from '../lib/cms';
+export const partial = true;
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const LOCALE = /^[A-Za-z]{2,3}(-[A-Za-z0-9]{2,8})*$/;
+Astro.response.headers.set('Cache-Control', 'no-store');
+const token = (Astro.request.headers.get('authorization') ?? '').replace(/^Bearer /, '');
+let body: { contentId?: unknown; locale?: unknown } = {};
+if (Astro.request.method === 'POST') body = await Astro.request.json().catch(() => ({}));
+const valid = token && typeof body.contentId === 'string' && UUID.test(body.contentId)
+  && typeof body.locale === 'string' && LOCALE.test(body.locale);
+const data = valid ? await draft(body.contentId as string, body.locale as string, token) : null;
+if (!data) Astro.response.status = valid ? 404 : 400;
+---
+{data && !data.content.body?.length && <h1>{data.content.title}</h1>}
+{data && <Blocks blocks={data.content.body} refs={data.references ?? {}} />}

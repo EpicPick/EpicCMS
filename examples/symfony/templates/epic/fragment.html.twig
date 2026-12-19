@@ -1,0 +1,3 @@
+{% import 'epic/macros.html.twig' as epic %}
+{% if page.content.body is empty %}<h1>{{ page.content.title }}</h1>{% endif %}
+{{ epic.blocks(page.content.body ?? [], page.references ?? {}) }}

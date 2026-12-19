@@ -175,5 +175,13 @@ RLS PostgreSQL (défense en profondeur à valider), OIDC.
 | prosemirror-model, prosemirror-state, prosemirror-view | Schéma restreint, transactions et édition visuelle dans l’administration uniquement |
 | prosemirror-commands, prosemirror-keymap, prosemirror-history, prosemirror-schema-list | Mise en forme, raccourcis, annulation et listes |
 | esbuild (dev) | Assemblage local des scripts de l’administration avant Trunk, sans CDN |
+| next, react, react-dom (`examples/next`) | Exemple d’intégration Next.js, hors produit |
+| nuxt, vue (`examples/nuxt`) | Exemple d’intégration Nuxt, hors produit |
+| astro, @astrojs/node (`examples/astro`) | Exemple d’intégration Astro en rendu serveur, hors produit. 5 alertes `npm audit` modérées (chaîne `svgo` → `css-select` utilisée au build), sans correctif compatible au 2026-12-19 |
+| symfony/framework-bundle, twig-bundle, http-client (`examples/symfony`) | Exemple d’intégration Symfony/Twig (PHP 8.4), hors produit |
+| typescript, @types/*, vue-tsc, @astrojs/check (dev, exemples) | Vérification des types générés dans les exemples |
+
+Les exemples ont chacun leur fichier de verrouillage (`package-lock.json`, `composer.lock`) et
+ne font pas partie du workspace npm racine : ils n’alourdissent ni le build ni la CI du CMS.
 
 Les versions exactes sont verrouillées dans `Cargo.lock` et `package-lock.json`.

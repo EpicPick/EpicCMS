@@ -9,7 +9,8 @@
 4. Charger le bridge : `import { createBridge } from '<CMS>/sdk/preview-bridge.js'` ;
    `onInit(ctx)` → `ctx.fetchDraft()` (Preview API, jeton transmis par postMessage, jamais dans l'URL) ;
    `onContentUpdated(doc)` pour le rendu incrémental, ou `incremental:false` + re-rendu après `saved:true`.
-5. Exemples : `examples/demo-site` (JS natif, incrémental), `examples/demo-ssr` (Node SSR, rechargement contrôlé).
+5. Exemples : `examples/demo-site` (JS natif, incrémental), `examples/demo-ssr` (Node SSR, rechargement contrôlé),
+   et des intégrations [Next.js, Nuxt, Astro et Symfony/Twig](../../examples/README.md).
 
 ## Déclarer les blocs pris en charge
 

@@ -1,0 +1,83 @@
+{# Richtext AST and blocks. Twig escapes every value: no CMS HTML is injected. #}
+{% macro href(link, refs) -%}
+    {%- if link.kind == 'url' %}{% set target = link.url %}{% else %}{% set target = refs.contents[link.contentId].path ?? null %}{% endif -%}
+    {{- target ~ (target and link.anchor is defined ? '#' ~ link.anchor : '') -}}
+{%- endmacro %}
+
+{% macro image(asset, refs) %}
+    {% set file = asset ? (refs.assets[asset.assetId] ?? null) : null %}
+    {% if file %}<img src="{{ file.url }}" alt="{{ asset.alt ?? file.alt ?? '' }}" loading="lazy">{% endif %}
+{% endmacro %}
+
+{% macro inline(nodes, refs) %}
+    {%- for n in nodes ?? [] -%}
+        {%- if n.type == 'hard_break' %}<br>
+        {%- elseif n.type == 'link' -%}
+            <a href="{{ n.href ?? (n.contentId is defined ? refs.contents[n.contentId].path ?? '' : '') }}">{{ _self.inline(n.content, refs) }}</a>
+        {%- else -%}
+            {%- set marks = n.marks ?? [] -%}
+            {%- if 'bold' in marks %}<strong>{% endif %}{% if 'italic' in marks %}<em>{% endif %}{% if 'code' in marks %}<code>{% endif -%}
+            {{- n.text -}}
+            {%- if 'code' in marks %}</code>{% endif %}{% if 'italic' in marks %}</em>{% endif %}{% if 'bold' in marks %}</strong>{% endif -%}
+        {%- endif -%}
+    {%- endfor -%}
+{% endmacro %}
+
+{% macro richtext(doc, refs) %}
+    {% for b in doc.content ?? [] %}
+        {% if b.type == 'heading' %}<h{{ b.level }}>{{ _self.inline(b.content, refs) }}</h{{ b.level }}>
+        {% elseif b.type == 'quote' %}<blockquote>{{ _self.inline(b.content, refs) }}</blockquote>
+        {% elseif b.type in ['bullet_list', 'ordered_list'] %}
+            {% set tag = b.type == 'bullet_list' ? 'ul' : 'ol' %}
+            <{{ tag }}>{% for li in b.content %}<li>{{ _self.inline(li.content, refs) }}</li>{% endfor %}</{{ tag }}>
+        {% else %}<p>{{ _self.inline(b.content, refs) }}</p>
+        {% endif %}
+    {% endfor %}
+{% endmacro %}
+
+{# Unsupported blocks are skipped: EpicCMS refuses to publish them for this site. #}
+{% macro blocks(list, refs) %}
+    {% for b in list ?? [] %}
+        {% set f = b.fields %}
+        {% if b.component in ['hero', 'text', 'cards', 'card', 'faq', 'faq_item'] %}
+        <div data-epic-block-id="{{ b.id }}" data-epic-component="{{ b.component }}">
+            {% if b.component == 'hero' %}
+                <section class="hero hero-{{ f.variant ?? 'dark' }}">
+                    {% if f.eyebrow ?? false %}<p class="eyebrow" data-epic-field="eyebrow">{{ f.eyebrow }}</p>{% endif %}
+                    <h1 data-epic-field="title">{{ f.title }}</h1>
+                    <div data-epic-field="description">{{ _self.richtext(f.description ?? null, refs) }}</div>
+                    {% if f.cta ?? false %}<a class="button" href="{{ _self.href(f.cta, refs) }}" data-epic-field="cta">{{ f.cta.label ?? 'En savoir plus' }}</a>{% endif %}
+                    {{ _self.image(f.image ?? null, refs) }}
+                </section>
+            {% elseif b.component == 'text' %}
+                <section class="text">
+                    {% if f.heading ?? false %}<h2 data-epic-field="heading">{{ f.heading }}</h2>{% endif %}
+                    <div data-epic-field="body">{{ _self.richtext(f.body ?? null, refs) }}</div>
+                </section>
+            {% elseif b.component == 'cards' %}
+                <section class="cards">
+                    {% if f.heading ?? false %}<h2 data-epic-field="heading">{{ f.heading }}</h2>{% endif %}
+                    <div class="grid grid-{{ f.columns ?? '3' }}">{{ _self.blocks(f.items ?? [], refs) }}</div>
+                </section>
+            {% elseif b.component == 'card' %}
+                <article class="card">
+                    {{ _self.image(f.image ?? null, refs) }}
+                    <h3 data-epic-field="title">{{ f.title }}</h3>
+                    {% if f.body ?? false %}<p data-epic-field="body">{{ f.body }}</p>{% endif %}
+                    {% if f.link ?? false %}<a href="{{ _self.href(f.link, refs) }}">{{ f.link.label ?? 'Voir' }}</a>{% endif %}
+                </article>
+            {% elseif b.component == 'faq' %}
+                <section class="faq">
+                    {% if f.heading ?? false %}<h2 data-epic-field="heading">{{ f.heading }}</h2>{% endif %}
+                    {{ _self.blocks(f.items ?? [], refs) }}
+                </section>
+            {% elseif b.component == 'faq_item' %}
+                <details>
+                    <summary data-epic-field="question">{{ f.question }}</summary>
+                    {{ _self.richtext(f.answer ?? null, refs) }}
+                </details>
+            {% endif %}
+        </div>
+        {% endif %}
+    {% endfor %}
+{% endmacro %}

@@ -1,0 +1,20 @@
+---
+// Richtext AST → escaped HTML elements; no HTML string from the CMS is injected.
+import type { EpicRichtext } from '../epiccms';
+import type { Refs } from '../lib/cms';
+import Inline from './Inline.astro';
+interface Props { doc?: EpicRichtext; refs: Refs }
+const { doc, refs } = Astro.props;
+---
+{(doc?.content ?? []).map((b) => {
+  switch (b.type) {
+    case 'heading': {
+      const H = `h${b.level}`;
+      return <H><Inline nodes={b.content} refs={refs} /></H>;
+    }
+    case 'quote': return <blockquote><Inline nodes={b.content} refs={refs} /></blockquote>;
+    case 'bullet_list': return <ul>{b.content.map((li) => <li><Inline nodes={li.content} refs={refs} /></li>)}</ul>;
+    case 'ordered_list': return <ol>{b.content.map((li) => <li><Inline nodes={li.content} refs={refs} /></li>)}</ol>;
+    default: return <p><Inline nodes={b.content} refs={refs} /></p>;
+  }
+})}

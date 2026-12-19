@@ -1,0 +1,18 @@
+:root { --ink: #1f2328; --accent: #b45309; --paper: #fbf8f3; }
+* { box-sizing: border-box; }
+body { margin: 0; font: 16px/1.6 system-ui, sans-serif; color: var(--ink); background: var(--paper); }
+a { color: var(--accent); }
+.site-header, .site-footer { padding: 16px 6vw; background: var(--ink); color: #fff; }
+.site-header a { color: #fff; font-weight: 700; text-decoration: none; }
+main { max-width: 1040px; margin: 0 auto; padding: 24px 6vw 48px; }
+.hero { padding: 48px 0; border-bottom: 3px solid var(--accent); }
+.hero h1 { font-size: clamp(32px, 5vw, 52px); line-height: 1.1; margin: 0 0 16px; }
+.eyebrow { text-transform: uppercase; letter-spacing: .08em; font-size: 13px; color: var(--accent); }
+.button { display: inline-block; padding: 10px 18px; background: var(--accent); color: #fff; border-radius: 6px; text-decoration: none; }
+.text, .cards, .faq { padding: 28px 0; }
+.grid { display: grid; gap: 16px; grid-template-columns: repeat(3, 1fr); }
+.grid-2 { grid-template-columns: repeat(2, 1fr); }
+.card { background: #fff; padding: 18px; border-radius: 8px; }
+img { max-width: 100%; height: auto; border-radius: 8px; }
+details { background: #fff; padding: 12px 16px; border-radius: 8px; margin: 8px 0; }
+@media (max-width: 720px) { .grid, .grid-2 { grid-template-columns: 1fr; } }

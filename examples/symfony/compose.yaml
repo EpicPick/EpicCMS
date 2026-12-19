@@ -1,0 +1,14 @@
+# PHP 8.4 built-in server, for local development only.
+# EPICCMS_DELIVERY_TOKEN comes from the shell environment or .env.local.
+services:
+  site:
+    image: php:8.4-fpm-bookworm
+    command: php -S 0.0.0.0:4500 -t public
+    working_dir: /app
+    volumes: [".:/app"]
+    ports: ["127.0.0.1:4500:4500"]
+    extra_hosts: ["host.docker.internal:host-gateway"]
+    environment:
+      EPICCMS_API_URL: http://host.docker.internal:8080
+      EPICCMS_DELIVERY_TOKEN: ${EPICCMS_DELIVERY_TOKEN:-}
+      APP_SECRET: ${APP_SECRET:-}

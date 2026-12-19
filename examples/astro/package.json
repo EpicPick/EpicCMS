@@ -1,0 +1,21 @@
+{
+  "name": "epiccms-example-astro",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "astro dev --port 4400",
+    "build": "astro build",
+    "check": "astro check",
+    "start": "node dist/server/entry.mjs",
+    "types": "node ../../packages/preview-bridge/check.mjs types src/epiccms.ts"
+  },
+  "dependencies": {
+    "@astrojs/node": "11.2.1",
+    "astro": "7.5.2"
+  },
+  "devDependencies": {
+    "@astrojs/check": "0.9.12",
+    "@types/node": "24.19.5",
+    "typescript": "5.9.3"
+  }
+}

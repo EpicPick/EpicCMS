@@ -1,0 +1,15 @@
+<!DOCTYPE html>
+<html lang="fr">
+    <head>
+        <meta charset="UTF-8">
+        <meta name="viewport" content="width=device-width, initial-scale=1">
+        <title>{% block title %}Atelier — exemple Symfony{% endblock %}</title>
+        <link rel="stylesheet" href="/site.css">
+    </head>
+    <body>
+        <header class="site-header"><a href="/">Exemple Symfony / Twig</a></header>
+        <main>{% block body %}{% endblock %}</main>
+        <footer class="site-footer">Contenus servis par EpicCMS</footer>
+        {% block javascripts %}{% endblock %}
+    </body>
+</html>

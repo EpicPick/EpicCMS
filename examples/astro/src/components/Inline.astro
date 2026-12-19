@@ -1,0 +1,17 @@
+---
+import type { EpicRichtextInline } from '../epiccms';
+import type { Refs } from '../lib/cms';
+interface Props { nodes?: EpicRichtextInline[]; refs: Refs }
+const { nodes = [], refs } = Astro.props;
+---
+{nodes.map((n) => {
+  if (n.type === 'hard_break') return <br />;
+  if (n.type === 'link') {
+    const to = n.href ?? (n.contentId ? refs.contents?.[n.contentId]?.path : undefined);
+    return <a href={to}><Astro.self nodes={n.content} refs={refs} /></a>;
+  }
+  const marks = n.marks ?? [];
+  const bold = marks.includes('bold'), italic = marks.includes('italic'), code = marks.includes('code');
+  const text = code ? <code>{n.text}</code> : n.text;
+  return bold && italic ? <strong><em>{text}</em></strong> : bold ? <strong>{text}</strong> : italic ? <em>{text}</em> : text;
+})}

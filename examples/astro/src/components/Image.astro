@@ -1,0 +1,8 @@
+---
+import type { EpicAsset } from '../epiccms';
+import type { Refs } from '../lib/cms';
+interface Props { asset?: EpicAsset; refs: Refs }
+const { asset, refs } = Astro.props;
+const file = asset && refs.assets?.[asset.assetId];
+---
+{file && <img src={file.url} alt={asset?.alt ?? file.alt ?? ''} loading="lazy" />}
