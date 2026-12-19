@@ -3,14 +3,14 @@
 ## Ce qui marche (vérifié)
 - Image Docker construite, test [Compose local](docs/runbooks/deployment.md) réussi via Caddy en HTTPS. Projet de test démonté après vérification.
 - `cargo test --workspace` : 52 tests réussis, dont OpenAPI et panne S3. Formatage, Clippy, `cargo deny check`, bridge et admin release validés.
-- Playwright : 14/14 sur une base dédiée, avec éditeur visuel de texte riche et aperçu des composants. Exécuter `npm ci` avant Trunk. Les exemples de rendu du site sont décrits dans le [runbook](docs/runbooks/development.md).
+- Playwright : 15/15 sur une base dédiée, avec texte riche, navigation clavier dans les composants, aperçu et contrat OpenAPI de sauvegarde. Exécuter `npm ci` avant Trunk. Les exemples de rendu du site sont décrits dans le [runbook](docs/runbooks/development.md).
 - Benchmark Delivery : 149 465 requêtes sans erreur ; restauration, indisponibilité S3 et redémarrage du worker vérifiés. Détail et protocole : [rapport de recette](docs/recette/RAPPORT.md).
 - Démarrage : voir README « Démarrage rapide ». Identifiants de démo : `var/demo-credentials.json` (git-ignoré, générés par `seed-demo`).
 
 ## Reprendre ici
 1. Après publication des commits, confirmer GitHub Actions : le run de `d786a41` a échoué sur le formatage du test OpenAPI, corrigé localement.
-2. Planifier le remplacement de `chrono`, non maintenu (exception ciblée dans `deny.toml`).
-3. Mesurer le p95 de sauvegarde et la mémoire sur la durée, compléter les tests d’accessibilité et de conformité OpenAPI (corps et codes HTTP).
+2. Démarrer les tests de compatibilité des dates selon le [plan de remplacement de chrono](docs/runbooks/development.md#plan-de-remplacement-de-chrono-rustsec-2026-0543). La dépendance est aussi transitive via SQLx et `object_store`.
+3. Sauvegarde : p95 de 54,85 ms sur 300 écritures, pic de 35,45 Mo en cinq minutes. Étendre la mesure sous concurrence et sur plusieurs heures. Poursuivre les tests clavier et les contrats OpenAPI au-delà de la création et de la sauvegarde.
 
 ## Pièges connus
 - Windows : arrêter `epiccms.exe` avant `cargo build` (binaire verrouillé).

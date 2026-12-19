@@ -8,13 +8,13 @@ Périmètre : MVP, [ADR-001 §10 et §13](../adr/ADR-001-EpicCMS.md). Les mesure
 |---|---|
 | Rust et PostgreSQL | 52 tests réussis, aucun ignoré (`cargo test --workspace`, PostgreSQL et Redis configurés). `cargo fmt --all --check` et `cargo clippy --workspace --all-targets -- -D warnings` réussis. |
 | Contenu et isolation | `content_lifecycle` et `isolation` : cycle de vie, brouillon, publication multilingue, migration de schéma et séparation des espaces. |
-| API et MCP | `every_route_is_documented` vérifie la présence des chemins Management et de trois chemins de référence. La conformité des corps et codes HTTP au schéma OpenAPI reste à contrôler. Client rmcp : politique de publication, brouillon d’agent et approbation humaine. |
+| API et MCP | `every_route_is_documented` vérifie les chemins Management et trois chemins de référence. `openapi.spec.ts` valide les schémas de création de contenu et de sauvegarde contre le YAML servi, les codes 200/201/400/409/412/422, les types MIME, `ETag` et `X-Request-Id`. Les autres opérations restent à couvrir. Client rmcp : politique de publication, brouillon d’agent et approbation humaine. |
 | Sécurité | Tests Rust réussis : RBAC, CSRF, jetons, XSS, fichiers, références, SSRF, CORS et preview. Pas d’audit exhaustif. |
-| Playwright Chromium | 14/14 en 34,0 s sur une base dédiée avec stockage local et admin release (ports 8097, 4007, 4107). Création de schéma, blocs, média, publication, restauration, conflit, formulaire, permissions, messages forgés et SSR. Édition → iframe : 37 ms sur une observation, Playwright inclus. |
+| Playwright Chromium | 15/15 en 35,1 s sur une base dédiée avec stockage local et admin release (ports 8097, 4007, 4107). Création de schéma, blocs, média, publication, restauration, conflit, formulaire, permissions, messages forgés et SSR. Édition → iframe : 35 ms sur une observation, Playwright inclus. |
 | Export et import | `export_import_roundtrip` réussi. |
 | Dépendances | `cargo deny check` réussi pour le workspace avec une dérogation explicite : `chrono` non maintenu (RUSTSEC-2026-0543). Prévoir le remplacement des types de date et vérifier les dépendances transitives. L’admin a son propre verrou Cargo. |
 | Édition visuelle | [Texte riche](captures/03c-texte-riche.png) : saisie, gras, italique, rendu dans l’iframe, sauvegarde et retour sur le bloc. Tests complémentaires pour les listes, les liens, l’annulation, la lecture seule et le collage filtré. |
-| Composants | [Aperçu de carte](captures/04b-apercu-carte.png) : image chargée, passage à Hero, maquette du champ Citation pour un composant personnalisé. |
+| Composants | [Aperçu de carte](captures/04b-apercu-carte.png) : depuis le filtre, navigation par Tab, sélection par Entrée, activation d’un champ et passage à Hero par Espace. Vérification du focus, de l’état `aria-pressed`, du rendu et de la maquette de secours. |
 | Expérience | [17 captures](captures/), dont [éditeur](captures/03-editeur-visuel.png), [mobile](captures/03b-editeur-mobile.png), [historique](captures/05-historique-diff.png), [conflit](captures/06-conflit.png) et [SSR](captures/07-second-client-ssr.png). Accessibilité complète, zoom, champs longs et très grands arbres à vérifier. |
 
 ### Intégration continue
@@ -32,6 +32,43 @@ Image Linux construite avec `infra/Dockerfile`. [Essai Compose local](../runbook
 - **Worker séparé** : arrêt forcé, création et publication pendant l’arrêt, puis redémarrage. L’outbox passe de 65 événements traités et 2 en attente à 67 traités et 0 en attente. L’interruption au milieu d’un envoi HTTP reste à tester.
 - **Redis et webhooks** : tests réussis pour le démarrage sans Redis joignable, l’invalidation à la publication, la signature, les nouvelles tentatives et la mise en échec définitive des webhooks.
 
+## Sauvegarde Management
+
+300 sauvegardes du même brouillon en 299,05 s, **p95 de 54,85 ms** (objectif < 500 ms),
+p50 de 38,13 ms, p99 de 117,05 ms et maximum de 297,2 ms. Aucun échec. La page
+commence à la version 1, reçoit 20 blocs lors d’une écriture de préparation puis atteint
+la version 302. Chaque envoi modifie le titre du Hero et transmet le document complet
+(9 358 octets à la fin) avec la version attendue. La mesure inclut la sérialisation,
+le POST local, la lecture de la réponse JSON et la vérification de la nouvelle version.
+Elle exclut le délai de sauvegarde automatique de l’interface.
+
+Même poste que pour Delivery, API release avec worker intégré, stockage mémoire,
+PostgreSQL sur une base dédiée, sans Redis. Un seul client, une écriture par seconde.
+Des compilations et tests ont eu lieu sur la même machine. Le jeu résident Windows du
+processus API, relevé toutes les 5 s via `WorkingSet64`, passe de 14,89 Mo au démarrage
+à 18,44, 18,89, 18,91 et 18,71 Mo aux minutes 1 à 4, puis 19,44 Mo à 295 s.
+Pic du processus (`PeakWorkingSet64`) : 35,45 Mo. Cinq minutes ne suffisent pas à
+conclure sur le comportement en continu ou sous forte concurrence.
+
+Pour reproduire, définir `DATABASE_URL` vers une base jetable vide et `EPICCMS_SECRET_KEY`,
+puis depuis la racine :
+
+```bash
+mkdir -p var
+export EPICCMS_BIND=127.0.0.1:8098 CMS=http://127.0.0.1:8098
+export EPICCMS_STORAGE=memory EPICCMS_EMBEDDED_WORKER=true BENCH_CREDENTIALS=var/save-login.json
+unset EPICCMS_REDIS_URL
+(cd var && ../target/release/epiccms seed-demo --output ./save-login.json)
+target/release/epiccms serve &
+api=$!
+curl -fsS --retry 10 --retry-connrefused "$CMS/health/ready"
+node tests/bench/save.mjs 300 1000
+kill "$api"
+```
+
+Le script crée un espace et une page sans publication. Il s’arrête à la première erreur
+HTTP ou version inattendue. La mesure mémoire se fait séparément sur le processus `$api`.
+
 ## Delivery — résultats
 
 30 secondes par passe, 100 requêtes concurrentes, 9,4 Kio en moyenne par réponse. Le débit inclut le temps de terminer les requêtes en vol.
@@ -46,7 +83,7 @@ Les p95 respectent les objectifs de l’ADR (100 ms à chaud et 250 ms sans cach
 `PeakWorkingSet64` mesure le pic du processus API, commun aux deux premières passes.
 Budget proposé pour une prochaine recette Delivery seule : 128 Mio par processus API,
 à confirmer sur une exécution longue et avec des médias. La mémoire du client inclut
-les échantillons de latence. Le p95 de sauvegarde Management reste à mesurer.
+les échantillons de latence.
 
 ## Delivery — protocole
 

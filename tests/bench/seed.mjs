@@ -1,6 +1,7 @@
 // Benchmark dataset (ADR §10): 10 spaces, 10 000 contents, 3 locales, ~20 blocks per document.
 // Usage: node tests/bench/seed.mjs  (needs var/demo-credentials.json for the admin login)
 import { readFileSync, writeFileSync } from 'node:fs';
+import { body } from './document.mjs';
 const BASE = process.env.CMS || 'http://localhost:8080';
 const creds = JSON.parse(readFileSync(process.env.BENCH_CREDENTIALS || 'var/demo-credentials.json', 'utf8'));
 const SPACES = Number(process.env.SPACES || 10), PER_SPACE = Number(process.env.PER_SPACE || 1000), CONC = 16;
@@ -16,14 +17,6 @@ if (!login.ok) throw new Error(`Login failed: ${login.status}`);
 cookie = login.headers.get('set-cookie').split(';')[0];
 csrf = (await login.json()).csrfToken;
 const components = JSON.parse(readFileSync('tests/bench/components.json', 'utf8'));
-const rt = (t) => ({ type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'text', text: t }] }] });
-const uuid = () => crypto.randomUUID();
-function body(i) {
-  const blocks = [{ id: uuid(), component: 'hero', schemaVersion: 1, fields: { title: `Page ${i}`, description: rt('Lorem ipsum dolor sit amet. '.repeat(3)), variant: 'dark' } }];
-  for (let b = 0; b < 18; b++) blocks.push({ id: uuid(), component: 'text', schemaVersion: 1, fields: { heading: `Section ${b}`, body: rt('Contenu de démonstration pour le benchmark. '.repeat(6)) } });
-  blocks.push({ id: uuid(), component: 'faq', schemaVersion: 1, fields: { heading: 'FAQ', items: [{ id: uuid(), component: 'faq_item', schemaVersion: 1, fields: { question: 'Q ?', answer: rt('R.') } }] } });
-  return blocks;
-}
 async function pool(n, fn) { let i = 0; await Promise.all(Array.from({ length: CONC }, async () => { while (i < n) { const k = i++; await fn(k); } })); }
 const out = { spaces: {} };
 const t0 = Date.now();

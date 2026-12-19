@@ -33,3 +33,35 @@ Rendre un exemple local puis répondre à cette même origine avec
 Seule la clé est envoyée. L’exemple utilise les styles et des données de démonstration
 du site ; il ne reflète pas les valeurs d’un brouillon. Sans exemple, l’administration
 affiche une maquette basée sur les champs. Aucune intégration n’est obligatoire.
+
+### Contrats de sauvegarde
+
+`npx playwright test -c tests/e2e/playwright.config.ts openapi.spec.ts` lit la spécification
+servie par `/api/v1/openapi.yaml` et crée une page de test dans l’espace de démonstration
+`atelier`. Utiliser une base de recette. Après modification du YAML, reconstruire et
+redémarrer l’API : la spécification est intégrée à la compilation par `include_str!`.
+Le test contrôle le statut, le type MIME, le schéma JSON et la cohérence des en-têtes
+`ETag` ou `X-Request-Id`. Les variantes de chaque opération de bloc restent validées
+par le domaine.
+
+### Plan de remplacement de chrono (RUSTSEC-2026-0543)
+
+Inventaire du 19 décembre : 24 fichiers Rust utilisent `chrono::`. Les dépendances
+directes concernent le domaine, les contrats, la persistance, l’application, Management,
+le worker, l’API et l’admin. `cargo tree -i chrono --depth 1` signale aussi SQLx et
+`object_store` ; la suppression des imports seuls laisserait la dépendance transitive.
+
+1. Figer les cas limites avant migration : RFC 3339 en UTC avec fractions et décalages,
+   aller-retour PostgreSQL `timestamptz` à la microseconde, dates sans heure, expiration
+   de jetons, délais du worker et conversion locale du navigateur. Vérifier les exports
+   et les contrats REST/MCP sur des données de test existantes.
+2. Évaluer `time` (déjà transitif côté serveur) avec SQLx et WASM. Exiger une
+   sérialisation RFC 3339 explicite pour les instants, préserver le format des dates
+   civiles et valider sur les deux cibles avant de décider de la dépendance.
+3. Migrer ensemble les DTO et leurs conversions SQLx, puis les calculs applicatifs
+   et l’admin. Ne pas modifier les colonnes PostgreSQL ni réécrire les révisions.
+4. Réexaminer les fonctionnalités Cargo et versions de `object_store` et SQLx.
+   Vérifier les deux verrous par `cargo tree -i chrono` et
+   `cargo tree --manifest-path crates/admin/Cargo.toml --target wasm32-unknown-unknown -i chrono`.
+   Retirer la dérogation quand les deux graphes sont exempts de `chrono`, puis relancer
+   `cargo deny check`, les tests PostgreSQL, la compilation WASM et Playwright.

@@ -77,6 +77,9 @@ exécution réelle des tests correspondants.
 | R.4 | Benchmark reproductible Delivery (profil ADR §10) | ✅ |
 | R.5 | Résilience : Redis/S3 indisponibles, redémarrage worker, retry webhook | ✅ |
 | R.6 | Rapport de recette `docs/recette/RAPPORT.md` | ✅ |
+| R.7 | Sauvegarde Management : p95 et mémoire sur cinq minutes | ✅ |
+| R.8 | OpenAPI : création et sauvegarde, simulation, conflits et validation | ✅ |
+| R.9 | Navigation clavier du sélecteur de composants et des champs | ✅ |
 
 ## Phase 4 — Suite du produit (hors MVP)
 
@@ -92,4 +95,4 @@ exécution réelle des tests correspondants.
 
 - 0.9 : confirmer la CI GitHub après publication des correctifs (formatage OpenAPI, audit bloquant, ajout de Playwright).
 - Remplacer `chrono` (dérogation RUSTSEC-2026-0543 dans `deny.toml`).
-- Mesurer le p95 de sauvegarde et la mémoire sur la durée, compléter la vérification d’accessibilité et des contrats. Voir le [rapport de recette](docs/recette/RAPPORT.md).
+- Étendre les tests de mémoire sur plusieurs heures et sous concurrence, vérifier les autres parcours clavier et contrats HTTP. Voir le [rapport de recette](docs/recette/RAPPORT.md).
