@@ -48,6 +48,8 @@ pub fn router(state: ApiState) -> Router {
         .route("/auth/password", post(change_password))
         .route("/users", post(create_user))
         .route("/spaces", get(list_spaces).post(create_space))
+        .route("/project-templates", get(project_templates))
+        .route("/project-templates/{key}/create", post(start_project))
         .route("/spaces/{space}", get(get_space).patch(update_space))
         .route(
             "/spaces/{space}/templates",
@@ -321,6 +323,21 @@ async fn create_user(
 }
 
 // ---------------------------------------------------------------- spaces
+
+async fn project_templates(auth: Auth) -> R<Json<Vec<ProjectTemplate>>> {
+    Ok(Json(appl::projects::catalog(&auth.actor)?))
+}
+
+async fn start_project(
+    State(s): State<ApiState>,
+    auth: Auth,
+    Path(key): Path<String>,
+    Json(req): Json<CreateSpaceRequest>,
+) -> R<Response> {
+    Ok(created(
+        appl::projects::start(&s.app, &auth.actor, &key, req).await?,
+    ))
+}
 
 async fn list_spaces(State(s): State<ApiState>, auth: Auth) -> R<Json<Vec<SpaceDto>>> {
     Ok(Json(spaces::list(&s.app, &auth.actor).await?))

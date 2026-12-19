@@ -248,7 +248,7 @@ fn NewContentDialog(
         });
     };
     view! {
-        <Modal title="Nouveau contenu" on_close=on_close>
+        <Modal title="Nouveau contenu" wide=true on_close=on_close>
             <form class="template-form" on:submit=submit>
                 <div class="dialog-body">
                     {move || error.get().map(|e| view! { <div class="banner banner-error" style="margin-bottom:12px">{e}</div> })}

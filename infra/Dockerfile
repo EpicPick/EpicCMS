@@ -8,6 +8,7 @@ COPY packages/preview-bridge packages/preview-bridge
 RUN npm ci && npm run build:bridge
 COPY Cargo.toml Cargo.lock ./
 COPY crates crates
+COPY examples/demo-site/render-core.js examples/demo-site/styles.css examples/demo-site/blocks.css examples/demo-site/
 RUN cd crates/admin && trunk build --release
 COPY migrations migrations
 COPY docs/api/openapi.yaml docs/api/openapi.yaml

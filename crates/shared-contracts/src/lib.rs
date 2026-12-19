@@ -128,6 +128,21 @@ pub struct SpaceDto {
     pub is_template: bool,
 }
 
+/// Read-only examples from the bundled kit, available before a space exists.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+pub struct ProjectTemplate {
+    pub key: String,
+    pub name: String,
+    pub pages: Vec<PageSample>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+pub struct PageSample {
+    pub key: String,
+    pub name: String,
+    pub fields: serde_json::Value,
+}
+
 /// Starts a new space from an existing one (instance administrators).
 /// Copies components, page templates, settings and optionally contents and media;
 /// never members, tokens, webhooks or publication state.

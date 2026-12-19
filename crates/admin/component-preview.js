@@ -1,3 +1,5 @@
+import './template-preview.js';
+
 // Optional, public examples only. Never send a schema, content or preview token.
 class ComponentPreview extends HTMLElement {
   connectedCallback() {

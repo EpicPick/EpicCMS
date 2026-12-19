@@ -3,7 +3,7 @@
 ## Ce qui marche (vérifié)
 - Démo : migration 0007 appliquée, sept modèles installés dans `atelier`, serveur relancé en `EPICCMS_ASSISTANT=claude-code`, `/health/ready` vérifié. Le parcours Epic avec modèle a été testé via le client MCP scénarisé.
 - Image Docker construite, test [Compose local](docs/runbooks/deployment.md) réussi via Caddy en HTTPS. Projet de test démonté après vérification.
-- `cargo test --workspace` : 85 tests réussis, dont modèles, duplication, Epic, circuits éditoriaux et publication programmée. Formatage, Clippy workspace et WASM, `cargo deny check` et admin release validés.
+- `cargo test --workspace` : 86 tests réussis, dont projets intégrés, modèles, duplication, Epic, circuits éditoriaux et publication programmée. Formatage, Clippy workspace et WASM, `cargo deny check` et admin release validés.
 - [4.4 — Circuits de validation](docs/api/workflow.md) terminée. Migration 0005 appliquée sur la démo, serveur relancé et `/health/ready` vérifié. Paramètres → Validation : circuit facultatif par espace, de 2 à 8 étapes. Une nouvelle révision réinitialise la validation de la langue concernée.
 - [Import Storyblok V3](docs/api/storyblok.md) : migration 0004 requise. Paramètres → Import Storyblok. Fichier local ou connexion Management API, synchronisation facultative par traduction. Tester avec `tests/fixtures/storyblok.json`. Connexion vérifiée sur serveur simulé ; à valider sur un espace réel. Les écritures sont transactionnelles par opération, pas sur l’ensemble de l’import. Adaptateur JS : `node --test examples/storyblok-migration/adapter.test.mjs` (2 tests réussis).
 - [Images WebP et AVIF](docs/api/images.md) : migration 0003 et worker requis. Conversion des JPEG et PNG statiques existants et nouveaux, liens dans la médiathèque et sélection par taille sur le site de démo.
@@ -38,7 +38,9 @@ Points d’entrée :
 - `exchange::export_zip_with(…, include_assets, include_contents)` permet d'exporter la structure seule. `rewrite_ids` est rendu `pub(crate)` pour réécrire les références des modèles après une duplication.
 - Contrats : `TemplateDto`, `CreateTemplateRequest`, `TemplateSource`, `DuplicateSpaceRequest`, `DuplicateSpaceResult`, `SpaceDto.is_template` et `CreateContentRequest.template`.
 
-- Duplication : `crates/application/src/projects.rs` et `exchange::import_archive` (mode `fresh`).
+- **Nouvel espace → Modèles EpicCMS** : site vitrine, offre commerciale ou blog. `crates/application/src/projects.rs` expose `catalog` et `start`. Tests : `crates/api/tests/starters.rs`. Les brouillons sont créés dans la langue par défaut.
+- Aperçu des pages dans « Nouvel espace », « Nouveau contenu » et « Composants → Modèles de pages » : `crates/admin/template-preview.js` utilise `examples/demo-site/render-core.js`, `styles.css` et `blocks.css`. Le rendu est indicatif, même sans URL d’aperçu.
+- Duplication d’un espace existant : `crates/application/src/projects.rs` et `exchange::import_archive` (mode `fresh`).
 - Epic : `list_templates` et `propose_page` dans `crates/mcp/src/assistant.rs`.
 - Admin : `crates/admin/src/templates.rs` et `crates/admin/src/projects.rs`.
 

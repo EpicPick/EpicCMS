@@ -23,6 +23,14 @@ les contenus et leurs langues avant d’écrire les documents. La correspondance
 des identifiants est ainsi disponible même pour les références circulaires.
 Les modèles sont revalidés dans la cible après réécriture des références.
 
+Trois compositions de projet intégrées fonctionnent sur une instance vide.
+Elles référencent les clés du kit `starter`. Le catalogue et le service de
+création lisent la même définition ; les pages sont créées par `contents::create`.
+Le rendu indicatif utilise les fonctions du site de démonstration, compilées
+avec l’administration. Une liste fermée de balises et d’attributs limite le
+rendu des champs non fiables. Les liens restent inactifs et les images passent
+par la route Management de l’espace. Aucun site tiers ne reçoit les brouillons.
+
 ## Conséquences
 
 Les copies sont indépendantes et démarrent sans publication ni accès hérités.

@@ -9,14 +9,15 @@ riche est conservé et les sections facultatives sont omises.
 ## Créer une page
 
 1. Dans **Contenus → Nouveau contenu**, choisissez le type, puis une carte.
-   Les cartes indiquent les sections dans leur ordre d’apparition.
+   Faites défiler l’aperçu pour examiner toutes les sections. Si « Contenu vide »
+   est sélectionné, cliquez sur « Utiliser l’exemple » pour reprendre la page affichée.
 2. Nommez le brouillon. Ses blocs reçoivent de nouveaux identifiants. Le titre
    reprend le nom de la page, sauf surcharge explicite.
 3. Après la sauvegarde, utilisez **Enregistrer comme modèle** dans la barre
    de l’éditeur pour réutiliser le brouillon de la langue active. Vérifiez les
    textes, liens et métadonnées avant de les partager avec les lecteurs de l’espace.
-4. **Composants → Modèles de pages** permet de supprimer un modèle. Les contenus
-   déjà créés restent indépendants.
+4. **Composants → Modèles de pages → Aperçu** permet de consulter le rendu sans
+   ouvrir un brouillon. Supprimer un modèle laisse les contenus déjà créés intacts.
 
 Avec **Demander à Epic**, essayez « Propose une page Tarifs à partir du modèle
 tarifs ». Epic peut consulter `list_templates` et passer la clé à `propose_page`.
@@ -42,9 +43,40 @@ Limite : 200 modèles par espace. Un doublon donne 409, un type incompatible 422
 
 ## Démarrer un projet
 
+### Modèles EpicCMS
+
+Avec un compte administrateur d’instance, ouvrez **Nouvel espace → Modèles EpicCMS**.
+Choisissez une carte, puis parcourez les pages incluses avec les boutons au-dessus
+de l’aperçu. Ces modèles sont disponibles même sur une instance vide.
+
+| Modèle | Clé | Brouillons créés |
+|---|---|---|
+| Site vitrine | `vitrine` | Accueil, services, à propos, contact |
+| Offre commerciale | `offre` | Campagne, tarifs, contact |
+| Blog | `blog` | Article de blog, à propos, contact |
+
+Renseignez le nom du projet, l’organisation et les langues. **Créer avec ce modèle**
+installe le kit complet et ses sept modèles de pages, puis crée les brouillons dans
+la langue par défaut. Aucune page n’est publiée. Les langues supplémentaires restent à traduire.
+
+L’aperçu utilise le rendu du site de démonstration directement dans l’administration.
+Il fonctionne sans URL d’aperçu et ne charge aucun site tiers. Le style de votre frontend
+et ses composants personnalisés peuvent différer. Pour tester le rendu final,
+configurez l’URL d’aperçu du projet et ouvrez un brouillon dans l’éditeur.
+
+- `GET /api/v1/project-templates` : catalogue intégré avec les champs des exemples.
+- `POST /api/v1/project-templates/vitrine/create` : par exemple
+  `{"name":"Mon atelier","organization":"studio","locales":["fr-FR","en-GB"]}`.
+  Réponse 201 : espace créé. Ces deux routes exigent une session d’administrateur
+  d’instance. Les étapes sont transactionnelles séparément ; en cas d’erreur,
+  vérifiez si l’espace a déjà été créé avant de recommencer.
+
+### Réutiliser un espace existant
+
 Activez **Paramètres → Général → Modèle d’espace** pour faire apparaître un espace
 dans le groupe **Partir d’un modèle** de **Nouvel espace**. Les autres espaces
 restent disponibles sous **Dupliquer un espace**. Ce classement ne confère aucun droit.
+L’aperçu montre les modèles de pages disponibles dans cet espace.
 
 La copie conserve l’organisation, les composants et leurs versions, les modèles
 valides, les langues et replis, les consignes, la politique de publication des agents

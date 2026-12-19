@@ -9,6 +9,117 @@ use epiccms_persistence as db;
 use epiccms_shared_contracts::*;
 use serde_json::json;
 
+const STARTERS: &[(&str, &str, &[&str])] = &[
+    (
+        "vitrine",
+        "Site vitrine",
+        &["accueil", "services", "a-propos", "contact"],
+    ),
+    (
+        "offre",
+        "Offre commerciale",
+        &["campagne", "tarifs", "contact"],
+    ),
+    ("blog", "Blog", &["article-blog", "a-propos", "contact"]),
+];
+
+fn require_admin(actor: &Actor) -> AppResult<()> {
+    if !actor.is_instance_admin || actor.token.is_some() {
+        return Err(AppError::forbidden(
+            "only instance administrators can start projects",
+        ));
+    }
+    Ok(())
+}
+
+fn starter() -> AppResult<&'static crate::kits::Kit> {
+    crate::kits::all()
+        .iter()
+        .find(|k| k.key == "starter")
+        .ok_or_else(|| AppError::not_found("kit"))
+}
+
+pub fn catalog(actor: &Actor) -> AppResult<Vec<ProjectTemplate>> {
+    require_admin(actor)?;
+    let kit = starter()?;
+    STARTERS
+        .iter()
+        .map(|&(key, name, keys)| {
+            let pages = keys
+                .iter()
+                .map(|key| {
+                    let t = kit
+                        .templates
+                        .iter()
+                        .find(|t| t.key == *key)
+                        .ok_or_else(|| AppError::not_found("kit template"))?;
+                    Ok(PageSample {
+                        key: t.key.clone(),
+                        name: t.name.clone(),
+                        fields: json!(t.fields),
+                    })
+                })
+                .collect::<AppResult<Vec<_>>>()?;
+            Ok(ProjectTemplate {
+                key: key.into(),
+                name: name.into(),
+                pages,
+            })
+        })
+        .collect()
+}
+
+pub async fn start(
+    app: &App,
+    actor: &Actor,
+    key: &str,
+    req: CreateSpaceRequest,
+) -> AppResult<SpaceDto> {
+    require_admin(actor)?;
+    let (_, _, keys) = STARTERS
+        .iter()
+        .find(|(k, _, _)| *k == key)
+        .ok_or_else(|| AppError::not_found("project template"))?;
+    let kit = starter()?;
+    let space = spaces::create(app, actor, req).await?;
+    let dest = app.access(actor, &space.slug).await?;
+    crate::kits::install(app, actor, &dest, &kit.key).await?;
+    for (i, key) in keys.iter().enumerate() {
+        let t = kit
+            .templates
+            .iter()
+            .find(|t| t.key == *key)
+            .ok_or_else(|| AppError::not_found("kit template"))?;
+        crate::contents::create(
+            app,
+            actor,
+            &dest,
+            CreateContentRequest {
+                name: t.name.clone(),
+                content_type: t.content_type.clone(),
+                template: Some(t.key.clone()),
+                path: Some(if i == 0 && t.content_type == "page" {
+                    "/".into()
+                } else {
+                    format!("/{key}")
+                }),
+                ..Default::default()
+            },
+        )
+        .await?;
+    }
+    audit::record(
+        &app.db,
+        actor,
+        Some(space.id),
+        "space.started",
+        Some(("space", space.id)),
+        json!({"starter":key,"pages":keys}),
+    )
+    .await?;
+    Ok(space)
+}
+
 pub async fn mark(
     app: &App,
     actor: &Actor,
@@ -45,11 +156,7 @@ pub async fn duplicate(
     source: &SpaceAccess,
     req: DuplicateSpaceRequest,
 ) -> AppResult<DuplicateSpaceResult> {
-    if !actor.is_instance_admin || actor.token.is_some() {
-        return Err(AppError::forbidden(
-            "only instance administrators can duplicate spaces",
-        ));
-    }
+    require_admin(actor)?;
     let s = &source.space;
     let org = db::spaces::find_org(&app.db, s.organization_id)
         .await?

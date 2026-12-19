@@ -191,6 +191,30 @@ paths:
       x-required-scope: "authenticated"
       requestBody: {content: {application/json: {schema: {type: object}}}}
       responses: {"200": {description: OK}, "4XX": {$ref: "#/components/responses/Problem"}}
+  /api/v1/project-templates:
+    get:
+      summary: "Modèles de projet intégrés et exemples de pages (administrateur d’instance)"
+      responses: {"200": {description: Catalogue}, "4XX": {$ref: "#/components/responses/Problem"}}
+  /api/v1/project-templates/{key}/create:
+    post:
+      summary: "Créer un espace avec le kit et ses brouillons (administrateur d’instance)"
+      parameters:
+        - {name: key, in: path, required: true, schema: {type: string, enum: [vitrine, offre, blog]}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name, organization, locales]
+              properties:
+                name: {type: string}
+                organization: {type: string}
+                locales: {type: array, items: {type: string}}
+                slug: {type: string}
+                defaultLocale: {type: string}
+                previewUrl: {type: string}
+      responses: {"201": {description: Espace créé}, "4XX": {$ref: "#/components/responses/Problem"}}
   /api/v1/spaces:
     get:
       summary: "GET /spaces"
