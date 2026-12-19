@@ -147,6 +147,21 @@ async fn permissions_invalid_inputs_and_conflicts(pool: sqlx::PgPool) {
     let env = start(pool).await;
     env.space("alpha", None).await;
     let editor = env.user("sb@example.org", "alpha", "editor").await;
+    let remote = format!("{ROUTE}/remote");
+    let source = json!({"region":"eu","spaceId":"invalid","token":"synthetic-private-value"});
+    assert_eq!(
+        editor.post(&remote, source.clone()).await.status(),
+        StatusCode::FORBIDDEN
+    );
+    let rejected = env.admin.post(&remote, source).await;
+    assert_eq!(rejected.status(), StatusCode::BAD_REQUEST);
+    assert!(
+        !rejected
+            .text()
+            .await
+            .unwrap()
+            .contains("synthetic-private-value")
+    );
     assert_eq!(
         upload(&editor, SOURCE.as_bytes(), None).await.status(),
         StatusCode::FORBIDDEN

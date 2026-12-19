@@ -232,7 +232,7 @@ kbd { font-family: var(--ec-font-mono); font-size: 11px; padding: 1px 5px; borde
 .image-formats a { padding: var(--ec-sp-2); background: var(--ec-surface-2); border-radius: var(--ec-radius-sm); flex-wrap: wrap; }
 .image-formats a:hover { background: var(--ec-accent-soft); }
 .sb-import { display: grid; gap: var(--ec-sp-3); overflow-wrap: anywhere; }
-.sb-import label .input { width: min(45%, 320px); }
+.sb-import label.row .input { width: min(45%, 320px); }
 .sb-import h3 { margin-top: var(--ec-sp-3); }
 .sb-import > a { justify-self: start; }
 .dialog-foot { padding: var(--ec-sp-4) var(--ec-sp-6) var(--ec-sp-5); display: flex; justify-content: flex-end; gap: var(--ec-sp-2); }

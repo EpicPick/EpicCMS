@@ -165,19 +165,21 @@ pub fn enc(s: &str) -> String {
 
 pub async fn storyblok(
     path: &str,
-    file: web_sys::File,
+    body: wasm_bindgen::JsValue,
     confirm: Option<String>,
 ) -> ApiResult<epiccms_shared_contracts::StoryblokReport> {
-    let mut request =
-        builder(Method::POST, path).header("content-type", "application/octet-stream");
+    let mime = if body.is_string() {
+        "application/json"
+    } else {
+        "application/octet-stream"
+    };
+    let mut request = builder(Method::POST, path).header("content-type", mime);
     if let Some(value) = confirm {
         request = request.header("x-import-confirm", &value);
     }
-    let request = request
-        .body(wasm_bindgen::JsValue::from(file))
-        .map_err(|_| ApiError {
-            status: 0,
-            problem: None,
-        })?;
+    let request = request.body(body).map_err(|_| ApiError {
+        status: 0,
+        problem: None,
+    })?;
     finish(request).await
 }

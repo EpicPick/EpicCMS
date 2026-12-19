@@ -707,6 +707,30 @@ paths:
       parameters:
         - {name: space, in: path, required: true, schema: {type: string}}
       responses: {"200": {description: OK}, "4XX": {$ref: "#/components/responses/Problem"}}
+  /api/v1/spaces/{space}/import/storyblok/remote:
+    post:
+      summary: Read a Storyblok space and simulate or confirm a draft import
+      x-required-scope: "import:write"
+      parameters:
+        - {name: space, in: path, required: true, schema: {type: string}}
+        - {name: mapping, in: query, description: JSON object mapping source component names to target keys, schema: {type: string}}
+        - {name: X-Import-Confirm, in: header, description: Confirmation returned by a successful simulation, schema: {type: string}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [region, spaceId, token]
+              properties:
+                region: {type: string, enum: [eu, us, ca, ap, cn]}
+                spaceId: {type: string, pattern: '^[0-9]+$'}
+                token: {type: string, format: password, writeOnly: true}
+      responses:
+        "200": {$ref: "#/paths/~1api~1v1~1spaces~1{space}~1import~1storyblok/post/responses/200"}
+        "409": {description: Source or simulation changed}
+        "4XX": {$ref: "#/components/responses/Problem"}
   /api/v1/spaces/{space}/import/storyblok:
     post:
       summary: Simulate an offline Storyblok import, or apply the same file and mapping with X-Import-Confirm

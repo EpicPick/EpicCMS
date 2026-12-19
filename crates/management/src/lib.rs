@@ -185,6 +185,10 @@ pub fn router(state: ApiState) -> Router {
             "/spaces/{space}/import/storyblok",
             post(import_storyblok).layer(DefaultBodyLimit::max(200 * 1024 * 1024)),
         )
+        .route(
+            "/spaces/{space}/import/storyblok/remote",
+            post(import_storyblok_remote).layer(DefaultBodyLimit::max(8192)),
+        )
         .with_state(state)
 }
 
@@ -1218,6 +1222,25 @@ struct StoryblokQuery {
     mapping: Option<String>,
 }
 
+async fn import_storyblok_remote(
+    State(s): State<ApiState>,
+    auth: Auth,
+    Path(space): Path<String>,
+    Query(q): Query<StoryblokQuery>,
+    headers: HeaderMap,
+    body: Bytes,
+) -> R<Json<StoryblokReport>> {
+    storyblok_source(
+        s,
+        auth,
+        space,
+        q,
+        headers,
+        exchange::storyblok::Input::Api(body),
+    )
+    .await
+}
+
 async fn import_storyblok(
     State(s): State<ApiState>,
     auth: Auth,
@@ -1226,6 +1249,25 @@ async fn import_storyblok(
     headers: HeaderMap,
     body: Bytes,
 ) -> R<Json<StoryblokReport>> {
+    storyblok_source(
+        s,
+        auth,
+        space,
+        q,
+        headers,
+        exchange::storyblok::Input::File(body),
+    )
+    .await
+}
+
+async fn storyblok_source(
+    s: ApiState,
+    auth: Auth,
+    space: String,
+    q: StoryblokQuery,
+    headers: HeaderMap,
+    input: exchange::storyblok::Input,
+) -> R<Json<StoryblokReport>> {
     let access = s.app.access(&auth.actor, &space).await?;
     let mapping = serde_json::from_str(q.mapping.as_deref().unwrap_or("{}"))
         .map_err(|_| AppError::bad("Correspondances invalides"))?;
@@ -1233,7 +1275,7 @@ async fn import_storyblok(
         .get("x-import-confirm")
         .and_then(|v| v.to_str().ok());
     Ok(Json(
-        exchange::storyblok::import(&s.app, &auth.actor, &access, body, mapping, confirm).await?,
+        exchange::storyblok::import(&s.app, &auth.actor, &access, input, mapping, confirm).await?,
     ))
 }
 

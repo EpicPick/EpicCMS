@@ -127,7 +127,13 @@ la confirmation. Les contenus existants identifiés par `storyblok:<uuid>` sont 
 Les nouvelles pages sont créées avant la résolution des liens, pour traiter les
 références circulaires. Aucun accès réseau à la source ni publication implicite.
 
-Restent à réaliser : connexion Storyblok par API, workflows personnalisés,
+La V2 propose aussi une lecture explicite via la Management API Storyblok. Le jeton
+personnel est transmis dans le corps de la requête à EpicCMS puis dans l’en-tête
+Authorization des seules requêtes de gestion. Les hôtes régionaux et CDN sont
+prédéfinis, les redirections interdites et le volume cumulé borné. À la confirmation,
+les données sont relues et leur empreinte vérifiée, médias compris.
+
+Restent à réaliser : synchronisation incrémentale Storyblok, workflows personnalisés,
 RLS PostgreSQL (défense en profondeur à valider), OIDC.
 
 ## 3. Dépendances et justification
@@ -144,7 +150,7 @@ RLS PostgreSQL (défense en profondeur à valider), OIDC.
 | infer, imagesize | Détection MIME par signature, dimensions d'image sans décodage complet |
 | image (jpeg, png, webp, avif) | Décodage avec limites, orientation, redimensionnement, WebP sans perte et AVIF via ravif en Rust. Pas de binaire externe. Exceptions de licence limitées à rav1e, av1-grain, v_frame (BSD-2-Clause) et libfuzzer-sys (NCSA) dans le graphe verrouillé. |
 | redis (tokio) | Cache optionnel |
-| reqwest (rustls) | Webhooks sortants (worker) et tests |
+| reqwest (rustls) | Webhooks sortants (worker), lecture HTTPS de la Management API et des médias Storyblok (application), tests |
 | rmcp | SDK MCP officiel (serveur Streamable HTTP ; client pour les tests E2E) |
 | schemars | Schémas JSON des paramètres d'outils MCP |
 | zip | Export/import ZIP et construction en mémoire des archives Storyblok de test dans `crates/api` |

@@ -3,6 +3,33 @@ import { login, shot } from './helpers';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 
+test('Storyblok : connexion API temporaire et confirmation', async ({page}) => {
+  await login(page);
+  await page.goto('/s/atelier/settings');
+  await page.getByRole('tab',{name:'Import Storyblok'}).click();
+  await page.getByLabel('Source Storyblok').selectOption('api');
+  await page.getByLabel('Région du Space').selectOption('ca');
+  await page.getByLabel('Space ID').fill('1234');
+  const analyze=page.getByRole('button',{name:'Analyser le Space'});
+  await expect(analyze).toBeDisabled();
+  const token=page.getByLabel('Jeton personnel Storyblok');
+  await token.fill('synthetic');
+  const requests:string[]=[];
+  await page.route('**/import/storyblok/remote',async route=>{
+    const request=route.request();
+    expect(request.postDataJSON()).toEqual({region:'ca',spaceId:'1234',token:'synthetic'});
+    const confirmation=request.headers()['x-import-confirm'];
+    requests.push(confirmation || 'simulation');
+    await route.fulfill({json:{applied:!!confirmation,confirmation:confirmation?null:'verified',
+      mapping:{},newComponents:[],stories:1,translations:0,skipped:0,folders:0,assets:1,links:0,errors:[],warnings:[]}});
+  });
+  await analyze.click();
+  await page.getByRole('button',{name:'Importer les brouillons'}).click();
+  await expect(page.getByText('Import terminé')).toBeVisible();
+  await expect(token).toHaveValue('');
+  expect(requests).toEqual(['simulation','verified']);
+});
+
 test('Storyblok : simulation, correspondances, création et réimport', async ({page}) => {
   const data = JSON.parse(readFileSync(resolve(__dirname,'../fixtures/storyblok.json'),'utf8'));
   const suffix = Date.now().toString(36);

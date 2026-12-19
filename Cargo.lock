@@ -946,6 +946,7 @@ dependencies = [
  "metrics 0.24.6",
  "rand 0.10.5",
  "redis",
+ "reqwest",
  "serde",
  "serde_json",
  "sha2",

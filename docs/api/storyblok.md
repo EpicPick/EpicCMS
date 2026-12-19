@@ -1,4 +1,42 @@
-# Importer un export Storyblok local
+# Importer un espace Storyblok
+
+Dans **Paramètres → Import Storyblok**, choisir une connexion directe ou un fichier.
+Pour une première migration, utiliser un espace de test. La simulation et la
+confirmation sont distinctes et les contenus restent en brouillon.
+
+## Connexion directe
+
+1. Choisir **Connexion API Storyblok**, la région de l’espace et son **Space ID**
+   numérique. Utiliser EpicCMS en HTTPS hors développement local.
+2. Saisir un jeton personnel de la [Management API](https://www.storyblok.com/docs/api/management)
+   d’un compte autorisé à lire les composants et les stories. Un jeton de la
+   Content Delivery API ne convient pas. Limiter les droits du compte et révoquer
+   le jeton après migration. Ne jamais le joindre à un ticket ou à une capture.
+3. Cliquer sur **Analyser le Space**. EpicCMS liste les composants et les dossiers,
+   parcourt les pages de résultats, puis demande le détail de chaque story.
+   Le contenu courant peut inclure des modifications non publiées.
+4. Vérifier les correspondances et les avertissements comme pour un fichier.
+   **Importer les brouillons** relit la source. Une modification des contenus,
+   des définitions ou des fichiers entre les deux lectures impose une nouvelle
+   simulation. Aucun appel n’écrit dans Storyblok.
+
+EpicCMS conserve le jeton en mémoire dans le formulaire jusqu’à la réussite de
+l’import, au changement de source ou à la fermeture du formulaire. Le serveur
+ne le persiste pas. Désactiver la journalisation des corps HTTP sur le proxy.
+
+Seuls les fichiers publics référencés dans les champs `asset` et `multiasset`
+pris en charge sont récupérés sur les [CDN officiels](https://www.storyblok.com/docs/concepts/assets).
+Le jeton n’est jamais envoyé au CDN. Pour les fichiers privés, les domaines
+personnalisés ou les URL signées, utiliser le ZIP. Les noms de fichiers doivent
+être distincts. Les médias inutilisés restent dans Storyblok. Les variantes de
+langue par champ ne sont pas dépliées automatiquement : préparer une entrée
+par langue dans un fichier local si nécessaire.
+
+Le traitement est synchrone et peut durer plusieurs minutes par lecture.
+Prévoir un délai suffisant sur le proxy. Limites par lecture : 500 composants,
+5 000 entrées, 16 Mio par réponse JSON et 200 Mio reçus au total, médias compris.
+
+## Fichier local
 
 Dans **Paramètres → Import Storyblok**, choisir un fichier et cliquer sur **Analyser le
 fichier**. Pour essayer sur un espace de test disposant des langues `fr-FR` et `en-GB`,
@@ -59,7 +97,11 @@ imports simultanés sur le même espace.
 
 ## Management API
 
-`POST /api/v1/spaces/{space}/import/storyblok` avec le fichier brut en corps.
+- Fichier : `POST /api/v1/spaces/{space}/import/storyblok` avec le fichier brut en corps.
+- Connexion directe : `POST /api/v1/spaces/{space}/import/storyblok/remote` avec
+  un objet JSON (8 Kio maximum) contenant trois chaînes : `region` (`eu`, `us`,
+  `ca`, `ap`, `cn`), `spaceId` et `token`. Fournir ces paramètres à chaque lecture.
+
 Droits : `import:write`, `schemas:write`, `content:read`, `content:write` et
 `assets:write` pour les médias. Avec une session, envoyer `X-CSRF-Token`.
 
@@ -69,6 +111,6 @@ Droits : `import:write`, `schemas:write`, `content:read`, `content:write` et
 - Examiner `errors`, `warnings`, `mapping`, `newComponents` et les compteurs.
   `links` compte les destinations internes distinctes. Si la simulation est
   bloquée ou s’il n’y a aucune nouvelle page, `confirmation` vaut `null`.
-- Renvoyer le même fichier et les mêmes correspondances avec la valeur de
+- Renvoyer la même source et les mêmes correspondances avec la valeur de
   `confirmation` dans `X-Import-Confirm`. Une simulation devenue incompatible
   renvoie `409`. Vérifier `applied: true` dans la réponse.

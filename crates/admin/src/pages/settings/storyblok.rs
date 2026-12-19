@@ -13,11 +13,26 @@ pub fn Import() -> impl IntoView {
     let error = RwSignal::new(String::new());
     let mapping = RwSignal::new(BTreeMap::<String, String>::new());
     let edited = RwSignal::new(false);
+    let remote = RwSignal::new(false);
+    let region = RwSignal::new("eu".to_string());
+    let id = RwSignal::new(String::new());
+    let secret = RwSignal::new(String::new());
+    let reset = move || {
+        report.set(None);
+        error.set(String::new());
+        edited.set(false);
+        mapping.set(BTreeMap::new());
+    };
     let run = move |apply: bool| {
-        let Some(input) = file.get_value() else {
+        let mut path = format!("spaces/{}/import/storyblok", slug.get_untracked());
+        let input = if remote.get_untracked() {
+            path.push_str("/remote");
+            wasm_bindgen::JsValue::from_str(&serde_json::json!({"region":region.get_untracked(),"spaceId":id.get_untracked().trim(),"token":secret.get_untracked().trim()}).to_string())
+        } else if let Some(input) = file.get_value() {
+            input.into()
+        } else {
             return;
         };
-        let mut path = format!("spaces/{}/import/storyblok", slug.get_untracked());
         let changes = mapping.get_untracked();
         let mut params = Vec::new();
         if !changes.is_empty() {
@@ -47,6 +62,9 @@ pub fn Import() -> impl IntoView {
             }
             match result {
                 Ok(r) => {
+                    if r.applied {
+                        secret.set(String::new());
+                    }
                     report.set(Some(r));
                     edited.set(false);
                 }
@@ -62,18 +80,39 @@ pub fn Import() -> impl IntoView {
         <section class="card" data-testid="storyblok-import">
             <div class="card-head"><h2>"Importer depuis Storyblok"</h2></div>
             <div class="card-body sb-import">
-                <p>"1. Choisissez un JSON contenant components et stories, ou un ZIP avec components.json, stories.json et les fichiers dans assets/."</p>
+                <h3>"1. Source des données"</h3>
+                <select class="input" aria-label="Source Storyblok" disabled=move || !writable || busy.get()
+                    on:change=move |ev|{
+                        reset(); secret.set(String::new()); ready.set(false); file.set_value(None);
+                        remote.set(event_target_value(&ev)=="api");
+                    }>
+                    <option value="file">"Fichier JSON ou ZIP"</option>
+                    <option value="api">"Connexion API Storyblok"</option>
+                </select>
+                {move || if remote.get(){view!{
+                    <label class="field">"Région du Space"
+                        <select class="input" prop:value=move || region.get() disabled=move || busy.get() on:change=move |ev|{region.set(event_target_value(&ev));reset();}>
+                            <option value="eu">"Union européenne"</option><option value="us">"États-Unis"</option>
+                            <option value="ca">"Canada"</option><option value="ap">"Australie"</option><option value="cn">"Chine"</option>
+                        </select>
+                    </label>
+                    <label class="field">"Space ID"<input class="input" inputmode="numeric" prop:value=move || id.get() disabled=move || busy.get()
+                        on:input=move |ev|{id.set(event_target_value(&ev));reset();}/></label>
+                    <label class="field">"Jeton personnel Storyblok"<input class="input" type="password" autocomplete="off" prop:value=move || secret.get() disabled=move || busy.get()
+                        on:input=move |ev|{secret.set(event_target_value(&ev));reset();}/></label>
+                    <p class="help">"Utilisez un jeton de la Management API avec accès en lecture. EpicCMS ne l’enregistre pas. L’analyse et la confirmation relisent les stories et leurs médias publics. Cela peut prendre plusieurs minutes."</p>
+                }.into_any()}else{view!{
+                <p>"Choisissez un JSON contenant components et stories, ou un ZIP avec components.json, stories.json et les fichiers dans assets/."</p>
                 <input type="file" class="input" aria-label="Export Storyblok" accept=".json,.zip" disabled=move || !writable || busy.get()
                     on:change=move |ev| {
                         let input=event_target::<web_sys::HtmlInputElement>(&ev).files().and_then(|f| f.get(0));
                         ready.set(input.is_some());
                         file.set_value(input);
-                        report.set(None);
-                        error.set(String::new());
-                        mapping.set(BTreeMap::new());
+                        reset();
                     }/>
                 <p class="help">"200 Mio maximum. L’analyse ne modifie rien. Aucun fichier distant ne sera téléchargé."</p>
-                <div class="row"><button class="btn" disabled=move || !ready.get() || busy.get() on:click=move |_|run(false)>"Analyser le fichier"</button>
+                }.into_any()}}
+                <div class="row"><button class="btn" disabled=move || !writable || busy.get() || if remote.get(){id.get().trim().parse::<std::num::NonZeroU64>().is_err() || secret.get().trim().is_empty()}else{!ready.get()} on:click=move |_|run(false)>{move || if remote.get(){"Analyser le Space"}else{"Analyser le fichier"}}</button>
                     <span role="status">{move || busy.get().then_some("Traitement en cours…")}</span>
                 </div>
                 {(!writable).then(||view!{<p class="banner banner-warn">"Droit d’import requis."</p>})}

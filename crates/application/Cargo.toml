@@ -30,6 +30,7 @@ thiserror.workspace = true
 tracing.workspace = true
 tokio.workspace = true
 bytes.workspace = true
+reqwest.workspace = true
 metrics.workspace = true
 argon2 = "0.6"
 infer = "0.22"

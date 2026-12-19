@@ -8,6 +8,12 @@ use epiccms_domain::{
     text::{normalize_locale, normalize_path},
 };
 use std::collections::BTreeSet;
+mod remote;
+
+pub enum Input {
+    File(bytes::Bytes),
+    Api(bytes::Bytes),
+}
 
 struct Source {
     components: Vec<Value>,
@@ -498,7 +504,7 @@ pub async fn import(
     app: &App,
     actor: &Actor,
     access: &SpaceAccess,
-    data: bytes::Bytes,
+    input: Input,
     mapping: BTreeMap<String, String>,
     confirm: Option<&str>,
 ) -> AppResult<StoryblokReport> {
@@ -510,10 +516,17 @@ pub async fn import(
     ] {
         access.require(scope)?;
     }
-    let (source, hash) =
-        tokio::task::spawn_blocking(move || parse(&data).map(|s| (s, sha256_hex(&data))))
-            .await
-            .map_err(|_| AppError::bad("Archive illisible"))??;
+    let (mut source, hash, client) = match input {
+        Input::File(data) => {
+            tokio::task::spawn_blocking(move || parse(&data).map(|s| (s, sha256_hex(&data), None)))
+                .await
+                .map_err(|_| AppError::bad("Archive illisible"))??
+        }
+        Input::Api(data) => {
+            let (source, hash, client) = remote::load(&data).await?;
+            (source, hash, Some(client))
+        }
+    };
     let mut reg = schemas::registry(&app.db, access.id()).await?;
     let mut plan = Plan::default();
     plan.components(&source.components, &mapping, &mut reg);
@@ -522,11 +535,37 @@ pub async fn import(
             plan.report.errors.push(e);
         }
     }
-    plan.media(app, access, source.files).await?;
+    let mut media_hashes = BTreeMap::new();
+    let remote_blocked = client.is_some() && !plan.report.errors.is_empty();
+    if let Some(mut client) = client
+        && !plan.converter.assets.is_empty()
+        && plan.report.errors.is_empty()
+    {
+        access.require(Scope::AssetsWrite)?;
+        for url in plan.converter.assets.keys() {
+            let (filename, data) = client
+                .download(url, app.config.max_upload_bytes as usize)
+                .await?;
+            media_hashes.insert(filename.clone(), sha256_hex(&data));
+            if source
+                .files
+                .insert(format!("assets/{filename}"), data)
+                .is_some()
+            {
+                return Err(AppError::bad(
+                    "Deux médias portent le même nom. Renommez-les à la source.",
+                ));
+            }
+        }
+    }
+    if !remote_blocked {
+        plan.media(app, access, source.files).await?;
+    }
     plan.check(app, access, &reg).await?;
     let fingerprint = epiccms_domain::hash::json_sha256(&json!([
         access.id(),
         hash,
+        media_hashes,
         plan.report,
         plan.converter.schemas
     ]));
