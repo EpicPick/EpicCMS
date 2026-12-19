@@ -11,6 +11,18 @@
 - Démarrage : voir README « Démarrage rapide ». Identifiants de démo : `var/demo-credentials.json` (git-ignoré, générés par `seed-demo`).
 
 ## Reprendre ici
+
+**Prochaine fonctionnalité proposée : [4.4 — workflows éditoriaux](ROADMAP.md#phase-4--suite-du-produit-hors-mvp).** Développement non commencé.
+
+1. Examiner le circuit actuel dans `crates/application/src/contents.rs`, les droits dans `crates/domain/src/auth.rs` et les règles de [publication programmée](docs/api/publication.md). Conserver le fonctionnement actuel pour les espaces sans workflow personnalisé.
+2. Définir les étapes et transitions autorisées par rôle. Exemple à valider : brouillon → relecture → validation client → prêt à publier. Distinguer l’état du brouillon de la révision déjà publique.
+3. Vérifier qu’une validation concerne la bonne langue et la bonne révision, y compris lors d’une publication programmée. Couvrir les refus, les modifications après validation et l’isolation des espaces par des tests PostgreSQL et Playwright.
+4. Prévoir ensuite la collaboration et le Kanban (4.4a–b), puis OIDC, RLS et OAuth 2.1 pour MCP (4.4c–4.5).
+
+## Vérifications et stabilisation en parallèle
+
+La migration 0004 est appliquée sur la démo locale. Pour la recette Storyblok réelle, utiliser un espace EpicCMS de test et un frontend autorisé. Vérifier le rendu, les liens, les médias et les traductions, puis modifier un brouillon local et confirmer sa protection au réimport.
+
 1. Après publication des commits, confirmer GitHub Actions : le run de `d786a41` a échoué sur le formatage du test OpenAPI, corrigé localement.
 2. Démarrer les tests de compatibilité des dates selon le [plan de remplacement de chrono](docs/runbooks/development.md#plan-de-remplacement-de-chrono-rustsec-2026-0543). La dépendance est aussi transitive via SQLx et `object_store`.
 3. Sauvegarde : p95 de 54,85 ms sur 300 écritures, pic de 35,45 Mo en cinq minutes. Étendre la mesure sous concurrence et sur plusieurs heures. Poursuivre les tests clavier et les contrats OpenAPI au-delà de la création et de la sauvegarde.

@@ -90,11 +90,16 @@ exécution réelle des tests correspondants.
 | 4.3 | [Import Storyblok V1](docs/api/storyblok.md) : JSON/ZIP local, simulation et création de brouillons | ✅ |
 | 4.3a | [Storyblok V2](docs/api/storyblok.md) : connexion API et récupération des médias publics référencés | ✅ |
 | 4.3b | [Storyblok V3](docs/api/storyblok.md) : synchronisation manuelle par traduction et adaptateur de rendu JS | ✅ |
-| 4.4 | Workflows personnalisés, OIDC, RLS PostgreSQL | ⏭️ |
-| 4.5 | OAuth 2.1 pour MCP | ⏭️ |
+| 4.4 | Workflows éditoriaux par espace : étapes, transitions par rôle et validation avant publication | ⏭️ |
+| 4.4a | Collaboration : assignations, commentaires, demandes de correction, notifications et historique des décisions | ⏭️ |
+| 4.4b | Vue Kanban des contenus par étape, avec navigation au clavier | ⏭️ |
+| 4.4c | Authentification unique (SSO) avec OIDC optionnel | ⏭️ |
+| 4.4d | Isolation des espaces par politiques PostgreSQL RLS | ⏭️ |
+| 4.5 | OAuth 2.1 pour MCP : autorisations limitées et révocables | ⏭️ |
 
 ## Reste à faire (état au 2026-12-19)
 
 - 0.9 : confirmer la CI GitHub après publication des correctifs (formatage OpenAPI, audit bloquant, ajout de Playwright).
+- 4.3 : valider la [migration Storyblok](docs/api/storyblok.md) sur un espace réel et son frontend, y compris les médias, les traductions et la protection des modifications locales.
 - Remplacer `chrono` (dérogation RUSTSEC-2026-0543 dans `deny.toml`).
 - Étendre les tests de mémoire sur plusieurs heures et sous concurrence, vérifier les autres parcours clavier et contrats HTTP. Voir le [rapport de recette](docs/recette/RAPPORT.md).
