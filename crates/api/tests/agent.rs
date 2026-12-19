@@ -1,0 +1,484 @@
+//! Epic, the conversational assistant: plans are staged through the assistant MCP
+//! endpoint with the user's rights, never written until applied, and applied through
+//! the ordinary use cases.
+mod common;
+use common::*;
+use epiccms_api::config::Config;
+use epiccms_application::App;
+use epiccms_application::agent::{ChatFuture, ChatProvider, ChatRun};
+use epiccms_application::agent_local::SimulatedChat;
+use epiccms_application::cache::Cache;
+use reqwest::{Method, StatusCode};
+use rmcp::ServiceExt;
+use rmcp::model::CallToolRequestParams;
+use rmcp::transport::StreamableHttpClientTransport;
+use rmcp::transport::streamable_http_client::StreamableHttpClientTransportConfig;
+use serde_json::{Map, Value, json};
+use std::sync::{Arc, Mutex, OnceLock};
+
+type Client = rmcp::service::RunningService<rmcp::RoleClient, ()>;
+
+async fn connect(base: &str, token: &str) -> Client {
+    let cfg = StreamableHttpClientTransportConfig::with_uri(format!("{base}/assistant-mcp"))
+        .auth_header(token.to_string());
+    let transport = StreamableHttpClientTransport::with_client(reqwest::Client::new(), cfg);
+    ().serve(transport).await.expect("assistant mcp connects")
+}
+
+async fn call(c: &Client, name: &str, args: Value) -> (bool, Value) {
+    let map: Map<String, Value> = args.as_object().cloned().unwrap_or_default();
+    let r = c
+        .call_tool(CallToolRequestParams::new(name.to_string()).with_arguments(map))
+        .await
+        .expect("tool call transport");
+    (
+        r.is_error.unwrap_or(false),
+        r.structured_content.unwrap_or(Value::Null),
+    )
+}
+
+/// Plays the role of the CLI: calls the assistant MCP endpoint with the session token.
+#[derive(Default)]
+struct Scripted {
+    base: OnceLock<String>,
+    tokens: Mutex<Vec<String>>,
+    log: Mutex<Vec<(String, bool, Value)>>,
+}
+
+impl Scripted {
+    async fn run(&self, run: &ChatRun) -> Result<String, String> {
+        self.tokens.lock().unwrap().push(run.token.clone());
+        let c = connect(self.base.get().unwrap(), &run.token).await;
+        let text = run.messages.last().unwrap().content.clone();
+        let record = |name: &str, r: (bool, Value)| {
+            self.log
+                .lock()
+                .unwrap()
+                .push((name.into(), r.0, r.1.clone()));
+            r
+        };
+        if text.starts_with("page") {
+            record(
+                "list_components",
+                call(&c, "list_components", json!({})).await,
+            );
+            record(
+                "propose_page(bad)",
+                call(&c, "propose_page", json!({"type": "page", "name": "X", "fields": {"body": [{"component": "nope"}]}})).await,
+            );
+            record(
+                "propose_page",
+                call(&c, "propose_page", json!({"type": "page", "name": "Services", "path": "/services", "fields": {"body": [
+                    {"component": "hero", "fields": {"title": "Le bois, travaillé à la main"}},
+                    {"component": "cards", "fields": {"heading": "Métiers", "items": [
+                        {"component": "card", "fields": {"title": "Menuiserie"}},
+                        {"component": "card", "fields": {"title": "Restauration"}}
+                    ]}}
+                ]}})).await,
+            );
+        } else if let Some(rest) = text.strip_prefix("modifie ") {
+            let id = run.context.content_id.unwrap();
+            let doc = record(
+                "get_content",
+                call(&c, "get_content", json!({"content_id": id})).await,
+            );
+            let hero = doc.1["document"]["fields"]["body"][0]["id"].clone();
+            record(
+                "propose_changes",
+                call(
+                    &c,
+                    "propose_changes",
+                    json!({"content_id": id, "operations": [
+                        {"op": "update_block", "block_id": hero, "fields": {"title": rest}}
+                    ]}),
+                )
+                .await,
+            );
+            let added = record(
+                "propose_changes",
+                call(&c, "propose_changes", json!({"content_id": id, "operations": [
+                    {"op": "add_block", "field": "body", "block": {"component": "text", "fields": {"heading": "Ajouté"}}}
+                ]})).await,
+            );
+            let text_block = added.1["createdBlocks"][0].clone();
+            // The translation sees the pending changes (the new block)…
+            record("propose_translation", call(&c, "propose_translation", json!({"content_id": id, "target_locale": "en-GB", "operations": [
+                {"op": "update_block", "block_id": hero, "fields": {"title": "Handcrafted wood"}}
+            ]})).await);
+            // …and later changes on the staged translation extend it.
+            record("propose_changes(en)", call(&c, "propose_changes", json!({"content_id": id, "locale": "en-GB", "operations": [
+                {"op": "update_block", "block_id": text_block, "fields": {"heading": "Added"}}
+            ]})).await);
+        } else if let Some(id) = text.strip_prefix("lis ") {
+            record(
+                "get_content",
+                call(&c, "get_content", json!({"content_id": id})).await,
+            );
+            record("propose_changes", call(&c, "propose_changes", json!({"content_id": id, "operations": [{"op": "set_field", "field": "title", "value": "x"}]})).await);
+        } else if text.starts_with("composant") {
+            record(
+                "propose_component",
+                call(&c, "propose_component", json!({"schema": {"key": "timeline", "kind": "root", "name": "Frise", "fields": [
+                    {"key": "title", "type": "text", "label": "Titre", "required": true},
+                    {"key": "label", "type": "text", "label": "Étape"}
+                ]}})).await,
+            );
+            record(
+                "propose_page",
+                call(&c, "propose_page", json!({"type": "timeline", "name": "Histoire", "fields": {"label": "Création de l'atelier"}})).await,
+            );
+        }
+        let _ = c.cancel().await;
+        Ok("Voici ma proposition.".into())
+    }
+}
+
+struct Shared(Arc<Scripted>);
+impl ChatProvider for Shared {
+    fn name(&self) -> &str {
+        "scripted"
+    }
+    fn chat<'a>(&'a self, run: &'a ChatRun) -> ChatFuture<'a> {
+        Box::pin(self.0.run(run))
+    }
+}
+
+async fn start_chat(pool: sqlx::PgPool, provider: Arc<dyn ChatProvider>) -> Env {
+    let cfg = Config::for_tests("unused");
+    let app = App::new(
+        pool,
+        epiccms_storage::Storage::memory(),
+        Cache::disabled(),
+        cfg.app_config(),
+    )
+    .with_chat(provider);
+    start_with(app, cfg).await
+}
+
+fn say(text: &str) -> Value {
+    json!({"messages": [{"role": "user", "content": text}]})
+}
+
+async fn count(env: &Env, space: &str) -> usize {
+    env.admin
+        .json(&format!("/api/v1/spaces/{space}/contents?limit=100"))
+        .await["data"]
+        .as_array()
+        .unwrap()
+        .len()
+}
+
+#[sqlx::test(migrator = "epiccms_persistence::MIGRATOR")]
+async fn chat_disabled_by_default(pool: sqlx::PgPool) {
+    let env = start(pool).await;
+    env.space("alpha", None).await;
+    assert_eq!(
+        env.admin.json("/api/v1/spaces/alpha/assistant").await["chat"],
+        false
+    );
+    let r = env
+        .admin
+        .post("/api/v1/spaces/alpha/assistant/chat", say("bonjour"))
+        .await;
+    assert_eq!(r.status(), StatusCode::SERVICE_UNAVAILABLE);
+}
+
+#[sqlx::test(migrator = "epiccms_persistence::MIGRATOR")]
+async fn plans_are_staged_then_applied(pool: sqlx::PgPool) {
+    let scripted = Arc::new(Scripted::default());
+    let env = start_chat(pool, Arc::new(Shared(scripted.clone()))).await;
+    scripted.base.set(env.base.clone()).unwrap();
+    env.space("alpha", None).await;
+    env.space("beta", None).await;
+    let admin = &env.admin;
+    let chat = "/api/v1/spaces/alpha/assistant/chat";
+    assert_eq!(
+        admin.json("/api/v1/spaces/alpha/assistant").await["chat"],
+        true
+    );
+    let before = count(&env, "alpha").await;
+
+    // A new page: invalid proposals are reported to the model, valid ones staged.
+    let r = admin.ok(Method::POST, chat, say("page")).await;
+    assert_eq!(r["provider"], "scripted");
+    let plan = r["plan"].clone();
+    assert_eq!(plan["actions"].as_array().unwrap().len(), 1);
+    assert_eq!(plan["actions"][0]["kind"], "create_page");
+    assert_eq!(plan["actions"][0]["details"][1], "Bloc : Hero");
+    {
+        let log = scripted.log.lock().unwrap();
+        assert!(
+            log.iter().any(|(n, err, v)| n == "propose_page(bad)"
+                && *err
+                && v["issues"][0]["code"] == "unknown_component"),
+            "{log:?}"
+        );
+        assert!(log.iter().any(|(n, err, _)| n == "propose_page" && !*err));
+    }
+    assert_eq!(
+        count(&env, "alpha").await,
+        before,
+        "nothing written before apply"
+    );
+
+    // The session token dies with the request.
+    let token = scripted.tokens.lock().unwrap().last().unwrap().clone();
+    let r = reqwest::Client::new()
+        .post(format!("{}/assistant-mcp", env.base))
+        .bearer_auth(&token)
+        .header("accept", "application/json, text/event-stream")
+        .json(&json!({"jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": {"name": "get_plan", "arguments": {}}}))
+        .send()
+        .await
+        .unwrap();
+    let body = r.text().await.unwrap_or_default();
+    assert!(
+        !body.contains("Services") && !body.contains("\"actions\""),
+        "{body}"
+    );
+
+    // Another user cannot apply it; the author applies it once.
+    let editor = env.user("editor@example.org", "alpha", "editor").await;
+    let apply = format!(
+        "/api/v1/spaces/alpha/assistant/plans/{}/apply",
+        plan["id"].as_str().unwrap()
+    );
+    assert_eq!(
+        editor.post(&apply, json!({})).await.status(),
+        StatusCode::NOT_FOUND
+    );
+    let done = admin.ok(Method::POST, &apply, json!({})).await;
+    assert_eq!(done["failed"], Value::Null);
+    let page_id = done["applied"][0]["contentId"]
+        .as_str()
+        .unwrap()
+        .to_string();
+    assert_eq!(done["applied"][0]["version"], 1);
+    let page = admin
+        .json(&format!("/api/v1/spaces/alpha/contents/{page_id}"))
+        .await;
+    assert_eq!(page["path"], "/services");
+    assert_eq!(page["publishedVersion"], Value::Null);
+    let body = &page["document"]["fields"]["body"];
+    assert_eq!(body[0]["fields"]["title"], "Le bois, travaillé à la main");
+    assert_eq!(body[1]["fields"]["items"].as_array().unwrap().len(), 2);
+    assert_eq!(
+        admin.post(&apply, json!({})).await.status(),
+        StatusCode::NOT_FOUND
+    );
+
+    // Changes accumulate into one action, translations are staged too.
+    let r = admin
+        .ok(
+            Method::POST,
+            chat,
+            json!({"messages": [{"role": "user", "content": "modifie Le bois, à Lyon"}], "context": {"contentId": page_id}}),
+        )
+        .await;
+    let actions = r["plan"]["actions"].as_array().unwrap().clone();
+    assert_eq!(actions.len(), 2, "{actions:?}");
+    assert_eq!(actions[0]["kind"], "update_content");
+    assert_eq!(actions[1]["kind"], "create_translation");
+    let plan_id = r["plan"]["id"].as_str().unwrap().to_string();
+    // Discarding writes nothing.
+    let discard = format!("/api/v1/spaces/alpha/assistant/plans/{plan_id}");
+    assert_eq!(
+        admin
+            .send(Method::DELETE, &discard, json!({}))
+            .await
+            .status(),
+        StatusCode::NO_CONTENT
+    );
+    assert_eq!(
+        admin
+            .json(&format!("/api/v1/spaces/alpha/contents/{page_id}"))
+            .await["version"],
+        1
+    );
+    // Same request again, then a concurrent edit makes the plan fail cleanly.
+    let r = admin
+        .ok(
+            Method::POST,
+            chat,
+            json!({"messages": [{"role": "user", "content": "modifie Le bois, à Lyon"}], "context": {"contentId": page_id}}),
+        )
+        .await;
+    let apply = format!(
+        "/api/v1/spaces/alpha/assistant/plans/{}/apply",
+        r["plan"]["id"].as_str().unwrap()
+    );
+    let good = admin.ok(Method::POST, &apply, json!({})).await;
+    assert_eq!(good["failed"], Value::Null, "{good}");
+    assert_eq!(
+        good["applied"][0]["version"], 2,
+        "one revision for both changes"
+    );
+    let fr = admin
+        .json(&format!("/api/v1/spaces/alpha/contents/{page_id}"))
+        .await;
+    assert_eq!(
+        fr["document"]["fields"]["body"][0]["fields"]["title"],
+        "Le bois, à Lyon"
+    );
+    assert_eq!(
+        fr["document"]["fields"]["body"][2]["fields"]["heading"],
+        "Ajouté"
+    );
+    let en = admin
+        .json(&format!(
+            "/api/v1/spaces/alpha/contents/{page_id}?locale=en-GB"
+        ))
+        .await;
+    assert_eq!(
+        en["document"]["fields"]["body"][0]["fields"]["title"],
+        "Handcrafted wood"
+    );
+    assert_eq!(
+        en["document"]["fields"]["body"][2]["fields"]["heading"], "Added",
+        "the translation includes the pending block and its later change"
+    );
+    {
+        let log = scripted.log.lock().unwrap();
+        let en = log
+            .iter()
+            .find(|(n, _, _)| n == "propose_changes(en)")
+            .unwrap();
+        assert!(!en.1, "{:?}", en.2);
+    }
+    let r = admin
+        .ok(Method::POST, chat, json!({"messages": [{"role": "user", "content": "modifie Encore"}], "context": {"contentId": page_id}}))
+        .await;
+    admin
+        .ok(
+            Method::POST,
+            &format!("/api/v1/spaces/alpha/contents/{page_id}/revisions"),
+            json!({"expectedVersion": 2, "operations": [{"op": "set_field", "field": "title", "value": "Ailleurs"}]}),
+        )
+        .await;
+    let apply = format!(
+        "/api/v1/spaces/alpha/assistant/plans/{}/apply",
+        r["plan"]["id"].as_str().unwrap()
+    );
+    let late = admin.ok(Method::POST, &apply, json!({})).await;
+    assert_eq!(late["applied"], json!([]));
+    assert_eq!(late["failed"]["index"], 0);
+    assert_eq!(
+        admin
+            .json(&format!("/api/v1/spaces/alpha/contents/{page_id}"))
+            .await["version"],
+        3
+    );
+
+    // Isolation: the session cannot read or stage in another space.
+    let other = env.page("beta", "Autre", "/autre").await;
+    let other_id = other["id"].as_str().unwrap();
+    let r = admin
+        .ok(Method::POST, chat, say(&format!("lis {other_id}")))
+        .await;
+    assert_eq!(r["plan"], Value::Null);
+    {
+        let log = scripted.log.lock().unwrap();
+        let last: Vec<_> = log.iter().rev().take(2).collect();
+        assert!(
+            last.iter().all(|(_, err, v)| *err && v["status"] == 404),
+            "{last:?}"
+        );
+    }
+
+    // Components: staged, usable in a staged page, created first on apply.
+    let r = admin.ok(Method::POST, chat, say("composant")).await;
+    let actions = r["plan"]["actions"].as_array().unwrap();
+    assert_eq!(actions.len(), 2, "{r}");
+    let apply = format!(
+        "/api/v1/spaces/alpha/assistant/plans/{}/apply",
+        r["plan"]["id"].as_str().unwrap()
+    );
+    let done = admin.ok(Method::POST, &apply, json!({})).await;
+    assert_eq!(done["failed"], Value::Null, "{done}");
+    assert_eq!(done["applied"][0]["kind"], "create_component");
+    admin.json("/api/v1/spaces/alpha/components/timeline").await;
+
+    // Rights: an editor may not stage components; viewers and tokens may not chat.
+    let r = editor.ok(Method::POST, chat, say("composant")).await;
+    assert!(
+        r["plan"].is_null()
+            || r["plan"]["actions"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .all(|a| a["kind"] != "create_component"),
+        "{r}"
+    );
+    let viewer = env.user("viewer@example.org", "alpha", "viewer").await;
+    assert_eq!(
+        viewer.post(chat, say("page")).await.status(),
+        StatusCode::FORBIDDEN
+    );
+    let token = env
+        .token("alpha", "management", &["content:read", "content:write"])
+        .await;
+    let r = reqwest::Client::new()
+        .post(format!("{}{chat}", env.base))
+        .bearer_auth(&token)
+        .json(&say("page"))
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(r.status(), StatusCode::FORBIDDEN);
+    // A forged or MCP token is refused by the assistant endpoint.
+    let r = reqwest::Client::new()
+        .post(format!("{}/assistant-mcp", env.base))
+        .bearer_auth("ecms_ast_forged")
+        .header("accept", "application/json, text/event-stream")
+        .json(&json!({"jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": {"name": "get_plan", "arguments": {}}}))
+        .send()
+        .await
+        .unwrap();
+    assert!(!r.text().await.unwrap_or_default().contains("\"actions\""));
+
+    // Audit.
+    let audit = admin
+        .json("/api/v1/spaces/alpha/audit?action=assistant.plan_applied&limit=50")
+        .await;
+    assert_eq!(audit["data"].as_array().unwrap().len(), 4);
+}
+
+#[sqlx::test(migrator = "epiccms_persistence::MIGRATOR")]
+async fn simulated_epic_end_to_end(pool: sqlx::PgPool) {
+    let env = start_chat(pool, Arc::new(SimulatedChat)).await;
+    env.space("alpha", None).await;
+    let admin = &env.admin;
+    let chat = "/api/v1/spaces/alpha/assistant/chat";
+    let r = admin.ok(Method::POST, chat, say("Bonjour")).await;
+    assert_eq!(r["plan"], Value::Null);
+    let r = admin
+        .ok(
+            Method::POST,
+            chat,
+            say("Crée une page Services (menuiserie, restauration, agencement)"),
+        )
+        .await;
+    assert_eq!(
+        r["plan"]["actions"][0]["title"],
+        "Créer la page « Services »"
+    );
+    let apply = format!(
+        "/api/v1/spaces/alpha/assistant/plans/{}/apply",
+        r["plan"]["id"].as_str().unwrap()
+    );
+    let done = admin.ok(Method::POST, &apply, json!({})).await;
+    let id = done["applied"][0]["contentId"]
+        .as_str()
+        .unwrap()
+        .to_string();
+    let page = admin
+        .json(&format!("/api/v1/spaces/alpha/contents/{id}"))
+        .await;
+    let cards = &page["document"]["fields"]["body"][1]["fields"]["items"];
+    assert_eq!(cards[2]["fields"]["title"], "Agencement");
+    let r = admin
+        .ok(Method::POST, chat, json!({"messages": [{"role": "user", "content": "Traduis cette page en anglais"}], "context": {"contentId": id}}))
+        .await;
+    assert_eq!(r["plan"]["actions"][0]["kind"], "create_translation");
+    assert_eq!(r["plan"]["actions"][0]["locale"], "en-GB");
+}

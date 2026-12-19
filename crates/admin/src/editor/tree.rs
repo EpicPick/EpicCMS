@@ -4,6 +4,7 @@ use super::model::Model;
 use crate::ui::{Confirm, Icon, Modal, type_initials};
 use epiccms_domain::ops::{NewBlock, Operation};
 use epiccms_domain::schema::{ComponentKind, FieldKind};
+use epiccms_shared_contracts::ComponentDto;
 use leptos::prelude::*;
 use serde_json::Value;
 use uuid::Uuid;
@@ -313,14 +314,27 @@ fn AddBlockDialog(
 ) -> impl IntoView {
     let allowed = allowed_in(&model, parent, &field);
     let query = RwSignal::new(String::new());
-    let options: Vec<(String, String, Option<String>)> = model.components.with_untracked(|cs| {
+    let folder_filter = RwSignal::new(None::<String>);
+    let focused = RwSignal::new(None::<String>);
+    let options: Vec<ComponentDto> = model.components.with_untracked(|cs| {
         cs.iter()
             .filter(|c| {
                 c.kind == ComponentKind::Nested.as_str()
                     && (allowed.is_empty() || allowed.contains(&c.key))
             })
-            .map(|c| (c.key.clone(), c.name.clone(), c.description.clone()))
+            .cloned()
             .collect()
+    });
+    let folders = crate::library::group(&options);
+    let preview_origin = model.space.with_value(|s| {
+        let origin = s
+            .preview_url
+            .as_deref()?
+            .split('/')
+            .take(3)
+            .collect::<Vec<_>>()
+            .join("/");
+        s.preview_origins.contains(&origin).then_some(origin)
     });
     let close = Callback::new(move |_| ui.add_target.set(None));
     let field2 = field.clone();
@@ -343,25 +357,70 @@ fn AddBlockDialog(
         }
         ui.add_target.set(None);
     };
+    let total = options.len();
+    let folder_names: Vec<(String, usize)> =
+        folders.iter().map(|(f, l)| (f.clone(), l.len())).collect();
     view! {
-        <Modal title="Ajouter un bloc" on_close=close>
-            <div class="dialog-body">
-                <div class="search" style="margin-bottom:12px"><Icon name="search" class="nav-icon"/>
-                    <input class="input" placeholder="Rechercher un composant" autofocus prop:value=move || query.get() on:input=move |ev| query.set(event_target_value(&ev))/></div>
-                <div class="picker" role="listbox" aria-label="Composants disponibles">
-                    {options.into_iter().map(|(key, name, desc)| {
-                        let key2 = key.clone();
-                        let name2 = name.clone();
-                        let add = add.clone();
-                        view! {
-                            <button role="option" data-component=key.clone() style:display=move || { let q = query.get().to_lowercase(); if q.is_empty() || name2.to_lowercase().contains(&q) || key2.contains(&q) { "" } else { "none" } }
-                                on:click=move |_| add(key.clone())>
-                                <div class="row"><span class="ftype t-blocks">{type_initials(&name)}</span><strong>{name.clone()}</strong></div>
-                                <div class="xs muted" style="margin-top:4px">{desc.unwrap_or_default()}</div>
-                            </button>
-                        }
-                    }).collect::<Vec<_>>()}
+        <Modal title="Ajouter un bloc" on_close=close wide=true>
+            <div class="dialog-body block-picker" data-testid="block-picker">
+                <nav class="bp-folders" aria-label="Dossiers de blocs">
+                    <button type="button" aria-pressed=move || folder_filter.get().is_none().to_string() on:click=move |_| folder_filter.set(None)>
+                        "Tous"<span class="tag">{total}</span></button>
+                    {folder_names.into_iter().map(|(name, n)| { let n1 = name.clone(); let n2 = name.clone(); view! {
+                        <button type="button" data-folder=name.clone() aria-pressed=move || (folder_filter.get().as_deref() == Some(n1.as_str())).to_string()
+                            on:click=move |_| folder_filter.set(Some(n2.clone()))>{name.clone()}<span class="tag">{n}</span></button>
+                    }}).collect::<Vec<_>>()}
+                </nav>
+                <div class="bp-main">
+                    <div class="search"><Icon name="search" class="nav-icon"/>
+                        <input class="input" placeholder="Rechercher : tarifs, équipe, vidéo…" aria-label="Rechercher un bloc" autofocus prop:value=move || query.get() on:input=move |ev| query.set(event_target_value(&ev))/></div>
+                    <div class="bp-scroll">
+                        {folders.into_iter().map(|(name, list)| {
+                            let n1 = name.clone();
+                            let visible_list = list.clone();
+                            view! {
+                                <section class="bp-folder" style:display=move || {
+                                    let q = query.get();
+                                    let in_folder = folder_filter.get().is_none_or(|f| f == n1);
+                                    if in_folder && visible_list.iter().any(|c| crate::library::matches(c, &q)) { "" } else { "none" }
+                                }>
+                                    <h4 class="block-field-label">{name.clone()}</h4>
+                                    <div class="picker" role="listbox" aria-label=name.clone()>
+                                        {list.into_iter().map(|c| {
+                                            let key = c.key.clone();
+                                            let k_focus = key.clone();
+                                            let k_hover = key.clone();
+                                            let comp = c.clone();
+                                            let add = add.clone();
+                                            view! {
+                                                <button role="option" data-component=key.clone()
+                                                    style:display=move || if crate::library::matches(&comp, &query.get()) { "" } else { "none" }
+                                                    on:mouseenter=move |_| focused.set(Some(k_hover.clone()))
+                                                    on:focus=move |_| focused.set(Some(k_focus.clone()))
+                                                    on:click=move |_| add(key.clone())>
+                                                    <div class="row"><crate::library::BlockIcon name=c.icon.clone()/><strong>{c.name.clone()}</strong></div>
+                                                    <div class="xs muted" style="margin-top:4px">{c.description.clone().unwrap_or_else(|| c.tags.join(" · "))}</div>
+                                                </button>
+                                            }
+                                        }).collect::<Vec<_>>()}
+                                    </div>
+                                </section>
+                            }
+                        }).collect::<Vec<_>>()}
+                    </div>
                 </div>
+                <aside class="bp-preview" aria-label="Aperçu du bloc">
+                    {move || match (focused.get(), preview_origin.clone()) {
+                        (Some(key), Some(origin)) => view! {
+                            <div class="help">"Aperçu rendu par le site"</div>
+                            <epic-component-preview data-origin=origin data-key=key.clone()>
+                                <p class="help">{format!("Pas d'exemple fourni par le site pour « {key} ».")}</p>
+                            </epic-component-preview>
+                        }.into_any(),
+                        (Some(_), None) => view! { <p class="help">"Configurez l'URL d'aperçu de l'espace pour voir le rendu du site."</p> }.into_any(),
+                        _ => view! { <p class="help">"Survolez un bloc pour voir son aperçu."</p> }.into_any(),
+                    }}
+                </aside>
             </div>
             <div class="dialog-foot"><button class="btn" on:click=move |_| close.run(())>"Annuler"</button></div>
         </Modal>

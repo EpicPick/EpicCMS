@@ -44,7 +44,40 @@ pub async fn build_app(cfg: &Config) -> anyhow::Result<App> {
         Some(url) => Cache::connect(url).await,
         None => Cache::disabled(),
     };
-    Ok(App::new(db, storage, cache, cfg.app_config()))
+    let app = App::new(db, storage, cache, cfg.app_config());
+    Ok(with_assistant(app, cfg))
+}
+
+/// Attaches the assistant providers selected by `EPICCMS_ASSISTANT`.
+pub fn with_assistant(app: App, cfg: &Config) -> App {
+    use epiccms_application::agent_local::{
+        CliChat, CliKind, CliRewrite, CliSettings, SimulatedChat,
+    };
+    let cli = |kind: CliKind| {
+        CliSettings::new(
+            kind,
+            cfg.assistant_command
+                .clone()
+                .unwrap_or_else(|| kind.default_command().to_string()),
+            cfg.assistant_model.clone(),
+            cfg.assistant_mcp_url.clone(),
+        )
+    };
+    match cfg.assistant {
+        config::AssistantMode::Off => app,
+        config::AssistantMode::Simulated => app
+            .with_assistant(Arc::new(epiccms_application::assistant::SimulatedProvider))
+            .with_chat(Arc::new(SimulatedChat)),
+        config::AssistantMode::ClaudeCode | config::AssistantMode::OpenCode => {
+            let kind = if cfg.assistant == config::AssistantMode::ClaudeCode {
+                CliKind::ClaudeCode
+            } else {
+                CliKind::OpenCode
+            };
+            app.with_assistant(Arc::new(CliRewrite(cli(kind))))
+                .with_chat(Arc::new(CliChat(cli(kind))))
+        }
+    }
 }
 
 #[derive(Clone)]
@@ -155,6 +188,22 @@ pub fn router(app: App, cfg: Arc<Config>, metrics: Option<PrometheusHandle>) -> 
         )
     };
 
+    // Epic's tool endpoint, called by the CLI on the host with a chat session token.
+    let assistant_mcp = {
+        let app = app.clone();
+        let cfg = StreamableHttpServerConfig::default()
+            .with_legacy_session_mode(false)
+            .with_json_response(true)
+            .with_sse_keep_alive(None)
+            .with_max_request_body_bytes(2 * 1024 * 1024)
+            .with_allowed_hosts(["localhost", "127.0.0.1", "::1"].map(String::from).to_vec());
+        StreamableHttpService::new(
+            move || Ok(epiccms_mcp::assistant::AssistantMcp::new(app.clone())),
+            Arc::new(LocalSessionManager::default()),
+            cfg,
+        )
+    };
+
     let admin_index = cfg.admin_dir.join("index.html");
     let admin = ServeDir::new(&cfg.admin_dir).fallback(ServeFile::new(admin_index));
 
@@ -170,6 +219,7 @@ pub fn router(app: App, cfg: Arc<Config>, metrics: Option<PrometheusHandle>) -> 
         )
         .nest("/preview/v1", epiccms_delivery::preview_router(app.clone()))
         .nest_service("/mcp", mcp_service)
+        .nest_service("/assistant-mcp", assistant_mcp)
         .nest_service(
             "/sdk",
             tower::ServiceBuilder::new()

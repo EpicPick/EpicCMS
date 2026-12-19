@@ -47,6 +47,7 @@ pub fn Inspector(model: Model, #[prop(optional)] on_close: Option<Callback<()>>)
                             }
                         }}
                     </div>
+                    {(model.assistant.with_untracked(|a| a.enabled) && model.can("content:write")).then(|| view! { <super::assistant::AssistantPanel model block=sel/> })}
                     {sel.is_none().then(|| view! { <SeoSection model/> <MetaSection model/> })}
                     {sel.map(|id| view! { <div class="insp-section"><div class="xs muted">"ID stable "<code>{id.to_string()}</code>{format!(" · schéma {key} v{version}")}</div></div> })}
                 </div>

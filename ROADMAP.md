@@ -1,6 +1,8 @@
 # ROADMAP EpicCMS
 
-Légende : ✅ fait et testé · 🟡 en cours · ⬜ à faire · ⏭️ reporté (phase 4)
+Légende : ✅ fait et testé · 🟡 en cours · ⬜ à faire · ⏭️ reporté
+
+**Prochaine priorité : [IA dans l’éditeur](#p0--ia-dans-léditeur)**, puis réutilisation des projets et intégration frontend. Les identifiants historiques sont conservés ; l’ordre de réalisation est celui des priorités ci-dessous.
 
 Le MVP livré couvre les phases 0 à 3 de l'ADR-001. Chaque ligne n'est cochée qu'après
 exécution réelle des tests correspondants.
@@ -91,13 +93,49 @@ exécution réelle des tests correspondants.
 | 4.3a | [Storyblok V2](docs/api/storyblok.md) : connexion API et récupération des médias publics référencés | ✅ |
 | 4.3b | [Storyblok V3](docs/api/storyblok.md) : synchronisation manuelle par traduction et adaptateur de rendu JS | ✅ |
 | 4.4 | [Circuits éditoriaux par espace](docs/api/workflow.md) : étapes, transitions par rôle et validation avant publication | ✅ |
+
+## P0 — IA dans l’éditeur
+
+Premier scénario proposé : sélectionner une section, demander « Adapte cette présentation aux artisans de Lyon », comparer les modifications puis accepter ou refuser la proposition. Une acceptation crée une révision du brouillon dans la langue active.
+
+| ID | Travail à réaliser | Statut |
+|---|---|---|
+| F1 | [Assistant dans l’éditeur](docs/api/assistant.md) : contexte limité au bloc sélectionné, consignes du projet, réécriture, comparaison et confirmation. Fournisseurs simulé, Claude Code ou opencode ([ADR-003](docs/adr/ADR-003-editor-assistant.md)) ; tests d’intégration et Playwright verts | ✅ |
+| F0 | [Epic, assistant conversationnel](docs/api/assistant.md) sur tout le CMS : plans de pages, blocs, traductions et composants, appliqués par la personne ; Claude Code ou opencode installés sur l’hôte ([ADR-004](docs/adr/ADR-004-epic-chat-cli.md)). Tests d’intégration et Playwright verts ; essai réel réussi avec Claude Code ; connecteur opencode expérimental | ✅ |
+| F3 | Générer des sections puis des pages à partir d’un brief, avec les composants et champs disponibles dans l’espace. Socle disponible via Epic (`propose_page`) ; reste la qualité de génération avec un vrai modèle | 🟡 |
+| F2 | Proposer une traduction en conservant la structure, les médias et les liens ; protéger les traductions existantes | ⬜ |
+| F4 | Suggérer le titre SEO et la métadescription à partir du contenu, avec validation avant enregistrement | ⬜ |
+
+Le [serveur MCP](docs/adr/ADR-001-EpicCMS.md#7-serveur-mcp-natif) permet déjà à des agents externes d’agir sur les contenus. L’assistant intégré reste à construire. Aucun fournisseur imposé ni appel externe par défaut. Toute proposition doit respecter les droits, les schémas, le contrôle de version et le circuit de publication.
+
+## P1 — Réutilisation des projets en agence
+
+| ID | Travail à réaliser | Statut |
+|---|---|---|
+| C3a | [Bibliothèque de composants](docs/api/library.md) : kit de 55 composants (35 sections) en 8 dossiers, installation idempotente, rangement (dossier, icône, mots-clés), sélecteur de blocs avec aperçu, moteur de rendu commun aux sites de démo ([ADR-005](docs/adr/ADR-005-component-library.md)) | ✅ |
+| C3b | Modèles de pages réutilisables (sections pré-remplies), insérables depuis l’éditeur et par Epic | ⬜ |
+| E1 | Dupliquer un espace en remappant les références, sans recopier de secrets, de comptes ou d’accès client | ⬜ |
+| E2 | Créer un projet depuis un modèle d’espace et personnaliser ses contenus avec l’assistant IA | ⬜ |
+
+## P2 — Intégration frontend
+
+| ID | Travail à réaliser | Statut |
+|---|---|---|
+| F5 | Générer des types TypeScript à partir des schémas de composants | ⬜ |
+| F6 | Exemples Next.js, Nuxt et Astro : Delivery, aperçu et rendu des blocs, sans framework obligatoire | ⬜ |
+| F7 | Explorateur API interactif intégré à l’administration | ⬜ |
+
+## Fonctionnalités reportées
+
+| # | Tâche | Statut |
+|---|---|---|
 | 4.4a | Collaboration : assignations, commentaires, demandes de correction, notifications et historique des décisions | ⏭️ |
 | 4.4b | Vue Kanban des contenus par étape, avec navigation au clavier | ⏭️ |
 | 4.4c | Authentification unique (SSO) avec OIDC optionnel | ⏭️ |
 | 4.4d | Isolation des espaces par politiques PostgreSQL RLS | ⏭️ |
 | 4.5 | OAuth 2.1 pour MCP : autorisations limitées et révocables | ⏭️ |
 
-## Reste à faire (état au 2026-12-19)
+## Stabilisation en parallèle (état au 2026-12-19)
 
 - 0.9 : confirmer la CI GitHub après publication des correctifs (formatage OpenAPI, audit bloquant, ajout de Playwright).
 - 4.3 : valider la [migration Storyblok](docs/api/storyblok.md) sur un espace réel et son frontend, y compris les médias, les traductions et la protection des modifications locales.

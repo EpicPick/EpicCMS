@@ -12,17 +12,17 @@ pub struct ToolDef {
     pub schema: fn() -> Value,
 }
 
-fn obj(props: Value, required: &[&str]) -> Value {
+pub(crate) fn obj(props: Value, required: &[&str]) -> Value {
     json!({"type": "object", "properties": props, "required": required, "additionalProperties": false})
 }
 
 fn space() -> Value {
     json!({"type": "string", "description": "Space slug or id"})
 }
-fn uuid(desc: &str) -> Value {
+pub(crate) fn uuid(desc: &str) -> Value {
     json!({"type": "string", "format": "uuid", "description": desc})
 }
-fn locale() -> Value {
+pub(crate) fn locale() -> Value {
     json!({"type": "string", "description": "BCP 47 locale (defaults to the space default locale)"})
 }
 
@@ -51,7 +51,7 @@ fn with_common(extra: Value, required: &[&str]) -> Value {
     obj(Value::Object(props), &req)
 }
 
-fn operation_schema() -> Value {
+pub(crate) fn operation_schema() -> Value {
     json!({
         "type": "object",
         "description": "One structured operation. op = set_field | update_block | add_block | move_block | remove_block | duplicate_block | set_seo",

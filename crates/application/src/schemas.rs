@@ -62,6 +62,9 @@ fn to_dto(d: repo::DefinitionRow, schema: ComponentSchema) -> ComponentDto {
         latest_version: d.latest_version,
         schema,
         updated_at: d.updated_at,
+        category: d.category,
+        icon: d.icon,
+        tags: d.tags,
     }
 }
 
@@ -124,7 +127,7 @@ pub async fn versions(
 }
 
 /// Checks that `blocks` fields only reference existing nested components.
-fn check_dependencies(schema: &ComponentSchema, reg: &Registry) -> AppResult<()> {
+pub(crate) fn check_dependencies(schema: &ComponentSchema, reg: &Registry) -> AppResult<()> {
     let mut issues = Vec::new();
     for key in schema.referenced_components() {
         if key == schema.key && schema.kind == ComponentKind::Nested {
@@ -158,6 +161,10 @@ pub async fn create(
     req: CreateComponentRequest,
 ) -> AppResult<ComponentDto> {
     access.require(Scope::SchemasWrite)?;
+    let org = req
+        .organization
+        .normalized()
+        .map_err(AppError::Validation)?;
     let mut schema = req.schema;
     schema.version = 1;
     let issues = schema.validate();
@@ -176,12 +183,19 @@ pub async fn create(
     let mut tx = app.db.begin().await?;
     let def = repo::insert_definition(
         &mut *tx,
-        Uuid::now_v7(),
         access.id(),
-        &schema.key,
-        &schema.name,
-        schema.description.as_deref(),
-        schema.kind.as_str(),
+        &repo::NewDefinition {
+            id: Uuid::now_v7(),
+            key: &schema.key,
+            name: &schema.name,
+            description: schema.description.as_deref(),
+            kind: schema.kind.as_str(),
+            org: repo::Organization {
+                category: org.category.as_deref(),
+                icon: org.icon.as_deref(),
+                tags: &org.tags,
+            },
+        },
     )
     .await
     .map_err(|e| {
@@ -222,6 +236,43 @@ pub async fn create(
         .await?
         .ok_or_else(|| AppError::not_found("component"))?;
     Ok(to_dto(def, schema))
+}
+
+/// Moves a component to a folder and sets its icon and tags. No new schema version.
+pub async fn organize(
+    app: &App,
+    actor: &Actor,
+    access: &SpaceAccess,
+    key_or_id: &str,
+    req: OrganizeComponentRequest,
+) -> AppResult<ComponentDto> {
+    access.require(Scope::SchemasWrite)?;
+    let org = req.normalized().map_err(AppError::Validation)?;
+    let def = find_def(app, access, key_or_id).await?;
+    let mut tx = app.db.begin().await?;
+    repo::set_organization(
+        &mut *tx,
+        access.id(),
+        def.id,
+        &repo::Organization {
+            category: org.category.as_deref(),
+            icon: org.icon.as_deref(),
+            tags: &org.tags,
+        },
+    )
+    .await?
+    .ok_or_else(|| AppError::not_found("component"))?;
+    audit::record(
+        &mut *tx,
+        actor,
+        Some(access.id()),
+        "component.organized",
+        Some(("component", def.id)),
+        json!({"key": def.key, "category": org.category, "icon": org.icon, "tags": org.tags}),
+    )
+    .await?;
+    tx.commit().await?;
+    get(app, access, &def.id.to_string()).await
 }
 
 pub async fn new_version(

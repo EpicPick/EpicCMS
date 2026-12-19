@@ -2,6 +2,8 @@
 mod api;
 mod app;
 mod editor;
+mod epic;
+mod library;
 mod pages;
 mod state;
 mod ui;

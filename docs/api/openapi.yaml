@@ -287,6 +287,29 @@ paths:
         - {name: space, in: path, required: true, schema: {type: string}}
         - {name: key, in: path, required: true, schema: {type: string}}
       responses: {"200": {description: OK}, "4XX": {$ref: "#/components/responses/Problem"}}
+    patch:
+      summary: "PATCH /spaces/{space}/components/{key} — folder (category), icon and tags; no new schema version"
+      x-required-scope: "schemas:write"
+      parameters:
+        - {name: space, in: path, required: true, schema: {type: string}}
+        - {name: key, in: path, required: true, schema: {type: string}}
+      requestBody: {content: {application/json: {schema: {type: object}}}}
+      responses: {"200": {description: OK}, "4XX": {$ref: "#/components/responses/Problem"}}
+  /api/v1/spaces/{space}/kits:
+    get:
+      summary: "GET /spaces/{space}/kits — component kits and how much of each is installed"
+      x-required-scope: "schemas:read"
+      parameters:
+        - {name: space, in: path, required: true, schema: {type: string}}
+      responses: {"200": {description: OK}, "4XX": {$ref: "#/components/responses/Problem"}}
+  /api/v1/spaces/{space}/kits/{kit}/install:
+    post:
+      summary: "POST /spaces/{space}/kits/{kit}/install — install a kit (idempotent): created, skipped, extended"
+      x-required-scope: "schemas:write"
+      parameters:
+        - {name: space, in: path, required: true, schema: {type: string}}
+        - {name: kit, in: path, required: true, schema: {type: string}}
+      responses: {"200": {description: OK}, "4XX": {$ref: "#/components/responses/Problem"}}
   /api/v1/spaces/{space}/components/{key}/versions:
     get:
       summary: "GET /spaces/{space}/components/{key}/versions"
@@ -533,6 +556,50 @@ paths:
         - {name: id, in: path, required: true, schema: {type: string}}
       requestBody: {content: {application/json: {schema: {type: object}}}}
       responses: {"200": {description: OK}, "4XX": {$ref: "#/components/responses/Problem"}}
+  /api/v1/spaces/{space}/assistant:
+    get:
+      summary: "GET /spaces/{space}/assistant — availability of the editor assistant"
+      x-required-scope: "content:read (enabled only for users with content:write)"
+      parameters:
+        - {name: space, in: path, required: true, schema: {type: string}}
+      responses: {"200": {description: "enabled, provider, maxInstructionChars"}, "4XX": {$ref: "#/components/responses/Problem"}}
+  /api/v1/spaces/{space}/assistant/chat:
+    post:
+      summary: "POST /spaces/{space}/assistant/chat — one turn with Epic, the conversational assistant"
+      description: "Body: messages [{role: user|assistant, content}] (last from the user, 40 max), context {contentId?, locale?, blockId?}. Returns reply, provider and plan (staged actions, nothing written). 503 when Epic is not enabled."
+      x-required-scope: "content:write (humans only)"
+      parameters:
+        - {name: space, in: path, required: true, schema: {type: string}}
+      requestBody: {content: {application/json: {schema: {type: object}}}}
+      responses: {"200": {description: OK}, "4XX": {$ref: "#/components/responses/Problem"}, "503": {$ref: "#/components/responses/Problem"}}
+  /api/v1/spaces/{space}/assistant/plans/{plan}:
+    delete:
+      summary: "DELETE /spaces/{space}/assistant/plans/{plan} — discard a plan (nothing is written)"
+      x-required-scope: "content:write (the plan's author)"
+      parameters:
+        - {name: space, in: path, required: true, schema: {type: string}}
+        - {name: plan, in: path, required: true, schema: {type: string}}
+      responses: {"204": {description: Discarded}, "4XX": {$ref: "#/components/responses/Problem"}}
+  /api/v1/spaces/{space}/assistant/plans/{plan}/apply:
+    post:
+      summary: "POST /spaces/{space}/assistant/plans/{plan}/apply — apply a plan with the caller's rights"
+      description: "Runs components first, then the other actions in order, through the ordinary use cases; stops at the first failure. Returns applied actions and failed."
+      x-required-scope: "content:write (the plan's author; schemas:write for components)"
+      parameters:
+        - {name: space, in: path, required: true, schema: {type: string}}
+        - {name: plan, in: path, required: true, schema: {type: string}}
+      responses: {"200": {description: OK}, "4XX": {$ref: "#/components/responses/Problem"}}
+  /api/v1/spaces/{space}/contents/{id}/assistant/rewrite:
+    post:
+      summary: "POST /spaces/{space}/contents/{id}/assistant/rewrite — propose a rewrite of one block (never written)"
+      description: "Body: locale, blockId (absent = root), instruction (≤ 500 characters), expectedVersion or If-Match. Returns outcome (proposal | refused), changes, operations and baseVersion. To accept, POST the operations to /revisions with expectedVersion = baseVersion. 503 when no provider is configured (default)."
+      x-required-scope: "content:write (humans only)"
+      parameters:
+        - {name: space, in: path, required: true, schema: {type: string}}
+        - {name: id, in: path, required: true, schema: {type: string}}
+        - {name: If-Match, in: header, required: false, schema: {type: string}}
+      requestBody: {content: {application/json: {schema: {type: object}}}}
+      responses: {"200": {description: OK}, "4XX": {$ref: "#/components/responses/Problem"}, "503": {$ref: "#/components/responses/Problem"}}
   /api/v1/spaces/{space}/contents/{id}/unpublish:
     post:
       summary: "POST /spaces/{space}/contents/{id}/unpublish"

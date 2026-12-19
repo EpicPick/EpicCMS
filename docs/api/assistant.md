@@ -1,0 +1,136 @@
+# Assistant IA : Epic et la réécriture de blocs
+
+EpicCMS propose deux assistants. **Epic** est une conversation disponible sur tous les
+écrans d'un espace : il crée des pages, des blocs, des traductions et des composants.
+La **réécriture de bloc** se trouve dans l'inspecteur. Les deux ne font que proposer.
+
+## Epic, l'assistant conversationnel
+
+Le bouton **Demander à Epic** apparaît en bas à droite quand l'assistant est activé et
+que vous pouvez modifier les contenus. Exemples de demandes :
+
+- « Crée une page Services avec un hero et trois cartes (menuiserie, restauration, agencement) »
+- depuis l'éditeur : « Traduis cette page en anglais », « Ajoute une FAQ en bas »
+- « Crée un composant Frise » (rôles avec le droit sur les schémas)
+
+Epic répond par un **plan** : la liste des actions, avec les blocs et les langues
+concernés. **Appliquer** les exécute avec vos droits : tout reste en brouillon, rien
+n'est publié, et chaque modification passe par les révisions, l'audit et le circuit de
+validation. **Refuser** n'enregistre rien. Un plan expire au bout de 30 minutes. Si un
+contenu a changé entre-temps, l'action concernée échoue et les suivantes ne sont pas
+exécutées. Les choix d'architecture sont décrits dans
+l'[ADR-004](../adr/ADR-004-epic-chat-cli.md).
+
+Epic lit les composants, les contenus et la médiathèque **avec vos droits**, et
+seulement dans l'espace courant. Il ne publie pas, ne supprime pas d'espace et ne touche
+ni aux utilisateurs, ni aux jetons, ni aux webhooks.
+
+Management API :
+
+- `POST /api/v1/spaces/{space}/assistant/chat` avec
+  `{"messages":[{"role":"user","content":"…"}],"context":{"contentId":"…","locale":"fr-FR"}}`.
+  La réponse contient `reply`, `provider` et `plan` (`id`, `actions`, `expiresAt`), ou `null`.
+- `POST /api/v1/spaces/{space}/assistant/plans/{plan}/apply` renvoie `applied` et `failed`.
+- `DELETE /api/v1/spaces/{space}/assistant/plans/{plan}` abandonne le plan.
+
+## Choisir le modèle
+
+| `EPICCMS_ASSISTANT` | Effet |
+|---|---|
+| `off` (défaut) | Assistants masqués, aucun appel |
+| `simulated` | Local et déterministe, pour les démonstrations : Epic comprend « crée une page X (a, b, c) » et « traduis cette page en anglais » |
+| `claude-code` | Lance `claude` installé et connecté sur la machine hôte |
+| `opencode` | Lance `opencode` installé et configuré sur la machine hôte (expérimental) |
+
+Avec un CLI, EpicCMS ne lit aucune clé : il utilise le compte déjà connecté sur la
+machine. Il lance le programme dans un dossier vide, **sans aucun outil système**, avec
+pour seul accès le point `/assistant-mcp` et un jeton éphémère.
+
+- `EPICCMS_ASSISTANT_COMMAND` : chemin du programme (par défaut `claude` ou `opencode`).
+- `EPICCMS_ASSISTANT_MODEL` : modèle à demander (facultatif).
+- `EPICCMS_ASSISTANT_MCP_URL` : adresse de `/assistant-mcp` vue depuis le CLI (par
+  défaut `http://127.0.0.1:<port de EPICCMS_BIND>/assistant-mcp`).
+
+Sous Windows, indiquez le binaire natif dans `EPICCMS_ASSISTANT_COMMAND` (par exemple
+`…\npm\node_modules\@opencode\cli\bin\opencode.exe`), pas le script `opencode.cmd`.
+
+En cas de « Epic est indisponible » (503), le journal du serveur indique la cause
+renvoyée par le CLI : `assistant chat provider failed … error=…`. Causes déjà vues :
+
+- `ECONNREFUSED` : le modèle par défaut d'opencode est un modèle local (Ollama) qui ne
+  tourne pas. Lancez-le, ou choisissez un autre modèle avec `EPICCMS_ASSISTANT_MODEL`
+  (format `fournisseur/modèle`, voir `opencode models`).
+- `usage limit reached` : le quota de l'abonnement du fournisseur est atteint.
+- `No API-key provided` : la clé du fournisseur vient d'une variable d'environnement
+  absente pour le processus EpicCMS. Définissez-la dans l'environnement du service.
+- `Not logged in` (Claude Code) : connectez `claude` depuis un terminal (`/login`) avec le
+  compte de la machine. La copie fournie avec l'application Claude de bureau ne partage
+  pas la connexion de l'application ; préférez une installation autonome de Claude Code.
+
+En Docker, installez et connectez le CLI dans le conteneur, ou faites tourner EpicCMS
+directement sur l'hôte. Avant de l'utiliser pour des clients, vérifiez les conditions
+d'utilisation de votre abonnement.
+
+# Réécriture d'un bloc
+
+L'assistant propose une réécriture des champs texte d'un bloc. Il ne fait qu'une
+proposition : rien n'est enregistré tant que vous ne l'avez pas acceptée. Les choix
+d'architecture sont décrits dans l'[ADR-003](../adr/ADR-003-editor-assistant.md).
+
+## Activation de la réécriture
+
+L'assistant est désactivé par défaut et EpicCMS ne fait aucun appel externe.
+
+| `EPICCMS_ASSISTANT` | Effet |
+|---|---|
+| `off` (défaut) | Panneau masqué ; l'API répond 503 |
+| `simulated` | Fournisseur local et déterministe, sans réseau : il ajoute l'instruction au texte existant. Sert aux démonstrations et aux tests |
+| `claude-code`, `opencode` | Le CLI installé sur l'hôte, sans outil (voir plus haut) |
+
+## Dans l'éditeur
+
+1. Sélectionner un bloc ou la page, puis attendre l'état **Enregistré**.
+2. Dans l'inspecteur, section **Assistant IA**, saisir une consigne, par exemple
+   « Adapte cette présentation aux artisans de Lyon », puis cliquer sur
+   **Proposer une réécriture**.
+3. Comparer chaque champ, avant et après.
+4. **Accepter** crée une révision du brouillon dans la langue active. **Refuser**
+   n'enregistre rien.
+
+Seuls les champs `text` et `textarea` du bloc sélectionné sont transmis, avec les
+consignes éditoriales de l'espace (**Paramètres**). Le richtext,
+les médias, les liens et les autres blocs ne le sont pas. Si le contenu change entre la
+proposition et l'acceptation, la proposition est rejetée et il faut la relancer.
+Accepter une proposition remet le circuit de validation au brouillon et ne publie
+jamais. Les lecteurs ne voient pas le panneau, et les jetons API ou MCP ne peuvent pas
+appeler l'assistant.
+
+## Management API
+
+`GET /api/v1/spaces/{space}/assistant` renvoie
+`{"enabled": true, "provider": "simulated", "maxInstructionChars": 500}`.
+
+`POST /api/v1/spaces/{space}/contents/{id}/assistant/rewrite` :
+
+```json
+{"locale":"fr-FR","blockId":"0193…","instruction":"Adapte cette présentation aux artisans de Lyon","expectedVersion":3}
+```
+
+La réponse contient `outcome` (`proposal` ou `refused`), `reason`, `changes` (champ,
+libellé, avant, après), `operations` et `baseVersion`. Pour accepter, envoyer les
+opérations telles quelles :
+
+```json
+POST /api/v1/spaces/{space}/contents/{id}/revisions
+{"locale":"fr-FR","expectedVersion":3,"operations":[…],"message":"Assistant IA : …"}
+```
+
+| Code | Cas |
+|---|---|
+| 403 | Droit `content:write` absent, ou appel par jeton |
+| 404 | Contenu, bloc ou espace introuvable |
+| 409 / 412 | Version périmée (`expectedVersion` ou `If-Match`) |
+| 422 | Consigne vide ou de plus de 500 caractères, bloc sans champ texte, proposition invalide (`field_not_allowed`, `too_long`, `not_text`, `control_characters`, `empty_value`, `no_change`) ou contraire au schéma |
+| 503 | Assistant désactivé, fournisseur indisponible ou délai de 45 s dépassé |
+
+Chaque appel crée un événement d'audit `assistant.proposed` avec son résultat.

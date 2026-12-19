@@ -61,6 +61,7 @@ pub struct Model {
     pub locale: RwSignal<String>,
     pub meta: RwSignal<Option<ContentDto>>,
     pub workflow: RwSignal<Workflow>,
+    pub assistant: RwSignal<AssistantStatusDto>,
     pub doc: RwSignal<Option<Document>>,
     pub version: RwSignal<i32>,
     pub status: RwSignal<SaveStatus>,
@@ -84,6 +85,7 @@ impl Model {
             locale: RwSignal::new(locale),
             meta: RwSignal::new(None),
             workflow: RwSignal::new(Workflow::default()),
+            assistant: RwSignal::new(AssistantStatusDto::default()),
             doc: RwSignal::new(None),
             version: RwSignal::new(0),
             status: RwSignal::new(SaveStatus::Saved),
@@ -123,6 +125,10 @@ impl Model {
         let slug = self.slug();
         let locale = self.locale.get_untracked();
         let workflow: Workflow = api::get(&format!("spaces/{slug}/workflow")).await?;
+        // The assistant is optional: an error simply leaves it disabled.
+        let assistant: AssistantStatusDto = api::get(&format!("spaces/{slug}/assistant"))
+            .await
+            .unwrap_or_default();
         let content: ContentDto = api::get(&format!(
             "spaces/{slug}/contents/{}?locale={}",
             self.content_id,
@@ -171,6 +177,7 @@ impl Model {
             return Ok(());
         }
         self.workflow.set(workflow);
+        self.assistant.set(assistant);
         self.registry.set(reg);
         self.components.set(comps);
         self.version.set(content.version);
@@ -382,22 +389,7 @@ impl Model {
             .await
             {
                 Ok(res) => {
-                    me.version.set(res.version);
-                    me.meta.update(|m| {
-                        if let Some(m) = m {
-                            m.version = res.version;
-                            if res.changed {
-                                m.workflow_state = "draft".into();
-                            }
-                            if m.published_version.is_some() {
-                                m.state = if m.published_version == Some(res.version) {
-                                    "published".into()
-                                } else {
-                                    "changed".into()
-                                };
-                            }
-                        }
-                    });
+                    me.adopt_version(&res);
                     let still_same = me.doc.with_untracked(|d| d.as_ref() == Some(&sent));
                     if still_same {
                         me.status.set(SaveStatus::Saved);
@@ -418,6 +410,37 @@ impl Model {
                 }
             }
         });
+    }
+
+    /// Records the version of a revision saved on the server (status of the metadata).
+    fn adopt_version(&self, res: &SaveRevisionResult) {
+        self.version.set(res.version);
+        self.meta.update(|m| {
+            if let Some(m) = m {
+                m.version = res.version;
+                if res.changed {
+                    m.workflow_state = "draft".into();
+                }
+                if m.published_version.is_some() {
+                    m.state = if m.published_version == Some(res.version) {
+                        "published".into()
+                    } else {
+                        "changed".into()
+                    };
+                }
+            }
+        });
+    }
+
+    /// Adopts a revision saved outside the local edit loop (e.g. an accepted assistant
+    /// proposal): the server document becomes the local one, then preview and inspector
+    /// are refreshed.
+    pub fn adopt_saved(&self, res: SaveRevisionResult) {
+        self.adopt_version(&res);
+        self.doc.set(Some(res.document));
+        self.status.set(SaveStatus::Saved);
+        self.reload_key.update(|k| *k += 1);
+        self.push_preview(true);
     }
 
     /// Explicit user choice after a conflict: keep local changes on top of the server version.

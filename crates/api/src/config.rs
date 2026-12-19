@@ -27,6 +27,25 @@ pub struct Config {
     pub rate_management_per_sec: u32,
     pub rate_mcp_per_sec: u32,
     pub rate_login_per_min: u32,
+    /// Assistant provider: `off` (default), `simulated`, `claude-code` or `opencode`.
+    pub assistant: AssistantMode,
+    /// Command of the CLI on the host (default `claude` or `opencode`).
+    pub assistant_command: Option<String>,
+    /// Model passed to the CLI (optional).
+    pub assistant_model: Option<String>,
+    /// URL of `/assistant-mcp` as reached from the host (default: loopback + bind port).
+    pub assistant_mcp_url: String,
+}
+
+/// Editor assistant provider selected by `EPICCMS_ASSISTANT`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum AssistantMode {
+    Off,
+    Simulated,
+    /// Claude Code installed and signed in on the host (`claude -p`).
+    ClaudeCode,
+    /// opencode installed and configured on the host (`opencode run`).
+    OpenCode,
 }
 
 fn var(name: &str) -> Option<String> {
@@ -92,8 +111,24 @@ impl Config {
                 v
             }
         };
+        let assistant = match var("EPICCMS_ASSISTANT").as_deref() {
+            None | Some("off") => AssistantMode::Off,
+            Some("simulated") => AssistantMode::Simulated,
+            Some("claude-code") => AssistantMode::ClaudeCode,
+            Some("opencode") => AssistantMode::OpenCode,
+            Some(other) => anyhow::bail!(
+                "EPICCMS_ASSISTANT must be `off`, `simulated`, `claude-code` or `opencode` (got `{other}`)"
+            ),
+        };
+        let bind = var("EPICCMS_BIND").unwrap_or_else(|| "127.0.0.1:8080".into());
+        let port = bind.rsplit(':').next().unwrap_or("8080").to_string();
         Ok(Self {
-            bind: var("EPICCMS_BIND").unwrap_or_else(|| "127.0.0.1:8080".into()),
+            assistant,
+            assistant_command: var("EPICCMS_ASSISTANT_COMMAND"),
+            assistant_model: var("EPICCMS_ASSISTANT_MODEL"),
+            assistant_mcp_url: var("EPICCMS_ASSISTANT_MCP_URL")
+                .unwrap_or_else(|| format!("http://127.0.0.1:{port}/assistant-mcp")),
+            bind,
             cookie_secure: flag("EPICCMS_COOKIE_SECURE", public_url.starts_with("https://")),
             require_https_webhooks: flag(
                 "EPICCMS_REQUIRE_HTTPS_WEBHOOKS",
@@ -166,6 +201,10 @@ impl Config {
             rate_management_per_sec: 10_000,
             rate_mcp_per_sec: 10_000,
             rate_login_per_min: 10_000,
+            assistant: AssistantMode::Off,
+            assistant_command: None,
+            assistant_model: None,
+            assistant_mcp_url: "http://127.0.0.1:0/assistant-mcp".into(),
         }
     }
 }

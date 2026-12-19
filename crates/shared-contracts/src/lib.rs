@@ -8,6 +8,7 @@
 pub mod preview;
 
 pub use epiccms_domain::diff::DocumentDiff;
+pub use epiccms_domain::library::Organization;
 pub use epiccms_domain::ops::{NewBlock, Operation};
 pub use epiccms_domain::schema::{
     ComponentKind, ComponentSchema, FieldDef, FieldKind, SchemaChange,
@@ -234,6 +235,13 @@ pub struct ComponentDto {
     pub latest_version: i32,
     pub schema: ComponentSchema,
     pub updated_at: DateTime<Utc>,
+    /// Folder of the component library (e.g. "En-têtes"); none = unsorted.
+    #[serde(default)]
+    pub category: Option<String>,
+    #[serde(default)]
+    pub icon: Option<String>,
+    #[serde(default)]
+    pub tags: Vec<String>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
@@ -248,6 +256,34 @@ pub struct ComponentVersionDto {
 #[serde(rename_all = "camelCase")]
 pub struct CreateComponentRequest {
     pub schema: ComponentSchema,
+    /// Folder, icon and tags (optional).
+    #[serde(default, flatten)]
+    pub organization: Organization,
+}
+
+/// Moves a component to a folder and sets its icon and tags (no new schema version).
+pub type OrganizeComponentRequest = Organization;
+
+/// A ready-made set of components that can be installed into a space.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct KitDto {
+    pub key: String,
+    pub name: String,
+    pub description: String,
+    pub components: usize,
+    /// Components of the kit whose key already exists in the space.
+    pub installed: usize,
+    pub categories: Vec<String>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct KitInstallResult {
+    pub created: Vec<String>,
+    pub skipped: Vec<String>,
+    /// Content types whose sections field now accepts the new blocks.
+    pub extended: Vec<String>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -465,6 +501,150 @@ pub struct SaveRevisionResult {
     pub warnings: Vec<String>,
     pub created_blocks: Vec<Uuid>,
     pub document: Document,
+}
+
+/// Availability of the editor assistant for the current space and caller.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Default)]
+#[serde(rename_all = "camelCase")]
+pub struct AssistantStatusDto {
+    /// `false` when no provider is configured (default) or the caller cannot use it.
+    pub enabled: bool,
+    /// Provider name (`simulated`, …); absent when disabled.
+    pub provider: Option<String>,
+    pub max_instruction_chars: usize,
+    /// `true` when the conversational assistant (Epic) is available.
+    #[serde(default)]
+    pub chat: bool,
+}
+
+/// Asks the assistant to rewrite the plain-text fields of one block (or of the root).
+#[derive(Debug, Clone, Serialize, Deserialize, Default)]
+#[serde(rename_all = "camelCase")]
+pub struct AssistantRewriteRequest {
+    #[serde(default)]
+    pub locale: Option<String>,
+    /// Block to rewrite; absent targets the root fields.
+    #[serde(default)]
+    pub block_id: Option<Uuid>,
+    pub instruction: String,
+    /// Draft version the proposal is based on (may also be given with `If-Match`).
+    #[serde(default)]
+    pub expected_version: Option<i32>,
+}
+
+/// One message of a conversation with Epic. The client keeps the history.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct AssistantChatMessage {
+    /// `user` or `assistant`.
+    pub role: String,
+    pub content: String,
+}
+
+/// Where the user is in the admin (helps Epic understand "this page").
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Default)]
+#[serde(rename_all = "camelCase")]
+pub struct AssistantChatContext {
+    #[serde(default)]
+    pub content_id: Option<Uuid>,
+    #[serde(default)]
+    pub locale: Option<String>,
+    #[serde(default)]
+    pub block_id: Option<Uuid>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, Default)]
+#[serde(rename_all = "camelCase")]
+pub struct AssistantChatRequest {
+    pub messages: Vec<AssistantChatMessage>,
+    #[serde(default)]
+    pub context: AssistantChatContext,
+}
+
+/// One action of a plan, described for the person who validates it.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct AssistantPlanAction {
+    /// `create_page`, `update_content`, `create_translation` or `create_component`.
+    pub kind: String,
+    pub title: String,
+    pub details: Vec<String>,
+    pub content_id: Option<Uuid>,
+    pub locale: Option<String>,
+    pub destructive: bool,
+}
+
+/// Actions staged by Epic. Nothing is written until the plan is applied.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct AssistantPlanDto {
+    pub id: Uuid,
+    pub actions: Vec<AssistantPlanAction>,
+    pub expires_at: DateTime<Utc>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct AssistantChatResponse {
+    pub reply: String,
+    pub provider: String,
+    pub plan: Option<AssistantPlanDto>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct AssistantAppliedAction {
+    pub kind: String,
+    pub title: String,
+    pub content_id: Option<Uuid>,
+    pub locale: Option<String>,
+    pub version: Option<i32>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct AssistantApplyFailure {
+    pub index: usize,
+    pub title: String,
+    pub message: String,
+}
+
+/// Result of applying a plan: actions run in order and stop at the first failure.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct AssistantApplyResult {
+    pub applied: Vec<AssistantAppliedAction>,
+    pub failed: Option<AssistantApplyFailure>,
+}
+
+/// One field changed by a proposal.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct AssistantFieldChange {
+    pub field: String,
+    pub label: String,
+    pub before: String,
+    pub after: String,
+}
+
+/// A proposal is never written: accepting it means saving `operations` as a new
+/// revision with `expectedVersion = baseVersion` (`POST …/revisions`).
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct AssistantProposalDto {
+    /// `proposal` or `refused`.
+    pub outcome: String,
+    pub provider: String,
+    pub content_id: Uuid,
+    pub locale: String,
+    pub block_id: Option<Uuid>,
+    pub base_version: i32,
+    /// Reason given by the provider when it refuses.
+    pub reason: Option<String>,
+    pub changes: Vec<AssistantFieldChange>,
+    pub operations: Vec<Operation>,
+    pub summary: String,
+    pub warnings: Vec<String>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]

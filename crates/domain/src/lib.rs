@@ -6,10 +6,12 @@
 //! storage, MCP or the UI.
 #![forbid(unsafe_code)]
 
+pub mod assistant;
 pub mod auth;
 pub mod diff;
 pub mod document;
 pub mod hash;
+pub mod library;
 pub mod ops;
 pub mod richtext;
 pub mod schema;

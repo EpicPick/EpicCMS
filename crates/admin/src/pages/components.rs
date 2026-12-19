@@ -3,7 +3,7 @@
 use crate::api;
 use crate::app::{TopBar, current_space, space_slug};
 use crate::state::{can, state};
-use crate::ui::{Empty, Loading, Modal, type_initials};
+use crate::ui::{Empty, Loading, Modal};
 use epiccms_domain::schema::{ComponentKind, ComponentSchema, FieldDef, FieldKind};
 use epiccms_shared_contracts::*;
 use leptos::prelude::*;
@@ -78,6 +78,39 @@ pub fn Components() -> impl IntoView {
     let json_mode = RwSignal::new(false);
     let json_text = RwSignal::new(String::new());
     let filter = RwSignal::new(String::new());
+    let kits = LocalResource::new(move || {
+        reload.track();
+        let s = slug.get();
+        async move { api::get::<Vec<KitDto>>(&format!("spaces/{s}/kits")).await }
+    });
+    let installing = RwSignal::new(false);
+    let install_kit = move |key: String| {
+        let s = slug.get_untracked();
+        installing.set(true);
+        spawn_local(async move {
+            match api::post::<_, KitInstallResult>(
+                &format!("spaces/{s}/kits/{key}/install"),
+                &serde_json::json!({}),
+            )
+            .await
+            {
+                Ok(r) => {
+                    st.toast(format!(
+                        "{} composant(s) ajouté(s), {} déjà présent(s)",
+                        r.created.len(),
+                        r.skipped.len()
+                    ));
+                    reload.update(|n| *n += 1);
+                }
+                Err(e) => st.error(e.message()),
+            }
+            installing.set(false);
+        });
+    };
+    // folder, icon and tags of the selected component (no new schema version)
+    let org_category = RwSignal::new(String::new());
+    let org_icon = RwSignal::new(String::new());
+    let org_tags = RwSignal::new(String::new());
 
     Effect::new(move |_| {
         if let Some(Ok(list)) = list.get() {
@@ -85,7 +118,11 @@ pub fn Components() -> impl IntoView {
                 selected_key.set(list.first().map(|c| c.key.clone()));
             }
             if let Some(k) = selected_key.get() {
-                let found = list.iter().find(|c| c.key == k).map(|c| c.schema.clone());
+                let comp = list.iter().find(|c| c.key == k);
+                org_category.set(comp.and_then(|c| c.category.clone()).unwrap_or_default());
+                org_icon.set(comp.and_then(|c| c.icon.clone()).unwrap_or_default());
+                org_tags.set(comp.map(|c| c.tags.join(", ")).unwrap_or_default());
+                let found = comp.map(|c| c.schema.clone());
                 draft.set(found);
                 selected_field.set(None);
                 report.set(None);
@@ -99,6 +136,36 @@ pub fn Components() -> impl IntoView {
         })
     };
     let writable = move || can(&space.get(), "schemas:write");
+    let save_organization = move |_| {
+        let Some(key) = selected_key.get_untracked() else {
+            return;
+        };
+        let req = OrganizeComponentRequest {
+            category: Some(org_category.get_untracked()).filter(|c| !c.trim().is_empty()),
+            icon: Some(org_icon.get_untracked()).filter(|c| !c.is_empty()),
+            tags: org_tags
+                .get_untracked()
+                .split(',')
+                .map(|t| t.trim().to_string())
+                .filter(|t| !t.is_empty())
+                .collect(),
+        };
+        let s = slug.get_untracked();
+        spawn_local(async move {
+            match api::patch::<_, ComponentDto>(&format!("spaces/{s}/components/{key}"), &req).await
+            {
+                Ok(c) => {
+                    st.toast(format!(
+                        "Rangé dans « {} »",
+                        c.category
+                            .unwrap_or_else(|| crate::library::UNSORTED.into())
+                    ));
+                    reload.update(|n| *n += 1);
+                }
+                Err(e) => st.error(e.message()),
+            }
+        });
+    };
     let submit_version = move |dry_run: bool| {
         let Some(mut schema) = draft.get_untracked() else {
             return;
@@ -143,23 +210,36 @@ pub fn Components() -> impl IntoView {
         </TopBar>
         <div class="page"><div class="schema-layout">
             <aside class="card" aria-label="Liste des composants">
-                <div class="toolbar"><input class="input" placeholder="Composant" aria-label="Filtrer les composants" prop:value=move || filter.get() on:input=move |ev| filter.set(event_target_value(&ev))/>
+                {move || kits.get().and_then(|r| r.ok()).unwrap_or_default().into_iter().filter(|k| k.installed < k.components).map(|k| { let key = k.key.clone(); view! {
+                    <div class="kit-banner" data-testid="kit-banner">
+                        <strong>{k.name.clone()}</strong>
+                        <span class="xs muted">{format!("{} blocs prêts à l'emploi, rangés par dossier ({} déjà présents)", k.components, k.installed)}</span>
+                        <button class="btn btn-sm btn-primary" data-testid="install-kit" disabled=move || !writable() || installing.get() on:click=move |_| install_kit(key.clone())>
+                            {move || if installing.get() { "Installation…" } else { "Installer le kit" }}</button>
+                    </div>
+                }}).collect::<Vec<_>>()}
+                <div class="toolbar"><input class="input" placeholder="Rechercher : tarifs, équipe…" aria-label="Filtrer les composants" prop:value=move || filter.get() on:input=move |ev| filter.set(event_target_value(&ev))/>
                     <button class="btn btn-sm btn-primary" aria-label="Créer un composant" disabled=move || !writable() on:click=move |_| show_new.set(true) data-testid="new-component">"＋"</button></div>
                 <div class="card-body" style="padding:8px">
                 <Suspense fallback=|| view! { <Loading/> }>
                     {move || list.get().map(|r| match r {
                         Err(e) => view! { <div class="banner banner-error">{e.message()}</div> }.into_any(),
                         Ok(items) => view! {
-                            {[("root", "Racines"), ("nested", "Imbriqués"), ("global", "Globaux")].into_iter().map(|(kind, label)| {
-                                let group: Vec<ComponentDto> = items.iter().filter(|c| c.kind == kind).cloned().collect();
+                            {crate::library::group(&items).into_iter().map(|(folder, group)| {
+                                let all = group.clone();
+                                let count = group.len();
                                 view! {
-                                    <div class="block-field-label">{label}</div>
-                                    {group.into_iter().map(|c| { let k = c.key.clone(); let k2 = k.clone(); let name = c.name.clone(); view! {
-                                        <button type="button" class="tree-row" aria-pressed=move || (selected_key.get().as_ref() == Some(&k)).to_string() data-component=k2.clone()
-                                            style:display=move || { let f = filter.get().to_lowercase(); if f.is_empty() || name.to_lowercase().contains(&f) { "" } else { "none" } }
-                                            on:click=move |_| { selected_key.set(Some(k2.clone())); json_mode.set(false); }>
-                                            <span class="type-icon" aria-hidden="true">{type_initials(&c.key)}</span>{c.name.clone()}<span class="spacer"></span><span class="tag">{format!("v{}", c.latest_version)}</span></button>
-                                    }}).collect::<Vec<_>>()}
+                                    <details class="comp-folder" open=true data-folder=folder.clone()
+                                        style:display=move || { let f = filter.get(); if all.iter().any(|c| crate::library::matches(c, &f)) { "" } else { "none" } }>
+                                        <summary class="block-field-label">{folder.clone()}<span class="tag">{count}</span></summary>
+                                        {group.into_iter().map(|c| { let k = c.key.clone(); let k2 = k.clone(); let comp = c.clone(); view! {
+                                            <button type="button" class="tree-row" aria-pressed=move || (selected_key.get().as_ref() == Some(&k)).to_string() data-component=k2.clone()
+                                                style:display=move || if crate::library::matches(&comp, &filter.get()) { "" } else { "none" }
+                                                on:click=move |_| { selected_key.set(Some(k2.clone())); json_mode.set(false); }>
+                                                <crate::library::BlockIcon name=c.icon.clone()/>{c.name.clone()}<span class="spacer"></span>
+                                                <span class="tag" title=c.kind.clone()>{match c.kind.as_str() { "root" => "type".to_string(), "global" => "global".into(), _ => format!("v{}", c.latest_version) }}</span></button>
+                                        }}).collect::<Vec<_>>()}
+                                    </details>
                                 }
                             }).collect::<Vec<_>>()}
                         }.into_any(),
@@ -254,6 +334,21 @@ pub fn Components() -> impl IntoView {
                                 {s.fields.iter().map(|f| view! { <option value=f.key.clone() selected=s.preview_field.as_ref() == Some(&f.key)>{f.key.clone()}</option> }).collect::<Vec<_>>()}
                             </select></div>
                         <p class="help" style="margin-top:12px">"Sélectionnez un champ pour modifier ses contraintes."</p>
+                        <div class="org-box" data-testid="organize">
+                            <h4 class="block-field-label">"Rangement"</h4>
+                            <div class="field"><label class="label" for="org-folder">"Dossier"</label>
+                                <input id="org-folder" class="input" list="org-folders" placeholder=crate::library::UNSORTED prop:value=move || org_category.get() on:input=move |ev| org_category.set(event_target_value(&ev))/>
+                                <datalist id="org-folders">{move || list.get().and_then(|r| r.ok()).map(|l| crate::library::group(&l).into_iter().map(|(f, _)| view! { <option value=f></option> }).collect::<Vec<_>>())}</datalist></div>
+                            <div class="field"><label class="label" for="org-icon">"Icône"</label>
+                                <select id="org-icon" class="select" on:change=move |ev| org_icon.set(event_target_value(&ev))>
+                                    <option value="" selected=move || org_icon.get().is_empty()>"—"</option>
+                                    {epiccms_domain::library::ICONS.iter().map(|i| view! { <option value=*i selected=move || org_icon.get() == *i>{*i}</option> }).collect::<Vec<_>>()}
+                                </select></div>
+                            <div class="field"><label class="label" for="org-tags">"Mots-clés"</label>
+                                <input id="org-tags" class="input" placeholder="prix, offres" prop:value=move || org_tags.get() on:input=move |ev| org_tags.set(event_target_value(&ev))/>
+                                <span class="help">"Séparés par des virgules. Ranger un composant ne crée pas de nouvelle version."</span></div>
+                            <button class="btn btn-sm" data-testid="save-organization" disabled=move || !writable() on:click=save_organization>"Ranger"</button>
+                        </div>
                     }.into_any(),
                     _ => ().into_any(),
                 }}
@@ -394,7 +489,10 @@ fn NewComponentDialog(on_close: Callback<()>, on_created: Callback<String>) -> i
         spawn_local(async move {
             match api::post::<_, ComponentDto>(
                 &format!("spaces/{s}/components"),
-                &CreateComponentRequest { schema },
+                &CreateComponentRequest {
+                    schema,
+                    organization: Default::default(),
+                },
             )
             .await
             {

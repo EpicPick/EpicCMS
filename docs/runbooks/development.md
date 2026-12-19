@@ -14,6 +14,11 @@ Les tests d'intégration créent une base PostgreSQL par test (`#[sqlx::test]`) 
 pointe vers un serveur où l'utilisateur peut créer des bases. Le test Redis est ignoré si
 `EPICCMS_REDIS_URL` n'est pas défini.
 
+Pour la recette Playwright, démarrer `serve` avec `EPICCMS_ASSISTANT=simulated` :
+`assistant.spec.ts` et `epic.spec.ts` vérifient l'[assistant IA](../api/assistant.md) avec le
+fournisseur local, sans réseau. Pour essayer Claude Code sur votre poste :
+`EPICCMS_ASSISTANT=claude-code` (le `claude` installé doit être connecté).
+
 Après une reconstruction de l'admin (`trunk build`), l'empreinte CSP du script inline est recalculée
 automatiquement (cache de 30 s).
 

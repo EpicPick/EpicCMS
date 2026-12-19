@@ -1,5 +1,6 @@
 //! Visual editor: block tree, real site preview, contextual inspector, form mode,
 //! history, autosave with conflict handling and publication of an exact revision.
+mod assistant;
 pub mod history;
 pub mod inspector;
 pub mod model;
@@ -48,6 +49,15 @@ pub fn Editor() -> impl IntoView {
         });
     };
     reload();
+    // reload after an Epic plan changed contents, unless local edits are pending
+    let epoch = st.content_epoch;
+    Effect::new(move |prev: Option<u32>| {
+        let e = epoch.get();
+        if prev.is_some_and(|p| p != e) && untrack(|| model.status.get()) == SaveStatus::Saved {
+            reload();
+        }
+        e
+    });
     // keep the URL locale in sync when switching locale
     let navigate = use_navigate();
     let switch_locale = move |l: String| {

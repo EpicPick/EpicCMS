@@ -30,8 +30,29 @@ pub fn App() -> impl IntoView {
                     <Route path=path!("audit") view=crate::pages::audit::Audit/>
                 </ParentRoute>
             </Routes>
+            <EpicRoot/>
             <Toasts/>
         </Router>
+    }
+}
+
+/// Epic lives above the routes: available on every screen of a space, editor included,
+/// and the conversation survives navigation.
+#[component]
+fn EpicRoot() -> impl IntoView {
+    let st = state();
+    let location = use_location();
+    let slug = Memo::new(move |_| {
+        let path = location.pathname.get();
+        let mut parts = path.split('/');
+        match (parts.next(), parts.next(), parts.next()) {
+            (Some(""), Some("s"), Some(slug)) if !slug.is_empty() => slug.to_string(),
+            _ => String::new(),
+        }
+    });
+    move || {
+        (st.session.with(|s| s.is_some()) && !slug.get().is_empty())
+            .then(|| view! { <crate::epic::Epic slug=Signal::derive(move || slug.get())/> })
     }
 }
 

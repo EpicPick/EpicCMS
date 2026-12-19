@@ -16,22 +16,33 @@ pub struct DefinitionRow {
     pub created_at: DateTime<Utc>,
     pub updated_at: DateTime<Utc>,
     pub archived_at: Option<DateTime<Utc>>,
+    pub category: Option<String>,
+    pub icon: Option<String>,
+    pub tags: Vec<String>,
 }
 
-const DEF_COLS: &str = "id, space_id, key, name, description, kind, latest_version, created_at, updated_at, archived_at";
+const DEF_COLS: &str = "id, space_id, key, name, description, kind, latest_version, created_at, updated_at, archived_at, category, icon, tags";
+
+/// A component definition to insert.
+pub struct NewDefinition<'a> {
+    pub id: Uuid,
+    pub key: &'a str,
+    pub name: &'a str,
+    pub description: Option<&'a str>,
+    pub kind: &'a str,
+    pub org: Organization<'a>,
+}
 
 pub async fn insert_definition<'e>(
     db: impl PgExecutor<'e>,
-    id: Uuid,
     space_id: Uuid,
-    key: &str,
-    name: &str,
-    description: Option<&str>,
-    kind: &str,
+    d: &NewDefinition<'_>,
 ) -> Result<DefinitionRow, sqlx::Error> {
+    let (id, key, name, description, kind, org) =
+        (d.id, d.key, d.name, d.description, d.kind, &d.org);
     sqlx::query_as(crate::sql!(
-        "INSERT INTO component_definitions (id, space_id, key, name, description, kind)
-         VALUES ($1, $2, $3, $4, $5, $6) RETURNING {DEF_COLS}"
+        "INSERT INTO component_definitions (id, space_id, key, name, description, kind, category, icon, tags)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9) RETURNING {DEF_COLS}"
     ))
     .bind(id)
     .bind(space_id)
@@ -39,7 +50,36 @@ pub async fn insert_definition<'e>(
     .bind(name)
     .bind(description)
     .bind(kind)
+    .bind(org.category)
+    .bind(org.icon)
+    .bind(org.tags)
     .fetch_one(db)
+    .await
+}
+
+/// Folder, icon and tags of a definition.
+pub struct Organization<'a> {
+    pub category: Option<&'a str>,
+    pub icon: Option<&'a str>,
+    pub tags: &'a [String],
+}
+
+pub async fn set_organization<'e>(
+    db: impl PgExecutor<'e>,
+    space_id: Uuid,
+    id: Uuid,
+    org: &Organization<'_>,
+) -> Result<Option<DefinitionRow>, sqlx::Error> {
+    sqlx::query_as(crate::sql!(
+        "UPDATE component_definitions SET category = $3, icon = $4, tags = $5, updated_at = now()
+         WHERE space_id = $1 AND id = $2 RETURNING {DEF_COLS}"
+    ))
+    .bind(space_id)
+    .bind(id)
+    .bind(org.category)
+    .bind(org.icon)
+    .bind(org.tags)
+    .fetch_optional(db)
     .await
 }
 

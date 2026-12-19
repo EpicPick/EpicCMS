@@ -6,8 +6,11 @@
 #![forbid(unsafe_code)]
 
 pub mod actor;
+pub mod agent;
+pub mod agent_local;
 pub mod approvals;
 pub mod assets;
+pub mod assistant;
 pub mod audit;
 pub mod auth;
 pub mod cache;
@@ -18,6 +21,7 @@ pub mod error;
 pub mod exchange;
 pub mod folders;
 pub mod idempotency;
+pub mod kits;
 pub mod mappers;
 pub mod outbox;
 pub mod preview;
@@ -75,6 +79,12 @@ pub struct App {
     pub cache: cache::Cache,
     pub config: Arc<AppConfig>,
     pub spaces_cache: Arc<spaces::SpaceCache>,
+    /// Editor assistant provider; `None` (default) disables the assistant.
+    pub assistant: Option<Arc<dyn assistant::AssistantProvider>>,
+    /// Conversational assistant (Epic); `None` (default) disables it.
+    pub chat: Option<Arc<dyn agent::ChatProvider>>,
+    /// Chat sessions and their staged plans.
+    pub agent: Arc<agent::Sessions>,
 }
 
 impl App {
@@ -85,7 +95,22 @@ impl App {
             cache,
             config: Arc::new(config),
             spaces_cache: Arc::new(spaces::SpaceCache::default()),
+            assistant: None,
+            chat: None,
+            agent: Arc::new(agent::Sessions::default()),
         }
+    }
+
+    /// Enables Epic, the conversational assistant, with `provider`.
+    pub fn with_chat(mut self, provider: Arc<dyn agent::ChatProvider>) -> Self {
+        self.chat = Some(provider);
+        self
+    }
+
+    /// Enables the editor assistant with `provider`.
+    pub fn with_assistant(mut self, provider: Arc<dyn assistant::AssistantProvider>) -> Self {
+        self.assistant = Some(provider);
+        self
     }
 
     pub fn url(&self, path: &str) -> String {

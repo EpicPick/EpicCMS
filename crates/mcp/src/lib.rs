@@ -6,6 +6,7 @@
 //! revisions, audit or publication rules.
 #![forbid(unsafe_code)]
 
+pub mod assistant;
 pub mod tools;
 
 use base64::Engine;
@@ -362,7 +363,7 @@ impl EpicMcp {
                 let list = schemas::list(app, &access).await?;
                 to_value(
                     list.into_iter()
-                        .map(|c| json!({"key": c.key, "name": c.name, "kind": c.kind, "latestVersion": c.latest_version, "description": c.description, "fields": c.schema.fields.iter().map(|f| json!({"key": f.key, "type": f.kind.type_name(), "required": f.required})).collect::<Vec<_>>()}))
+                        .map(|c| json!({"key": c.key, "name": c.name, "kind": c.kind, "category": c.category, "tags": c.tags, "latestVersion": c.latest_version, "description": c.description, "fields": c.schema.fields.iter().map(|f| json!({"key": f.key, "type": f.kind.type_name(), "required": f.required})).collect::<Vec<_>>()}))
                         .collect::<Vec<_>>(),
                 )
             }
@@ -390,7 +391,10 @@ impl EpicMcp {
                         app,
                         actor,
                         &access,
-                        CreateComponentRequest { schema: a.schema },
+                        CreateComponentRequest {
+                            schema: a.schema,
+                            organization: Default::default(),
+                        },
                     )
                     .await?,
                 )

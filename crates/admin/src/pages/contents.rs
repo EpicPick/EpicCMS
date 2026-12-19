@@ -71,6 +71,7 @@ pub fn Contents() -> impl IntoView {
         }
         q.push("limit=25".into());
         reload.track();
+        st.content_epoch.track();
         let loc = locale.get();
         async move {
             if loc.is_empty() {

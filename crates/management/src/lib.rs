@@ -64,7 +64,12 @@ pub fn router(state: ApiState) -> Router {
             "/spaces/{space}/components",
             get(list_components).post(create_component),
         )
-        .route("/spaces/{space}/components/{key}", get(get_component))
+        .route(
+            "/spaces/{space}/components/{key}",
+            get(get_component).patch(organize_component),
+        )
+        .route("/spaces/{space}/kits", get(list_kits))
+        .route("/spaces/{space}/kits/{kit}/install", post(install_kit))
         .route(
             "/spaces/{space}/components/{key}/versions",
             get(component_versions).post(new_component_version),
@@ -102,6 +107,20 @@ pub fn router(state: ApiState) -> Router {
             get(compare_revisions),
         )
         .route("/spaces/{space}/contents/{id}/publish", post(publish))
+        .route("/spaces/{space}/assistant", get(assistant_status))
+        .route("/spaces/{space}/assistant/chat", post(assistant_chat))
+        .route(
+            "/spaces/{space}/assistant/plans/{plan}",
+            delete(discard_assistant_plan),
+        )
+        .route(
+            "/spaces/{space}/assistant/plans/{plan}/apply",
+            post(apply_assistant_plan),
+        )
+        .route(
+            "/spaces/{space}/contents/{id}/assistant/rewrite",
+            post(assistant_rewrite),
+        )
         .route(
             "/spaces/{space}/workflow",
             get(get_workflow).post(configure_workflow),
@@ -424,6 +443,38 @@ async fn get_component(
     Ok(Json(schemas::get(&s.app, &access, &key).await?))
 }
 
+async fn organize_component(
+    State(s): State<ApiState>,
+    auth: Auth,
+    Path((space, key)): Path<(String, String)>,
+    Json(req): Json<OrganizeComponentRequest>,
+) -> R<Json<ComponentDto>> {
+    let access = s.app.access(&auth.actor, &space).await?;
+    Ok(Json(
+        schemas::organize(&s.app, &auth.actor, &access, &key, req).await?,
+    ))
+}
+
+async fn list_kits(
+    State(s): State<ApiState>,
+    auth: Auth,
+    Path(space): Path<String>,
+) -> R<Json<Vec<KitDto>>> {
+    let access = s.app.access(&auth.actor, &space).await?;
+    Ok(Json(appl::kits::list(&s.app, &access).await?))
+}
+
+async fn install_kit(
+    State(s): State<ApiState>,
+    auth: Auth,
+    Path((space, kit)): Path<(String, String)>,
+) -> R<Json<KitInstallResult>> {
+    let access = s.app.access(&auth.actor, &space).await?;
+    Ok(Json(
+        appl::kits::install(&s.app, &auth.actor, &access, &kit).await?,
+    ))
+}
+
 async fn component_versions(
     State(s): State<ApiState>,
     auth: Auth,
@@ -692,6 +743,66 @@ async fn compare_revisions(
     Ok(Json(
         contents::compare(&s.app, &access, id, q.locale.as_deref(), q.from, q.to).await?,
     ))
+}
+
+async fn assistant_status(
+    State(s): State<ApiState>,
+    auth: Auth,
+    Path(space): Path<String>,
+) -> R<Json<AssistantStatusDto>> {
+    let access = s.app.access(&auth.actor, &space).await?;
+    Ok(Json(appl::assistant::status(&s.app, &auth.actor, &access)?))
+}
+
+async fn assistant_chat(
+    State(s): State<ApiState>,
+    auth: Auth,
+    Path(space): Path<String>,
+    Json(req): Json<AssistantChatRequest>,
+) -> R<Json<AssistantChatResponse>> {
+    let access = s.app.access(&auth.actor, &space).await?;
+    Ok(Json(
+        appl::agent::chat(&s.app, &auth.actor, &access, req).await?,
+    ))
+}
+
+async fn apply_assistant_plan(
+    State(s): State<ApiState>,
+    auth: Auth,
+    Path((space, plan)): Path<(String, Uuid)>,
+) -> R<Json<AssistantApplyResult>> {
+    let access = s.app.access(&auth.actor, &space).await?;
+    Ok(Json(
+        appl::agent::apply(&s.app, &auth.actor, &access, plan).await?,
+    ))
+}
+
+async fn discard_assistant_plan(
+    State(s): State<ApiState>,
+    auth: Auth,
+    Path((space, plan)): Path<(String, Uuid)>,
+) -> R<Response> {
+    let access = s.app.access(&auth.actor, &space).await?;
+    appl::agent::discard(&s.app, &auth.actor, &access, plan).await?;
+    Ok(no_content())
+}
+
+async fn assistant_rewrite(
+    State(s): State<ApiState>,
+    auth: Auth,
+    headers: HeaderMap,
+    Path((space, id)): Path<(String, Uuid)>,
+    Json(mut req): Json<AssistantRewriteRequest>,
+) -> R<Json<AssistantProposalDto>> {
+    let access = s.app.access(&auth.actor, &space).await?;
+    let im = if_match(&headers);
+    if req.expected_version.is_none() {
+        req.expected_version = im;
+    }
+    let res = appl::assistant::propose_rewrite(&s.app, &auth.actor, &access, id, req)
+        .await
+        .map_err(|e| precondition(e, im.is_some()))?;
+    Ok(Json(res))
 }
 
 async fn get_workflow(

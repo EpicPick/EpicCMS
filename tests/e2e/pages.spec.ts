@@ -8,6 +8,9 @@ test('composants : aperçu du site et changement de sélection', async ({ page }
   await filter.fill('Carte');
   await filter.press('Tab');
   await expect(page.getByRole('button', { name: 'Créer un composant' })).toBeFocused();
+  // Components are filed in collapsible folders: the folder title comes first.
+  await page.keyboard.press('Tab');
+  await expect(page.locator('details.comp-folder[data-folder="Grilles"] > summary')).toBeFocused();
   await page.keyboard.press('Tab');
   const card = page.getByRole('button', { name: /^Carte v1$/ });
   await expect(card).toBeFocused();

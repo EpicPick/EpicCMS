@@ -214,7 +214,7 @@ kbd { font-family: var(--ec-font-mono); font-size: 11px; padding: 1px 5px; borde
 .banner-warn { background: var(--ec-warning-soft); color: var(--ec-warning); }
 .banner-error { background: var(--ec-danger-soft); color: var(--ec-danger); }
 .banner-ok { background: var(--ec-success-soft); color: var(--ec-success); }
-.toasts { position: fixed; right: var(--ec-sp-6); bottom: var(--ec-sp-6); display: flex; flex-direction: column; gap: var(--ec-sp-2); z-index: 60; }
+.toasts { position: fixed; left: 50%; transform: translateX(-50%); bottom: var(--ec-sp-6); display: flex; flex-direction: column; gap: var(--ec-sp-2); z-index: 60; }
 .toast { min-width: 260px; max-width: 420px; background: var(--ec-ink); color: var(--ec-ink-text); padding: 12px 16px; border-radius: var(--ec-radius); box-shadow: var(--ec-shadow-pop); font-size: var(--ec-fs-sm); display: flex; gap: var(--ec-sp-2); align-items: center; }
 .toast.error { background: var(--ec-danger); color: #fff; }
 .backdrop { position: fixed; inset: 0; background: rgba(17, 16, 23, 0.45); display: grid; place-items: center; z-index: 50; padding: var(--ec-sp-6); }
@@ -370,3 +370,102 @@ epic-component-preview.has-example .schema-sample { display: none; }
   .auth { grid-template-columns: 1fr; }
   .auth-art { display: none; }
 }
+
+/* ---------------------------------------------------------------- Epic, the assistant */
+.epic-launcher { position: fixed; right: var(--ec-sp-6); bottom: var(--ec-sp-5); z-index: 50; display: flex; align-items: center; gap: var(--ec-sp-2); height: 56px; padding: 0 var(--ec-sp-5) 0 var(--ec-sp-2); border: none; border-radius: 999px; background: var(--ec-ink); color: var(--ec-ink-text); font: inherit; font-size: var(--ec-fs-md); font-weight: 650; box-shadow: var(--ec-shadow-pop); cursor: pointer; transition: transform var(--ec-transition); }
+.epic-launcher:hover { transform: translateY(-2px); }
+.epic-launcher:focus-visible { outline: 3px solid var(--ec-focus); outline-offset: 3px; }
+.epic-panel { position: fixed; right: var(--ec-sp-4); bottom: var(--ec-sp-4); z-index: 50; width: min(420px, calc(100vw - 32px)); height: min(720px, calc(100vh - 32px)); display: flex; flex-direction: column; background: var(--ec-surface); border: 1px solid var(--ec-border); border-radius: var(--ec-radius-lg); box-shadow: var(--ec-shadow-pop); overflow: hidden; }
+.epic-head { display: flex; align-items: center; gap: var(--ec-sp-3); padding: var(--ec-sp-3) var(--ec-sp-4); background: var(--ec-ink); color: var(--ec-ink-text); }
+.epic-head strong { display: block; font-size: var(--ec-fs-lg); }
+.epic-status { display: flex; align-items: center; gap: 6px; font-size: var(--ec-fs-xs); opacity: .8; }
+.epic-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--ec-success); }
+.epic-dot[data-busy="true"] { background: var(--ec-warning); }
+.epic-close { color: inherit; }
+.epic-list { flex: 1; overflow-y: auto; padding: var(--ec-sp-4); display: flex; flex-direction: column; gap: var(--ec-sp-3); background: var(--ec-surface-2); }
+.epic-list > * { flex-shrink: 0; }
+.epic-msg { max-width: 88%; padding: 10px 14px; font-size: var(--ec-fs-md); line-height: var(--ec-lh); white-space: pre-wrap; }
+.epic-bot { align-self: flex-start; background: var(--ec-surface); border: 1px solid var(--ec-border); border-radius: 4px var(--ec-radius-lg) var(--ec-radius-lg) var(--ec-radius-lg); }
+.epic-user { align-self: flex-end; background: var(--ec-accent); color: var(--ec-accent-text); border-radius: var(--ec-radius-lg) var(--ec-radius-lg) 4px var(--ec-radius-lg); }
+.epic-typing { display: flex; gap: 4px; }
+.epic-typing span { width: 7px; height: 7px; border-radius: 50%; background: var(--ec-text-faint); animation: epic-dot 1.2s infinite; }
+.epic-typing span:nth-child(2) { animation-delay: .2s; } .epic-typing span:nth-child(3) { animation-delay: .4s; }
+.epic-plan { border: 1px solid var(--ec-border-strong); border-radius: var(--ec-radius-lg); background: var(--ec-surface); overflow: hidden; }
+.epic-plan-head { display: flex; gap: var(--ec-sp-2); padding: 8px 14px; background: var(--ec-accent-soft); color: var(--ec-iris-700); font-size: var(--ec-fs-xs); font-weight: 700; text-transform: uppercase; letter-spacing: .05em; }
+.epic-steps { list-style: none; margin: 0; padding: 6px 0; }
+.epic-steps li { display: flex; gap: var(--ec-sp-3); align-items: flex-start; padding: 8px 14px; font-size: var(--ec-fs-sm); }
+.epic-step-mark { flex: none; width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; font-weight: 700; background: var(--ec-accent-soft); color: var(--ec-iris-700); }
+.epic-steps li.done .epic-step-mark { background: var(--ec-success-soft); color: var(--ec-success); }
+.epic-steps li.danger .epic-step-mark { background: var(--ec-danger-soft); color: var(--ec-danger); }
+.epic-step-detail { display: block; color: var(--ec-text-muted); font-size: var(--ec-fs-xs); }
+.epic-plan-actions { display: flex; gap: var(--ec-sp-2); padding: var(--ec-sp-3) 14px; border-top: 1px solid var(--ec-border); }
+.epic-plan-actions .btn { flex: 1; min-height: 44px; }
+.epic-plan-done { display: flex; flex-direction: column; gap: 4px; padding: var(--ec-sp-3) 14px; background: var(--ec-success-soft); color: var(--ec-success); font-size: var(--ec-fs-sm); }
+.epic-plan-done.muted { background: var(--ec-surface-sunken); color: var(--ec-text-muted); }
+.epic-plan-done.failed { background: var(--ec-danger-soft); color: var(--ec-danger); }
+.epic-plan-done a { color: inherit; font-weight: 650; }
+.epic-suggest { display: flex; flex-wrap: wrap; gap: 6px; padding: var(--ec-sp-2) var(--ec-sp-4) 0; }
+.epic-chip { font: inherit; font-size: var(--ec-fs-xs); min-height: 32px; padding: 0 12px; border-radius: 999px; border: 1px solid var(--ec-iris-100); background: var(--ec-accent-soft); color: var(--ec-iris-700); cursor: pointer; }
+.epic-chip:disabled { opacity: .5; cursor: default; }
+.epic-input { display: flex; gap: var(--ec-sp-2); align-items: flex-end; padding: var(--ec-sp-3) var(--ec-sp-4) var(--ec-sp-4); }
+.epic-input .textarea { flex: 1; resize: none; min-height: 44px; }
+.epic-send { width: 44px; height: 44px; }
+/* the mascot, built from blocks */
+.epic-mascot { overflow: visible; flex: none; }
+.epic-mascot .ep-shadow { fill: var(--ec-ink); opacity: .15; }
+.epic-mascot .ep-bottom rect { fill: var(--ec-coral-500); }
+.epic-mascot .ep-middle rect { fill: var(--ec-success); }
+.epic-mascot .ep-skull { fill: var(--ec-iris-500); }
+.epic-mascot .ep-face { fill: var(--ec-iris-50); }
+.epic-mascot .ep-antenna { stroke: var(--ec-ink-text); stroke-width: 2.5; stroke-linecap: round; }
+.epic-mascot .ep-spark { fill: var(--ec-warning); }
+.epic-mascot .ep-eyes-dot ellipse { fill: var(--ec-ink); }
+.epic-mascot .ep-eyes path, .epic-mascot .ep-mouth { fill: none; stroke: var(--ec-ink); stroke-width: 2.4; stroke-linecap: round; }
+.epic-mascot .ep-cheek { fill: var(--ec-coral-100); }
+.epic-mascot g, .epic-mascot .ep-eye, .epic-mascot .ep-spark, .epic-mascot .ep-arm { transform-box: fill-box; transform-origin: center; }
+.epic-mascot .ep-head { animation: ep-bob 2.8s ease-in-out infinite; }
+.epic-mascot .ep-middle { animation: ep-wiggle 2.8s ease-in-out infinite .2s; }
+.epic-mascot .ep-bottom { animation: ep-wiggle 2.8s ease-in-out infinite reverse .4s; }
+.epic-mascot .ep-eye { animation: ep-blink 4.5s infinite; }
+.epic-mascot .ep-spark { animation: ep-spark 1.8s ease-in-out infinite; }
+.epic-mascot .ep-arm { transform-origin: 50% 100%; animation: ep-wave 2.6s ease-in-out infinite; }
+.epic-mascot[data-mood="think"] .ep-spark { animation-duration: .6s; }
+.epic-mascot[data-mood="happy"] .ep-head { animation: ep-hop .7s ease-in-out 3; }
+@keyframes ep-bob { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-3px); } }
+@keyframes ep-hop { 0%, 100% { transform: translateY(0); } 40% { transform: translateY(-7px); } }
+@keyframes ep-wiggle { 0%, 100% { transform: translateX(0) rotate(0); } 50% { transform: translateX(1.5px) rotate(-2deg); } }
+@keyframes ep-blink { 0%, 92%, 100% { transform: scaleY(1); } 95% { transform: scaleY(.1); } }
+@keyframes ep-spark { 0%, 100% { transform: scale(1) rotate(0); } 50% { transform: scale(.7) rotate(45deg); } }
+@keyframes ep-wave { 0%, 55%, 100% { transform: rotate(0); } 15% { transform: rotate(-35deg); } 35% { transform: rotate(15deg); } }
+@keyframes epic-dot { 0%, 80%, 100% { opacity: .25; } 40% { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) {
+  .epic-mascot *, .epic-typing span { animation: none !important; }
+  .epic-launcher { transition: none; }
+}
+
+/* ---------------------------------------------------------------- component library */
+.block-icon { flex: none; display: inline-grid; place-items: center; width: 26px; height: 26px; border-radius: var(--ec-radius-sm); background: var(--ec-accent-soft); color: var(--ec-iris-700); }
+.block-icon svg { width: 16px; height: 16px; }
+.comp-folder { margin-bottom: var(--ec-sp-2); }
+.comp-folder > summary { cursor: pointer; display: flex; align-items: center; gap: var(--ec-sp-2); list-style: none; padding: 6px 8px; }
+.comp-folder > summary::-webkit-details-marker { display: none; }
+.comp-folder > summary::before { content: "▸"; color: var(--ec-text-faint); transition: transform var(--ec-transition); }
+.comp-folder[open] > summary::before { transform: rotate(90deg); }
+.comp-folder .tree-row { gap: var(--ec-sp-2); }
+.kit-banner { display: flex; flex-direction: column; gap: 4px; margin: var(--ec-sp-3); padding: var(--ec-sp-3); border-radius: var(--ec-radius); background: var(--ec-accent-soft); border: 1px solid var(--ec-iris-100); }
+.kit-banner .btn { align-self: flex-start; margin-top: 4px; }
+.org-box { margin-top: var(--ec-sp-4); padding-top: var(--ec-sp-3); border-top: 1px solid var(--ec-border); }
+.block-picker { display: grid; grid-template-columns: 180px minmax(0, 1fr) 300px; gap: var(--ec-sp-4); min-height: 420px; max-height: 70vh; }
+.bp-folders { display: flex; flex-direction: column; gap: 2px; overflow-y: auto; }
+.bp-folders button { display: flex; justify-content: space-between; align-items: center; gap: var(--ec-sp-2); text-align: left; font: inherit; font-size: var(--ec-fs-sm); padding: 8px 10px; border: 0; border-radius: var(--ec-radius-sm); background: transparent; color: var(--ec-text); cursor: pointer; }
+.bp-folders button:hover { background: var(--ec-surface-sunken); }
+.bp-folders button[aria-pressed="true"] { background: var(--ec-accent-soft); color: var(--ec-iris-700); font-weight: 650; }
+.bp-main { display: flex; flex-direction: column; gap: var(--ec-sp-3); min-width: 0; }
+.bp-scroll { overflow-y: auto; padding-right: 4px; }
+.bp-folder { margin-bottom: var(--ec-sp-4); }
+.bp-folder .picker button .row { gap: var(--ec-sp-2); }
+.bp-preview { border-left: 1px solid var(--ec-border); padding-left: var(--ec-sp-4); overflow-y: auto; }
+.bp-preview epic-component-preview iframe { width: 100%; border: 1px solid var(--ec-border); border-radius: var(--ec-radius-sm); background: var(--ec-surface); }
+@media (max-width: 1000px) { .block-picker { grid-template-columns: 1fr; max-height: none; } .bp-preview { display: none; } .bp-folders { flex-direction: row; flex-wrap: wrap; } }
+.dialog-wide:has(.block-picker) { width: min(1180px, 100%); }
+.bp-preview epic-component-preview.has-example > :not(iframe) { display: none; }

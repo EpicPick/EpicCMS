@@ -1,0 +1,2225 @@
+{
+ "key": "starter",
+ "name": "Kit de démarrage",
+ "description": "Une bibliothèque de sections prêtes à l'emploi, rangées par catégorie, avec leur rendu dans les sites de démonstration.",
+ "sections": [
+  "hero",
+  "hero_split",
+  "page_header",
+  "hero_video",
+  "text",
+  "text_image",
+  "quote",
+  "stats",
+  "steps",
+  "timeline",
+  "columns",
+  "callout",
+  "cards",
+  "features",
+  "team",
+  "testimonials",
+  "logos",
+  "gallery",
+  "cta_banner",
+  "pricing",
+  "comparison",
+  "contact",
+  "newsletter",
+  "media",
+  "video",
+  "map",
+  "embed",
+  "faq",
+  "tabs",
+  "accordion",
+  "table",
+  "divider",
+  "breadcrumb",
+  "toc",
+  "link_list"
+ ],
+ "components": [
+  {
+   "category": "Grilles",
+   "icon": "grid",
+   "tags": [
+    "élément",
+    "carte"
+   ],
+   "schema": {
+    "key": "card",
+    "kind": "nested",
+    "name": "Carte",
+    "fields": [
+     {
+      "key": "title",
+      "type": "text",
+      "label": "Titre",
+      "required": true,
+      "maxLength": 80
+     },
+     {
+      "key": "body",
+      "type": "textarea",
+      "label": "Texte",
+      "maxLength": 400
+     },
+     {
+      "key": "image",
+      "type": "asset",
+      "label": "Image",
+      "accept": [
+       "image/*"
+      ]
+     },
+     {
+      "key": "link",
+      "type": "link",
+      "label": "Lien"
+     }
+    ],
+    "previewField": "title"
+   }
+  },
+  {
+   "category": "Structure",
+   "icon": "faq",
+   "tags": [
+    "élément",
+    "faq"
+   ],
+   "schema": {
+    "key": "faq_item",
+    "kind": "nested",
+    "name": "Question",
+    "fields": [
+     {
+      "key": "question",
+      "type": "text",
+      "label": "Question",
+      "required": true,
+      "maxLength": 200
+     },
+     {
+      "key": "answer",
+      "type": "richtext",
+      "label": "Réponse",
+      "required": true
+     }
+    ],
+    "previewField": "question"
+   }
+  },
+  {
+   "category": "Contenu",
+   "icon": "chart",
+   "tags": [
+    "élément",
+    "chiffre"
+   ],
+   "schema": {
+    "key": "stat_item",
+    "kind": "nested",
+    "name": "Chiffre",
+    "fields": [
+     {
+      "key": "value",
+      "type": "text",
+      "label": "Valeur",
+      "required": true,
+      "maxLength": 20
+     },
+     {
+      "key": "label",
+      "type": "text",
+      "label": "Libellé",
+      "required": true,
+      "maxLength": 80
+     }
+    ],
+    "previewField": "label"
+   }
+  },
+  {
+   "category": "Contenu",
+   "icon": "steps",
+   "tags": [
+    "élément",
+    "étape"
+   ],
+   "schema": {
+    "key": "step_item",
+    "kind": "nested",
+    "name": "Étape",
+    "fields": [
+     {
+      "key": "title",
+      "type": "text",
+      "label": "Titre",
+      "required": true,
+      "maxLength": 80
+     },
+     {
+      "key": "body",
+      "type": "textarea",
+      "label": "Texte",
+      "maxLength": 300
+     }
+    ],
+    "previewField": "title"
+   }
+  },
+  {
+   "category": "Contenu",
+   "icon": "clock",
+   "tags": [
+    "élément",
+    "date"
+   ],
+   "schema": {
+    "key": "timeline_item",
+    "kind": "nested",
+    "name": "Date de la frise",
+    "fields": [
+     {
+      "key": "date",
+      "type": "text",
+      "label": "Date",
+      "required": true,
+      "maxLength": 30
+     },
+     {
+      "key": "title",
+      "type": "text",
+      "label": "Titre",
+      "required": true,
+      "maxLength": 100
+     },
+     {
+      "key": "body",
+      "type": "textarea",
+      "label": "Texte",
+      "maxLength": 400
+     }
+    ],
+    "previewField": "title"
+   }
+  },
+  {
+   "category": "Contenu",
+   "icon": "columns",
+   "tags": [
+    "élément",
+    "colonne"
+   ],
+   "schema": {
+    "key": "column_item",
+    "kind": "nested",
+    "name": "Colonne",
+    "fields": [
+     {
+      "key": "heading",
+      "type": "text",
+      "label": "Intertitre",
+      "maxLength": 100
+     },
+     {
+      "key": "body",
+      "type": "richtext",
+      "label": "Contenu",
+      "required": true
+     }
+    ],
+    "previewField": "heading"
+   }
+  },
+  {
+   "category": "Grilles",
+   "icon": "star",
+   "tags": [
+    "élément",
+    "avantage"
+   ],
+   "schema": {
+    "key": "feature_item",
+    "kind": "nested",
+    "name": "Avantage",
+    "fields": [
+     {
+      "key": "icon",
+      "type": "select",
+      "label": "Icône",
+      "options": [
+       "star",
+       "heart",
+       "leaf",
+       "shield",
+       "clock",
+       "map",
+       "users",
+       "tool",
+       "chat",
+       "check"
+      ],
+      "default": "check"
+     },
+     {
+      "key": "title",
+      "type": "text",
+      "label": "Titre",
+      "required": true,
+      "maxLength": 80
+     },
+     {
+      "key": "body",
+      "type": "textarea",
+      "label": "Texte",
+      "maxLength": 300
+     }
+    ],
+    "previewField": "title"
+   }
+  },
+  {
+   "category": "Grilles",
+   "icon": "users",
+   "tags": [
+    "élément",
+    "personne"
+   ],
+   "schema": {
+    "key": "team_member",
+    "kind": "nested",
+    "name": "Membre de l'équipe",
+    "fields": [
+     {
+      "key": "name",
+      "type": "text",
+      "label": "Nom",
+      "required": true,
+      "maxLength": 80
+     },
+     {
+      "key": "role",
+      "type": "text",
+      "label": "Fonction",
+      "maxLength": 80
+     },
+     {
+      "key": "photo",
+      "type": "asset",
+      "label": "Photo",
+      "accept": [
+       "image/*"
+      ]
+     },
+     {
+      "key": "bio",
+      "type": "textarea",
+      "label": "Présentation",
+      "maxLength": 400
+     },
+     {
+      "key": "link",
+      "type": "link",
+      "label": "Lien"
+     }
+    ],
+    "previewField": "name"
+   }
+  },
+  {
+   "category": "Grilles",
+   "icon": "message",
+   "tags": [
+    "élément",
+    "avis"
+   ],
+   "schema": {
+    "key": "testimonial",
+    "kind": "nested",
+    "name": "Témoignage",
+    "fields": [
+     {
+      "key": "quote",
+      "type": "textarea",
+      "label": "Citation",
+      "required": true,
+      "maxLength": 600
+     },
+     {
+      "key": "author",
+      "type": "text",
+      "label": "Auteur",
+      "required": true,
+      "maxLength": 80
+     },
+     {
+      "key": "role",
+      "type": "text",
+      "label": "Fonction ou ville",
+      "maxLength": 80
+     },
+     {
+      "key": "photo",
+      "type": "asset",
+      "label": "Photo",
+      "accept": [
+       "image/*"
+      ]
+     }
+    ],
+    "previewField": "author"
+   }
+  },
+  {
+   "category": "Grilles",
+   "icon": "logo",
+   "tags": [
+    "élément",
+    "logo"
+   ],
+   "schema": {
+    "key": "logo_item",
+    "kind": "nested",
+    "name": "Logo",
+    "fields": [
+     {
+      "key": "name",
+      "type": "text",
+      "label": "Nom",
+      "required": true,
+      "maxLength": 80
+     },
+     {
+      "key": "image",
+      "type": "asset",
+      "label": "Logo",
+      "accept": [
+       "image/*"
+      ]
+     },
+     {
+      "key": "link",
+      "type": "link",
+      "label": "Lien"
+     }
+    ],
+    "previewField": "name"
+   }
+  },
+  {
+   "category": "Médias",
+   "icon": "gallery",
+   "tags": [
+    "élément",
+    "image"
+   ],
+   "schema": {
+    "key": "gallery_item",
+    "kind": "nested",
+    "name": "Image de galerie",
+    "fields": [
+     {
+      "key": "image",
+      "type": "asset",
+      "label": "Image",
+      "accept": [
+       "image/*"
+      ],
+      "required": true
+     },
+     {
+      "key": "caption",
+      "type": "text",
+      "label": "Légende",
+      "maxLength": 200
+     }
+    ],
+    "previewField": "caption"
+   }
+  },
+  {
+   "category": "Conversion",
+   "icon": "price",
+   "tags": [
+    "élément",
+    "tarif"
+   ],
+   "schema": {
+    "key": "pricing_plan",
+    "kind": "nested",
+    "name": "Offre",
+    "fields": [
+     {
+      "key": "name",
+      "type": "text",
+      "label": "Nom",
+      "required": true,
+      "maxLength": 60
+     },
+     {
+      "key": "price",
+      "type": "text",
+      "label": "Prix",
+      "required": true,
+      "maxLength": 30
+     },
+     {
+      "key": "period",
+      "type": "text",
+      "label": "Période",
+      "maxLength": 30
+     },
+     {
+      "key": "features",
+      "type": "textarea",
+      "label": "Inclus (une ligne par élément)",
+      "maxLength": 1000
+     },
+     {
+      "key": "cta",
+      "type": "link",
+      "label": "Bouton"
+     },
+     {
+      "key": "highlighted",
+      "type": "boolean",
+      "label": "Mise en avant"
+     }
+    ],
+    "previewField": "name"
+   }
+  },
+  {
+   "category": "Conversion",
+   "icon": "compare",
+   "tags": [
+    "élément",
+    "comparatif"
+   ],
+   "schema": {
+    "key": "comparison_row",
+    "kind": "nested",
+    "name": "Ligne de comparatif",
+    "fields": [
+     {
+      "key": "feature",
+      "type": "text",
+      "label": "Critère",
+      "required": true,
+      "maxLength": 100
+     },
+     {
+      "key": "a",
+      "type": "text",
+      "label": "Colonne A",
+      "maxLength": 60
+     },
+     {
+      "key": "b",
+      "type": "text",
+      "label": "Colonne B",
+      "maxLength": 60
+     }
+    ],
+    "previewField": "feature"
+   }
+  },
+  {
+   "category": "Structure",
+   "icon": "tabs",
+   "tags": [
+    "élément",
+    "onglet"
+   ],
+   "schema": {
+    "key": "tab_item",
+    "kind": "nested",
+    "name": "Onglet",
+    "fields": [
+     {
+      "key": "label",
+      "type": "text",
+      "label": "Titre de l'onglet",
+      "required": true,
+      "maxLength": 40
+     },
+     {
+      "key": "body",
+      "type": "richtext",
+      "label": "Contenu",
+      "required": true
+     }
+    ],
+    "previewField": "label"
+   }
+  },
+  {
+   "category": "Structure",
+   "icon": "list",
+   "tags": [
+    "élément",
+    "accordéon"
+   ],
+   "schema": {
+    "key": "accordion_item",
+    "kind": "nested",
+    "name": "Panneau",
+    "fields": [
+     {
+      "key": "title",
+      "type": "text",
+      "label": "Titre",
+      "required": true,
+      "maxLength": 120
+     },
+     {
+      "key": "body",
+      "type": "richtext",
+      "label": "Contenu",
+      "required": true
+     }
+    ],
+    "previewField": "title"
+   }
+  },
+  {
+   "category": "Navigation",
+   "icon": "link",
+   "tags": [
+    "élément",
+    "lien"
+   ],
+   "schema": {
+    "key": "link_item",
+    "kind": "nested",
+    "name": "Lien",
+    "fields": [
+     {
+      "key": "link",
+      "type": "link",
+      "label": "Lien",
+      "required": true
+     },
+     {
+      "key": "description",
+      "type": "text",
+      "label": "Description",
+      "maxLength": 200
+     }
+    ]
+   }
+  },
+  {
+   "category": "En-têtes",
+   "icon": "hero",
+   "tags": [
+    "bannière",
+    "accueil",
+    "titre"
+   ],
+   "schema": {
+    "key": "hero",
+    "kind": "nested",
+    "name": "Hero",
+    "fields": [
+     {
+      "key": "eyebrow",
+      "type": "text",
+      "label": "Sur-titre",
+      "maxLength": 60
+     },
+     {
+      "key": "title",
+      "type": "text",
+      "label": "Titre",
+      "required": true,
+      "maxLength": 120
+     },
+     {
+      "key": "description",
+      "type": "richtext",
+      "label": "Description"
+     },
+     {
+      "key": "image",
+      "type": "asset",
+      "label": "Image",
+      "accept": [
+       "image/*"
+      ]
+     },
+     {
+      "key": "cta",
+      "type": "link",
+      "label": "Appel à l'action"
+     },
+     {
+      "key": "variant",
+      "type": "select",
+      "label": "Variante",
+      "options": [
+       "light",
+       "dark"
+      ],
+      "default": "dark"
+     }
+    ],
+    "previewField": "title"
+   }
+  },
+  {
+   "category": "En-têtes",
+   "icon": "hero",
+   "tags": [
+    "bannière",
+    "image",
+    "accueil"
+   ],
+   "schema": {
+    "key": "hero_split",
+    "kind": "nested",
+    "name": "Hero image à côté",
+    "fields": [
+     {
+      "key": "eyebrow",
+      "type": "text",
+      "label": "Sur-titre",
+      "maxLength": 60
+     },
+     {
+      "key": "title",
+      "type": "text",
+      "label": "Titre",
+      "required": true,
+      "maxLength": 120
+     },
+     {
+      "key": "text",
+      "type": "richtext",
+      "label": "Texte"
+     },
+     {
+      "key": "image",
+      "type": "asset",
+      "label": "Image",
+      "accept": [
+       "image/*"
+      ],
+      "required": true
+     },
+     {
+      "key": "image_side",
+      "type": "select",
+      "label": "Position de l'image",
+      "options": [
+       "right",
+       "left"
+      ],
+      "default": "right"
+     },
+     {
+      "key": "cta",
+      "type": "link",
+      "label": "Appel à l'action"
+     },
+     {
+      "key": "secondary",
+      "type": "link",
+      "label": "Lien secondaire"
+     }
+    ],
+    "previewField": "title"
+   }
+  },
+  {
+   "category": "En-têtes",
+   "icon": "header",
+   "tags": [
+    "titre",
+    "intro"
+   ],
+   "schema": {
+    "key": "page_header",
+    "kind": "nested",
+    "name": "Bandeau de page",
+    "fields": [
+     {
+      "key": "eyebrow",
+      "type": "text",
+      "label": "Sur-titre",
+      "maxLength": 60
+     },
+     {
+      "key": "title",
+      "type": "text",
+      "label": "Titre",
+      "required": true,
+      "maxLength": 120
+     },
+     {
+      "key": "intro",
+      "type": "textarea",
+      "label": "Introduction",
+      "maxLength": 400
+     },
+     {
+      "key": "tone",
+      "type": "select",
+      "label": "Fond",
+      "options": [
+       "plain",
+       "tinted",
+       "dark"
+      ],
+      "default": "tinted"
+     }
+    ],
+    "previewField": "title"
+   }
+  },
+  {
+   "category": "En-têtes",
+   "icon": "video",
+   "tags": [
+    "vidéo",
+    "bannière"
+   ],
+   "schema": {
+    "key": "hero_video",
+    "kind": "nested",
+    "name": "Hero vidéo",
+    "fields": [
+     {
+      "key": "title",
+      "type": "text",
+      "label": "Titre",
+      "required": true,
+      "maxLength": 120
+     },
+     {
+      "key": "subtitle",
+      "type": "textarea",
+      "label": "Sous-titre",
+      "maxLength": 300
+     },
+     {
+      "key": "video",
+      "type": "link",
+      "label": "Lien de la vidéo",
+      "required": true
+     },
+     {
+      "key": "poster",
+      "type": "asset",
+      "label": "Image d'attente",
+      "accept": [
+       "image/*"
+      ]
+     },
+     {
+      "key": "cta",
+      "type": "link",
+      "label": "Appel à l'action"
+     }
+    ],
+    "previewField": "title"
+   }
+  },
+  {
+   "category": "Contenu",
+   "icon": "text",
+   "tags": [
+    "paragraphe",
+    "article"
+   ],
+   "schema": {
+    "key": "text",
+    "kind": "nested",
+    "name": "Texte",
+    "fields": [
+     {
+      "key": "heading",
+      "type": "text",
+      "label": "Intertitre",
+      "maxLength": 120
+     },
+     {
+      "key": "body",
+      "type": "richtext",
+      "label": "Contenu",
+      "required": true
+     }
+    ],
+    "previewField": "heading"
+   }
+  },
+  {
+   "category": "Contenu",
+   "icon": "image",
+   "tags": [
+    "image",
+    "présentation"
+   ],
+   "schema": {
+    "key": "text_image",
+    "kind": "nested",
+    "name": "Texte et image",
+    "fields": [
+     {
+      "key": "heading",
+      "type": "text",
+      "label": "Intertitre",
+      "maxLength": 120
+     },
+     {
+      "key": "body",
+      "type": "richtext",
+      "label": "Contenu",
+      "required": true
+     },
+     {
+      "key": "image",
+      "type": "asset",
+      "label": "Image",
+      "accept": [
+       "image/*"
+      ],
+      "required": true
+     },
+     {
+      "key": "image_side",
+      "type": "select",
+      "label": "Position de l'image",
+      "options": [
+       "right",
+       "left"
+      ],
+      "default": "right"
+     },
+     {
+      "key": "link",
+      "type": "link",
+      "label": "Lien"
+     }
+    ],
+    "previewField": "heading"
+   }
+  },
+  {
+   "category": "Contenu",
+   "icon": "quote",
+   "tags": [
+    "citation",
+    "avis"
+   ],
+   "schema": {
+    "key": "quote",
+    "kind": "nested",
+    "name": "Citation",
+    "fields": [
+     {
+      "key": "quote",
+      "type": "textarea",
+      "label": "Citation",
+      "required": true,
+      "maxLength": 600
+     },
+     {
+      "key": "author",
+      "type": "text",
+      "label": "Auteur",
+      "maxLength": 80
+     },
+     {
+      "key": "role",
+      "type": "text",
+      "label": "Fonction",
+      "maxLength": 80
+     },
+     {
+      "key": "photo",
+      "type": "asset",
+      "label": "Photo",
+      "accept": [
+       "image/*"
+      ]
+     }
+    ],
+    "previewField": "author"
+   }
+  },
+  {
+   "category": "Contenu",
+   "icon": "chart",
+   "tags": [
+    "chiffres",
+    "statistiques"
+   ],
+   "schema": {
+    "key": "stats",
+    "kind": "nested",
+    "name": "Chiffres clés",
+    "fields": [
+     {
+      "key": "heading",
+      "type": "text",
+      "label": "Titre",
+      "maxLength": 120
+     },
+     {
+      "key": "items",
+      "type": "blocks",
+      "label": "Chiffres",
+      "allow": [
+       "stat_item"
+      ],
+      "maxItems": 6
+     }
+    ],
+    "previewField": "heading"
+   }
+  },
+  {
+   "category": "Contenu",
+   "icon": "steps",
+   "tags": [
+    "processus",
+    "méthode"
+   ],
+   "schema": {
+    "key": "steps",
+    "kind": "nested",
+    "name": "Étapes",
+    "fields": [
+     {
+      "key": "heading",
+      "type": "text",
+      "label": "Titre",
+      "maxLength": 120
+     },
+     {
+      "key": "items",
+      "type": "blocks",
+      "label": "Étapes",
+      "allow": [
+       "step_item"
+      ],
+      "maxItems": 8
+     }
+    ],
+    "previewField": "heading"
+   }
+  },
+  {
+   "category": "Contenu",
+   "icon": "clock",
+   "tags": [
+    "histoire",
+    "dates"
+   ],
+   "schema": {
+    "key": "timeline",
+    "kind": "nested",
+    "name": "Frise chronologique",
+    "fields": [
+     {
+      "key": "heading",
+      "type": "text",
+      "label": "Titre",
+      "maxLength": 120
+     },
+     {
+      "key": "items",
+      "type": "blocks",
+      "label": "Dates",
+      "allow": [
+       "timeline_item"
+      ],
+      "maxItems": 20
+     }
+    ],
+    "previewField": "heading"
+   }
+  },
+  {
+   "category": "Contenu",
+   "icon": "columns",
+   "tags": [
+    "colonnes",
+    "mise en page"
+   ],
+   "schema": {
+    "key": "columns",
+    "kind": "nested",
+    "name": "Colonnes de texte",
+    "fields": [
+     {
+      "key": "heading",
+      "type": "text",
+      "label": "Titre",
+      "maxLength": 120
+     },
+     {
+      "key": "columns",
+      "type": "select",
+      "label": "Colonnes",
+      "options": [
+       "2",
+       "3"
+      ],
+      "default": "2"
+     },
+     {
+      "key": "items",
+      "type": "blocks",
+      "label": "Colonnes",
+      "allow": [
+       "column_item"
+      ],
+      "maxItems": 3
+     }
+    ],
+    "previewField": "heading"
+   }
+  },
+  {
+   "category": "Contenu",
+   "icon": "info",
+   "tags": [
+    "note",
+    "alerte",
+    "information"
+   ],
+   "schema": {
+    "key": "callout",
+    "kind": "nested",
+    "name": "Encadré",
+    "fields": [
+     {
+      "key": "tone",
+      "type": "select",
+      "label": "Ton",
+      "options": [
+       "info",
+       "success",
+       "warning"
+      ],
+      "default": "info"
+     },
+     {
+      "key": "title",
+      "type": "text",
+      "label": "Titre",
+      "maxLength": 120
+     },
+     {
+      "key": "body",
+      "type": "textarea",
+      "label": "Texte",
+      "required": true,
+      "maxLength": 600
+     }
+    ],
+    "previewField": "title"
+   }
+  },
+  {
+   "category": "Grilles",
+   "icon": "grid",
+   "tags": [
+    "cartes",
+    "services"
+   ],
+   "schema": {
+    "key": "cards",
+    "kind": "nested",
+    "name": "Grille de cartes",
+    "fields": [
+     {
+      "key": "heading",
+      "type": "text",
+      "label": "Titre de section",
+      "maxLength": 120
+     },
+     {
+      "key": "columns",
+      "type": "select",
+      "label": "Colonnes",
+      "options": [
+       "2",
+       "3"
+      ],
+      "default": "3"
+     },
+     {
+      "key": "items",
+      "type": "blocks",
+      "label": "Cartes",
+      "allow": [
+       "card"
+      ],
+      "maxItems": 6
+     }
+    ],
+    "previewField": "heading"
+   }
+  },
+  {
+   "category": "Grilles",
+   "icon": "star",
+   "tags": [
+    "atouts",
+    "icônes",
+    "services"
+   ],
+   "schema": {
+    "key": "features",
+    "kind": "nested",
+    "name": "Avantages",
+    "fields": [
+     {
+      "key": "heading",
+      "type": "text",
+      "label": "Titre",
+      "maxLength": 120
+     },
+     {
+      "key": "intro",
+      "type": "textarea",
+      "label": "Introduction",
+      "maxLength": 300
+     },
+     {
+      "key": "items",
+      "type": "blocks",
+      "label": "Avantages",
+      "allow": [
+       "feature_item"
+      ],
+      "maxItems": 9
+     }
+    ],
+    "previewField": "heading"
+   }
+  },
+  {
+   "category": "Grilles",
+   "icon": "users",
+   "tags": [
+    "équipe",
+    "personnes"
+   ],
+   "schema": {
+    "key": "team",
+    "kind": "nested",
+    "name": "Équipe",
+    "fields": [
+     {
+      "key": "heading",
+      "type": "text",
+      "label": "Titre",
+      "maxLength": 120
+     },
+     {
+      "key": "items",
+      "type": "blocks",
+      "label": "Membres",
+      "allow": [
+       "team_member"
+      ],
+      "maxItems": 12
+     }
+    ],
+    "previewField": "heading"
+   }
+  },
+  {
+   "category": "Grilles",
+   "icon": "message",
+   "tags": [
+    "avis",
+    "clients"
+   ],
+   "schema": {
+    "key": "testimonials",
+    "kind": "nested",
+    "name": "Témoignages",
+    "fields": [
+     {
+      "key": "heading",
+      "type": "text",
+      "label": "Titre",
+      "maxLength": 120
+     },
+     {
+      "key": "items",
+      "type": "blocks",
+      "label": "Témoignages",
+      "allow": [
+       "testimonial"
+      ],
+      "maxItems": 9
+     }
+    ],
+    "previewField": "heading"
+   }
+  },
+  {
+   "category": "Grilles",
+   "icon": "logo",
+   "tags": [
+    "partenaires",
+    "références"
+   ],
+   "schema": {
+    "key": "logos",
+    "kind": "nested",
+    "name": "Logos clients",
+    "fields": [
+     {
+      "key": "heading",
+      "type": "text",
+      "label": "Titre",
+      "maxLength": 120
+     },
+     {
+      "key": "items",
+      "type": "blocks",
+      "label": "Logos",
+      "allow": [
+       "logo_item"
+      ],
+      "maxItems": 12
+     }
+    ],
+    "previewField": "heading"
+   }
+  },
+  {
+   "category": "Médias",
+   "icon": "gallery",
+   "tags": [
+    "photos",
+    "images"
+   ],
+   "schema": {
+    "key": "gallery",
+    "kind": "nested",
+    "name": "Galerie",
+    "fields": [
+     {
+      "key": "heading",
+      "type": "text",
+      "label": "Titre",
+      "maxLength": 120
+     },
+     {
+      "key": "columns",
+      "type": "select",
+      "label": "Colonnes",
+      "options": [
+       "2",
+       "3",
+       "4"
+      ],
+      "default": "3"
+     },
+     {
+      "key": "items",
+      "type": "blocks",
+      "label": "Images",
+      "allow": [
+       "gallery_item"
+      ],
+      "maxItems": 24
+     }
+    ],
+    "previewField": "heading"
+   }
+  },
+  {
+   "category": "Conversion",
+   "icon": "megaphone",
+   "tags": [
+    "bouton",
+    "contact",
+    "conversion"
+   ],
+   "schema": {
+    "key": "cta_banner",
+    "kind": "nested",
+    "name": "Appel à l'action",
+    "fields": [
+     {
+      "key": "title",
+      "type": "text",
+      "label": "Titre",
+      "required": true,
+      "maxLength": 120
+     },
+     {
+      "key": "text",
+      "type": "textarea",
+      "label": "Texte",
+      "maxLength": 300
+     },
+     {
+      "key": "primary",
+      "type": "link",
+      "label": "Bouton principal"
+     },
+     {
+      "key": "secondary",
+      "type": "link",
+      "label": "Lien secondaire"
+     },
+     {
+      "key": "tone",
+      "type": "select",
+      "label": "Fond",
+      "options": [
+       "accent",
+       "dark",
+       "light"
+      ],
+      "default": "accent"
+     }
+    ],
+    "previewField": "title"
+   }
+  },
+  {
+   "category": "Conversion",
+   "icon": "price",
+   "tags": [
+    "prix",
+    "offres"
+   ],
+   "schema": {
+    "key": "pricing",
+    "kind": "nested",
+    "name": "Tarifs",
+    "fields": [
+     {
+      "key": "heading",
+      "type": "text",
+      "label": "Titre",
+      "maxLength": 120
+     },
+     {
+      "key": "intro",
+      "type": "textarea",
+      "label": "Introduction",
+      "maxLength": 300
+     },
+     {
+      "key": "items",
+      "type": "blocks",
+      "label": "Offres",
+      "allow": [
+       "pricing_plan"
+      ],
+      "maxItems": 4
+     }
+    ],
+    "previewField": "heading"
+   }
+  },
+  {
+   "category": "Conversion",
+   "icon": "compare",
+   "tags": [
+    "tableau",
+    "comparer"
+   ],
+   "schema": {
+    "key": "comparison",
+    "kind": "nested",
+    "name": "Comparatif",
+    "fields": [
+     {
+      "key": "heading",
+      "type": "text",
+      "label": "Titre",
+      "maxLength": 120
+     },
+     {
+      "key": "label_a",
+      "type": "text",
+      "label": "Titre colonne A",
+      "required": true,
+      "maxLength": 40
+     },
+     {
+      "key": "label_b",
+      "type": "text",
+      "label": "Titre colonne B",
+      "required": true,
+      "maxLength": 40
+     },
+     {
+      "key": "items",
+      "type": "blocks",
+      "label": "Lignes",
+      "allow": [
+       "comparison_row"
+      ],
+      "maxItems": 20
+     }
+    ],
+    "previewField": "heading"
+   }
+  },
+  {
+   "category": "Conversion",
+   "icon": "mail",
+   "tags": [
+    "contact",
+    "adresse",
+    "horaires"
+   ],
+   "schema": {
+    "key": "contact",
+    "kind": "nested",
+    "name": "Coordonnées",
+    "fields": [
+     {
+      "key": "heading",
+      "type": "text",
+      "label": "Titre",
+      "maxLength": 120
+     },
+     {
+      "key": "text",
+      "type": "textarea",
+      "label": "Texte",
+      "maxLength": 400
+     },
+     {
+      "key": "email",
+      "type": "text",
+      "label": "E-mail",
+      "maxLength": 120
+     },
+     {
+      "key": "phone",
+      "type": "text",
+      "label": "Téléphone",
+      "maxLength": 40
+     },
+     {
+      "key": "address",
+      "type": "textarea",
+      "label": "Adresse",
+      "maxLength": 300
+     },
+     {
+      "key": "hours",
+      "type": "textarea",
+      "label": "Horaires",
+      "maxLength": 300
+     }
+    ],
+    "previewField": "heading"
+   }
+  },
+  {
+   "category": "Conversion",
+   "icon": "send",
+   "tags": [
+    "inscription",
+    "e-mail"
+   ],
+   "schema": {
+    "key": "newsletter",
+    "kind": "nested",
+    "name": "Lettre d'information",
+    "fields": [
+     {
+      "key": "title",
+      "type": "text",
+      "label": "Titre",
+      "required": true,
+      "maxLength": 120
+     },
+     {
+      "key": "text",
+      "type": "textarea",
+      "label": "Texte",
+      "maxLength": 300
+     },
+     {
+      "key": "button_label",
+      "type": "text",
+      "label": "Texte du bouton",
+      "maxLength": 40,
+      "default": "S'inscrire"
+     },
+     {
+      "key": "action",
+      "type": "link",
+      "label": "Page d'inscription",
+      "required": true
+     },
+     {
+      "key": "privacy",
+      "type": "textarea",
+      "label": "Mention de confidentialité",
+      "maxLength": 300
+     }
+    ],
+    "previewField": "title",
+    "description": "Renvoie vers la page d'inscription de votre outil d'e-mailing."
+   }
+  },
+  {
+   "category": "Médias",
+   "icon": "image",
+   "tags": [
+    "image",
+    "photo"
+   ],
+   "schema": {
+    "key": "media",
+    "kind": "nested",
+    "name": "Média",
+    "fields": [
+     {
+      "key": "image",
+      "type": "asset",
+      "label": "Image",
+      "accept": [
+       "image/*"
+      ],
+      "required": true
+     },
+     {
+      "key": "caption",
+      "type": "text",
+      "label": "Légende",
+      "maxLength": 200
+     },
+     {
+      "key": "layout",
+      "type": "select",
+      "label": "Disposition",
+      "options": [
+       "wide",
+       "contained"
+      ],
+      "default": "contained"
+     }
+    ],
+    "previewField": "caption"
+   }
+  },
+  {
+   "category": "Médias",
+   "icon": "video",
+   "tags": [
+    "vidéo",
+    "youtube"
+   ],
+   "schema": {
+    "key": "video",
+    "kind": "nested",
+    "name": "Vidéo",
+    "fields": [
+     {
+      "key": "video",
+      "type": "link",
+      "label": "Lien de la vidéo",
+      "required": true
+     },
+     {
+      "key": "title",
+      "type": "text",
+      "label": "Titre",
+      "maxLength": 120
+     },
+     {
+      "key": "poster",
+      "type": "asset",
+      "label": "Image d'attente",
+      "accept": [
+       "image/*"
+      ]
+     },
+     {
+      "key": "caption",
+      "type": "text",
+      "label": "Légende",
+      "maxLength": 200
+     }
+    ],
+    "previewField": "title",
+    "description": "Affiche une vignette qui ouvre la vidéo ; aucun lecteur tiers n'est chargé."
+   }
+  },
+  {
+   "category": "Médias",
+   "icon": "map",
+   "tags": [
+    "carte",
+    "adresse",
+    "accès"
+   ],
+   "schema": {
+    "key": "map",
+    "kind": "nested",
+    "name": "Plan d'accès",
+    "fields": [
+     {
+      "key": "title",
+      "type": "text",
+      "label": "Titre",
+      "maxLength": 120
+     },
+     {
+      "key": "address",
+      "type": "textarea",
+      "label": "Adresse",
+      "required": true,
+      "maxLength": 300
+     },
+     {
+      "key": "link",
+      "type": "link",
+      "label": "Lien vers la carte"
+     },
+     {
+      "key": "directions",
+      "type": "textarea",
+      "label": "Comment venir",
+      "maxLength": 500
+     }
+    ],
+    "previewField": "title"
+   }
+  },
+  {
+   "category": "Médias",
+   "icon": "link",
+   "tags": [
+    "lien",
+    "intégration"
+   ],
+   "schema": {
+    "key": "embed",
+    "kind": "nested",
+    "name": "Contenu externe",
+    "fields": [
+     {
+      "key": "title",
+      "type": "text",
+      "label": "Titre",
+      "required": true,
+      "maxLength": 120
+     },
+     {
+      "key": "text",
+      "type": "textarea",
+      "label": "Description",
+      "maxLength": 300
+     },
+     {
+      "key": "link",
+      "type": "link",
+      "label": "Lien",
+      "required": true
+     }
+    ],
+    "previewField": "title",
+    "description": "Carte de lien vers un contenu externe (aucune iframe)."
+   }
+  },
+  {
+   "category": "Structure",
+   "icon": "faq",
+   "tags": [
+    "questions",
+    "aide"
+   ],
+   "schema": {
+    "key": "faq",
+    "kind": "nested",
+    "name": "FAQ",
+    "fields": [
+     {
+      "key": "heading",
+      "type": "text",
+      "label": "Titre",
+      "maxLength": 120
+     },
+     {
+      "key": "items",
+      "type": "blocks",
+      "label": "Questions",
+      "allow": [
+       "faq_item"
+      ]
+     }
+    ],
+    "previewField": "heading"
+   }
+  },
+  {
+   "category": "Structure",
+   "icon": "tabs",
+   "tags": [
+    "onglets",
+    "rubriques"
+   ],
+   "schema": {
+    "key": "tabs",
+    "kind": "nested",
+    "name": "Onglets",
+    "fields": [
+     {
+      "key": "heading",
+      "type": "text",
+      "label": "Titre",
+      "maxLength": 120
+     },
+     {
+      "key": "items",
+      "type": "blocks",
+      "label": "Onglets",
+      "allow": [
+       "tab_item"
+      ],
+      "maxItems": 6
+     }
+    ],
+    "previewField": "heading"
+   }
+  },
+  {
+   "category": "Structure",
+   "icon": "list",
+   "tags": [
+    "dépliant",
+    "détails"
+   ],
+   "schema": {
+    "key": "accordion",
+    "kind": "nested",
+    "name": "Accordéon",
+    "fields": [
+     {
+      "key": "heading",
+      "type": "text",
+      "label": "Titre",
+      "maxLength": 120
+     },
+     {
+      "key": "items",
+      "type": "blocks",
+      "label": "Panneaux",
+      "allow": [
+       "accordion_item"
+      ],
+      "maxItems": 20
+     }
+    ],
+    "previewField": "heading"
+   }
+  },
+  {
+   "category": "Structure",
+   "icon": "table",
+   "tags": [
+    "tableau",
+    "données"
+   ],
+   "schema": {
+    "key": "table",
+    "kind": "nested",
+    "name": "Tableau",
+    "fields": [
+     {
+      "key": "heading",
+      "type": "text",
+      "label": "Titre",
+      "maxLength": 120
+     },
+     {
+      "key": "rows",
+      "type": "textarea",
+      "label": "Lignes (cellules séparées par ;)",
+      "required": true,
+      "maxLength": 5000
+     },
+     {
+      "key": "header",
+      "type": "boolean",
+      "label": "Première ligne = en-tête"
+     },
+     {
+      "key": "caption",
+      "type": "text",
+      "label": "Légende",
+      "maxLength": 200
+     }
+    ],
+    "previewField": "heading"
+   }
+  },
+  {
+   "category": "Structure",
+   "icon": "divider",
+   "tags": [
+    "espace",
+    "ligne"
+   ],
+   "schema": {
+    "key": "divider",
+    "kind": "nested",
+    "name": "Séparateur",
+    "fields": [
+     {
+      "key": "style",
+      "type": "select",
+      "label": "Style",
+      "options": [
+       "line",
+       "space",
+       "ornament"
+      ],
+      "default": "line"
+     }
+    ]
+   }
+  },
+  {
+   "category": "Navigation",
+   "icon": "nav",
+   "tags": [
+    "navigation",
+    "chemin"
+   ],
+   "schema": {
+    "key": "breadcrumb",
+    "kind": "nested",
+    "name": "Fil d'Ariane",
+    "fields": [
+     {
+      "key": "items",
+      "type": "blocks",
+      "label": "Liens",
+      "allow": [
+       "link_item"
+      ],
+      "maxItems": 6
+     }
+    ]
+   }
+  },
+  {
+   "category": "Navigation",
+   "icon": "toc",
+   "tags": [
+    "sommaire",
+    "ancres"
+   ],
+   "schema": {
+    "key": "toc",
+    "kind": "nested",
+    "name": "Sommaire",
+    "fields": [
+     {
+      "key": "title",
+      "type": "text",
+      "label": "Titre",
+      "maxLength": 80,
+      "default": "Sommaire"
+     }
+    ],
+    "previewField": "title",
+    "description": "Liste automatiquement les intertitres de la page."
+   }
+  },
+  {
+   "category": "Navigation",
+   "icon": "link",
+   "tags": [
+    "liens",
+    "ressources"
+   ],
+   "schema": {
+    "key": "link_list",
+    "kind": "nested",
+    "name": "Liste de liens",
+    "fields": [
+     {
+      "key": "heading",
+      "type": "text",
+      "label": "Titre",
+      "maxLength": 120
+     },
+     {
+      "key": "items",
+      "type": "blocks",
+      "label": "Liens",
+      "allow": [
+       "link_item"
+      ],
+      "maxItems": 20
+     }
+    ],
+    "previewField": "heading"
+   }
+  },
+  {
+   "category": "Types de contenu",
+   "icon": "page",
+   "tags": [
+    "page"
+   ],
+   "schema": {
+    "key": "page",
+    "kind": "root",
+    "name": "Page",
+    "fields": [
+     {
+      "key": "title",
+      "type": "text",
+      "label": "Titre",
+      "required": true,
+      "maxLength": 120
+     },
+     {
+      "key": "body",
+      "type": "blocks",
+      "label": "Sections",
+      "allow": [
+       "hero",
+       "hero_split",
+       "page_header",
+       "hero_video",
+       "text",
+       "text_image",
+       "quote",
+       "stats",
+       "steps",
+       "timeline",
+       "columns",
+       "callout",
+       "cards",
+       "features",
+       "team",
+       "testimonials",
+       "logos",
+       "gallery",
+       "cta_banner",
+       "pricing",
+       "comparison",
+       "contact",
+       "newsletter",
+       "media",
+       "video",
+       "map",
+       "embed",
+       "faq",
+       "tabs",
+       "accordion",
+       "table",
+       "divider",
+       "breadcrumb",
+       "toc",
+       "link_list"
+      ]
+     },
+     {
+      "key": "related",
+      "type": "relations",
+      "label": "Pages liées",
+      "to": [
+       "page"
+      ],
+      "maxItems": 3
+     }
+    ],
+    "previewField": "title"
+   }
+  },
+  {
+   "category": "Types de contenu",
+   "icon": "article",
+   "tags": [
+    "blog",
+    "actualité"
+   ],
+   "schema": {
+    "key": "article",
+    "kind": "root",
+    "name": "Article",
+    "fields": [
+     {
+      "key": "title",
+      "type": "text",
+      "label": "Titre",
+      "required": true,
+      "maxLength": 160
+     },
+     {
+      "key": "excerpt",
+      "type": "textarea",
+      "label": "Chapô",
+      "maxLength": 300
+     },
+     {
+      "key": "date",
+      "type": "date",
+      "label": "Date"
+     },
+     {
+      "key": "author",
+      "type": "text",
+      "label": "Auteur"
+     },
+     {
+      "key": "cover",
+      "type": "asset",
+      "label": "Image de couverture",
+      "accept": [
+       "image/*"
+      ]
+     },
+     {
+      "key": "body",
+      "type": "richtext",
+      "label": "Contenu"
+     },
+     {
+      "key": "sections",
+      "type": "blocks",
+      "label": "Sections complémentaires",
+      "allow": [
+       "hero",
+       "hero_split",
+       "page_header",
+       "hero_video",
+       "text",
+       "text_image",
+       "quote",
+       "stats",
+       "steps",
+       "timeline",
+       "columns",
+       "callout",
+       "cards",
+       "features",
+       "team",
+       "testimonials",
+       "logos",
+       "gallery",
+       "cta_banner",
+       "pricing",
+       "comparison",
+       "contact",
+       "newsletter",
+       "media",
+       "video",
+       "map",
+       "embed",
+       "faq",
+       "tabs",
+       "accordion",
+       "table",
+       "divider",
+       "breadcrumb",
+       "toc",
+       "link_list"
+      ]
+     }
+    ],
+    "previewField": "title"
+   }
+  },
+  {
+   "category": "Navigation",
+   "icon": "header",
+   "tags": [
+    "menu",
+    "logo"
+   ],
+   "schema": {
+    "key": "site_header",
+    "kind": "global",
+    "name": "En-tête du site",
+    "fields": [
+     {
+      "key": "site_name",
+      "type": "text",
+      "label": "Nom du site",
+      "required": true,
+      "maxLength": 60
+     },
+     {
+      "key": "logo",
+      "type": "asset",
+      "label": "Logo",
+      "accept": [
+       "image/*"
+      ]
+     },
+     {
+      "key": "items",
+      "type": "blocks",
+      "label": "Menu",
+      "allow": [
+       "link_item"
+      ],
+      "maxItems": 8
+     },
+     {
+      "key": "cta",
+      "type": "link",
+      "label": "Bouton"
+     }
+    ],
+    "previewField": "site_name"
+   }
+  },
+  {
+   "category": "Navigation",
+   "icon": "footer",
+   "tags": [
+    "pied",
+    "contact"
+   ],
+   "schema": {
+    "key": "footer",
+    "kind": "global",
+    "name": "Pied de page",
+    "fields": [
+     {
+      "key": "tagline",
+      "type": "text",
+      "label": "Signature",
+      "maxLength": 200
+     },
+     {
+      "key": "contact_email",
+      "type": "text",
+      "label": "E-mail de contact",
+      "maxLength": 120
+     },
+     {
+      "key": "links",
+      "type": "blocks",
+      "label": "Liens",
+      "allow": [
+       "link_item"
+      ],
+      "maxItems": 12
+     }
+    ]
+   }
+  }
+ ]
+}

@@ -41,6 +41,9 @@ pub struct ExportedComponent {
     pub key: String,
     pub kind: String,
     pub versions: Vec<ComponentSchema>,
+    /// Library folder, icon and tags (absent in exports made before 0006).
+    #[serde(default, flatten)]
+    pub organization: Organization,
 }
 
 #[derive(Debug, Serialize, Deserialize, Clone)]
@@ -125,6 +128,11 @@ async fn collect(app: &App, access: &SpaceAccess, include_assets: bool) -> AppRe
             key: d.key,
             kind: d.kind,
             versions,
+            organization: Organization {
+                category: d.category,
+                icon: d.icon,
+                tags: d.tags,
+            },
         });
     }
     let folder_rows = folder_repo::list(&app.db, sid).await?;
@@ -502,6 +510,7 @@ pub async fn import_zip(
                         access,
                         CreateComponentRequest {
                             schema: latest.clone(),
+                            organization: c.organization.clone(),
                         },
                     )
                     .await

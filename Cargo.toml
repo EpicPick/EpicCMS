@@ -44,7 +44,7 @@ hmac = "0.13"
 base64 = "0.22"
 rand = "0.10"
 subtle = "2"
-tokio = { version = "1.54", features = ["macros", "rt-multi-thread", "signal", "time", "sync", "net", "fs", "io-util"] }
+tokio = { version = "1.54", features = ["macros", "rt-multi-thread", "signal", "time", "sync", "net", "fs", "io-util", "process"] }
 axum = { version = "0.8.9", features = ["macros"] }
 tower = { version = "0.5", features = ["util", "limit"] }
 tower-http = { version = "0.7", features = ["trace", "request-id", "limit", "fs", "cors", "set-header", "compression-gzip", "util"] }

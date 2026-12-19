@@ -269,11 +269,18 @@ pub async fn seed_demo(app: &App, output: &str) -> anyhow::Result<()> {
                 app,
                 &admin_actor,
                 &access,
-                CreateComponentRequest { schema: s },
+                CreateComponentRequest {
+                    schema: s,
+                    organization: Default::default(),
+                },
             )
             .await
             .map_err(crate::app_error)?;
         }
+        // The whole starter library, filed in folders, with its sections allowed in pages.
+        epiccms_application::kits::install(app, &admin_actor, &access, "starter")
+            .await
+            .map_err(crate::app_error)?;
     }
 
     // media

@@ -15,6 +15,8 @@ pub struct AppState {
     pub session: RwSignal<Option<SessionInfo>>,
     pub toasts: RwSignal<Vec<Toast>>,
     pub theme: RwSignal<String>,
+    /// Incremented when contents change outside the editor (e.g. an applied Epic plan).
+    pub content_epoch: RwSignal<u32>,
 }
 
 impl AppState {
@@ -30,6 +32,7 @@ impl AppState {
             session: RwSignal::new(None),
             toasts: RwSignal::new(vec![]),
             theme: RwSignal::new(theme),
+            content_epoch: RwSignal::new(0),
         }
     }
 

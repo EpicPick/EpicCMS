@@ -509,7 +509,16 @@ impl Plan {
     ) -> AppResult<()> {
         for key in &self.report.new_components {
             let schema = reg.latest(key).expect("planned component").clone();
-            schemas::create(app, actor, access, CreateComponentRequest { schema }).await?;
+            schemas::create(
+                app,
+                actor,
+                access,
+                CreateComponentRequest {
+                    schema,
+                    organization: Default::default(),
+                },
+            )
+            .await?;
         }
         for path in self.folders.keys().cloned().collect::<Vec<_>>() {
             if self.folders[&path].is_some() {
