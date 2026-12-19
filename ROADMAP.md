@@ -72,9 +72,9 @@ exécution réelle des tests correspondants.
 | R.1 | Playwright : parcours E2E complet de l'ADR §13 + captures | ✅ |
 | R.2 | MCP E2E avec client réel (rmcp) : refus de publication, dry-run, idempotence | ✅ |
 | R.3 | Sécurité : IDOR, CSRF, XSS richtext, SSRF, fichiers interdits, jetons révoqués | ✅ |
-| R.4 | Benchmark reproductible Delivery (profil ADR §10) | 🟡 |
-| R.5 | Résilience : Redis/S3 indisponibles, redémarrage worker, retry webhook | 🟡 |
-| R.6 | Rapport de recette `docs/recette/RAPPORT.md` | ⬜ |
+| R.4 | Benchmark reproductible Delivery (profil ADR §10) | ✅ |
+| R.5 | Résilience : Redis/S3 indisponibles, redémarrage worker, retry webhook | ✅ |
+| R.6 | Rapport de recette `docs/recette/RAPPORT.md` | ✅ |
 
 ## Phase 4 — Suite du produit (hors MVP)
 
@@ -88,9 +88,6 @@ exécution réelle des tests correspondants.
 
 ## Reste à faire (état au 2026-12-19)
 
-- R.4 Benchmark : scripts prêts (`tests/bench/seed.mjs`, `tests/bench/load.mjs`), build release lancé, **non exécuté** — aucun chiffre publié.
-- R.5 Résilience : Redis indisponible et retry webhook testés ; S3 indisponible, redémarrage worker et exercice de restauration **non testés**.
-- R.6 `docs/recette/RAPPORT.md` à rédiger (12/12 Playwright, 34 tests Rust d'intégration/unitaires verts, captures dans `docs/recette/captures`).
-- 0.9 CI écrite (`.github/workflows/ci.yml`) mais jamais exécutée ; `cargo deny` non configuré (`deny.toml` absent).
-- Infra prod (`infra/compose.yaml`, `infra/Dockerfile`) écrite mais **non construite/testée**.
-- Test `crates/api/tests/openapi.rs` ajouté, non encore exécuté.
+- 0.9 : confirmer la CI GitHub après publication des correctifs (formatage OpenAPI, audit bloquant, ajout de Playwright).
+- Remplacer `chrono` (dérogation RUSTSEC-2026-0543 dans `deny.toml`).
+- Mesurer le p95 de sauvegarde et la mémoire sur la durée, compléter la vérification d’accessibilité et des contrats. Voir le [rapport de recette](docs/recette/RAPPORT.md).

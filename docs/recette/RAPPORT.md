@@ -1,0 +1,77 @@
+# Recette EpicCMS — 19 décembre 2026
+
+Périmètre : MVP, [ADR-001 §10 et §13](../adr/ADR-001-EpicCMS.md). Les mesures sont locales.
+
+## Vérifications
+
+| Scénario | Résultat et preuve |
+|---|---|
+| Rust et PostgreSQL | 52 tests réussis, aucun ignoré (`cargo test --workspace`, PostgreSQL et Redis configurés). `cargo fmt --all --check` et `cargo clippy --workspace --all-targets -- -D warnings` réussis. |
+| Contenu et isolation | `content_lifecycle` et `isolation` : cycle de vie, brouillon, publication multilingue, migration de schéma et séparation des espaces. |
+| API et MCP | `every_route_is_documented` vérifie la présence des chemins Management et de trois chemins de référence. La conformité des corps et codes HTTP au schéma OpenAPI reste à contrôler. Client rmcp : politique de publication, brouillon d’agent et approbation humaine. |
+| Sécurité | Tests Rust réussis : RBAC, CSRF, jetons, XSS, fichiers, références, SSRF, CORS et preview. Pas d’audit exhaustif. |
+| Playwright Chromium | 12/12 en 36,1 s sur une base vierge, stockage local, admin release. Création de schéma, blocs, média, publication, restauration, conflit, formulaire, permissions, messages forgés et SSR. Édition → iframe : 46 ms sur une observation, Playwright inclus. |
+| Export et import | `export_import_roundtrip` réussi. |
+| Dépendances | `cargo deny check` réussi pour le workspace avec une dérogation explicite : `chrono` non maintenu (RUSTSEC-2026-0543). Prévoir le remplacement des types de date et vérifier les dépendances transitives. L’admin a son propre verrou Cargo. |
+| Expérience | [15 captures](captures/), dont [éditeur](captures/03-editeur-visuel.png), [mobile](captures/03b-editeur-mobile.png), [historique](captures/05-historique-diff.png), [conflit](captures/06-conflit.png) et [SSR](captures/07-second-client-ssr.png). Accessibilité complète, zoom, champs longs et très grands arbres à vérifier. |
+
+### Intégration continue
+
+Le [run GitHub Actions de d786a41](https://github.com/EpicPick/EpicCMS/actions/runs/50482052758) s’est arrêté sur `cargo fmt --all --check` dans `openapi.rs`. Le test corrigé passe localement. Le workflow impose désormais `cargo deny check` et lance Chromium avec une base initialisée et le stockage local. Les builds `trunk build --release` et `npm run build:bridge` réussissent sur Windows. Une exécution distante du workflow modifié reste nécessaire.
+
+## Résilience
+
+- **Restauration réussie** : `pg_dump -Fc` de la base de démo, `pg_restore -e` dans une base neuve. Copie des trois objets référencés vers un RustFS vide via requêtes signées, vérification SHA-256 avant et après. Avec Redis désactivé, `/delivery/v1/atelier/content?slug=/` renvoie HTTP 200 et la révision 2, comme à la source. Voir le [runbook](../runbooks/backup-restore.md). Cet exercice ne mesure pas le délai de reprise en production.
+- **Arrêt de RustFS** sur la copie : Delivery reste à 200, révision 2. `/health/ready` répond 503 (`storage=false`, `database=true`) après 25,2 s avant correction. Les trois sondes sont désormais concurrentes et limitées à 2 s chacune. Le test `stalled_storage_degrades_readiness_but_not_delivery` vérifie le 503 sous 3 s et Delivery à 200 avec un serveur muet.
+- **Worker séparé** : arrêt forcé, création et publication pendant l’arrêt, puis redémarrage. L’outbox passe de 65 événements traités et 2 en attente à 67 traités et 0 en attente. L’interruption au milieu d’un envoi HTTP reste à tester.
+- **Redis et webhooks** : tests réussis pour le démarrage sans Redis joignable, l’invalidation à la publication, la signature, les nouvelles tentatives et la mise en échec définitive des webhooks.
+
+## Delivery — résultats
+
+30 secondes par passe, 100 requêtes concurrentes, 9,4 Kio en moyenne par réponse. Le débit inclut le temps de terminer les requêtes en vol.
+
+| Profil | Requêtes | Req/s | Erreurs | Hits | p50 ms | p95 ms | p99 ms | Pic API (Mo) | Δ RSS Node (Mo) |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| Redis, mixte | 54 649 | 1 820 | 0 | 85 % | 51,4 | 80,8 | 100,3 | 53,6 | +226 |
+| Redis, chaud | 60 644 | 2 020 | 0 | 100 % | 47,9 | 66,1 | 77,6 | 53,6 | +235 |
+| Sans Redis, mixte | 34 172 | 1 137 | 0 | 0 % | 85,2 | 106,9 | 125,1 | 55,8 | +166 |
+
+Les p95 respectent les objectifs de l’ADR (100 ms à chaud et 250 ms sans cache).
+`PeakWorkingSet64` mesure le pic du processus API, commun aux deux premières passes.
+Budget proposé pour une prochaine recette Delivery seule : 128 Mio par processus API,
+à confirmer sur une exécution longue et avec des médias. La mémoire du client inclut
+les échantillons de latence. Le p95 de sauvegarde Management reste à mesurer.
+
+## Delivery — protocole
+
+Windows, Ryzen 9 3900X (24 processeurs logiques), 32 Go de RAM, SSD, Docker Desktop (15,6 Gio), PostgreSQL 17.12 Alpine (base de 153 Mio), Redis 7, Node 24.18.0. API native release, 20 connexions PostgreSQL, HTTP sur boucle locale, sans proxy. Le client et le serveur partagent la machine avec les compilations : une passe par profil, sans garantie de capacité en production.
+
+Sur une **base jetable neuve** avec `DATABASE_URL` et `EPICCMS_SECRET_KEY` définis, depuis la racine :
+
+```bash
+export EPICCMS_BIND=127.0.0.1:8091 CMS=http://127.0.0.1:8091
+export EPICCMS_RATE_MANAGEMENT=100000 EPICCMS_RATE_DELIVERY=100000
+export EPICCMS_STORAGE=memory BENCH_CREDENTIALS=var/bench-login.json
+export EPICCMS_REDIS_URL=redis://127.0.0.1:6379/11
+# Le répertoire isolé évite de réécrire les configurations des deux sites de démo.
+mkdir -p var
+(cd var && ../target/release/epiccms seed-demo --output ./bench-login.json)
+export EPICCMS_EMBEDDED_WORKER=false
+target/release/epiccms serve &
+api=$!
+curl -fsS --retry 10 --retry-connrefused "$CMS/health/ready"
+node tests/bench/seed.mjs
+node tests/bench/load.mjs 30 100 0.7
+node tests/bench/load.mjs 30 100 1
+kill "$api"
+unset EPICCMS_REDIS_URL
+target/release/epiccms serve &
+api=$!
+curl -fsS --retry 10 --retry-connrefused "$CMS/health/ready"
+node tests/bench/load.mjs 30 100 0.7
+kill "$api"
+```
+
+Le peuplement a pris 360 s avec le worker intégré actif. Pour les mesures, le worker est arrêté et aucune écriture n’est effectuée. Les limites relevées sont réservées au test local. Garder les fichiers de jetons sous `var/` privés.
+
+Les dix espaces mesurés contiennent chacun 1 000 pages publiées en trois locales et 20 blocs racine par page. Chaque URL utilise une locale déterminée par l’indice de la page. Pour le profil mixte, 70 % des tirages ciblent les 20 premières pages de chaque espace et 30 % l’ensemble. Le taux de succès du cache est celui de `X-Epic-Cache`, mesuré sur les réponses 200. Le profil chaud réutilise les 200 pages fréquentes après la passe mixte.
