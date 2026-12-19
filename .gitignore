@@ -8,6 +8,8 @@ test-results/
 playwright-report/
 /data/
 /var/
+/backup/
+*.dump
 packages/preview-bridge/dist/
 examples/**/config.local.*
 **/target/
