@@ -1,7 +1,7 @@
 import { build } from 'esbuild';
 
 await build({
-  entryPoints: ['richtext.js', 'component-preview.js'],
+  entryPoints: ['richtext.js', 'component-preview.js', 'api-explorer.js'],
   outdir: 'generated',
   bundle: true,
   loader: { '.css': 'text' },

@@ -5,6 +5,7 @@
 //! This crate compiles to `wasm32-unknown-unknown` for the admin UI.
 #![forbid(unsafe_code)]
 
+pub mod explorer;
 pub mod preview;
 
 pub use epiccms_domain::compatibility::SiteBlocks;

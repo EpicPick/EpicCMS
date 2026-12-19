@@ -28,6 +28,7 @@ pub fn App() -> impl IntoView {
                     <Route path=path!("settings") view=crate::pages::settings::Settings/>
                     <Route path=path!("agents") view=crate::pages::agents::Agents/>
                     <Route path=path!("audit") view=crate::pages::audit::Audit/>
+                    <Route path=path!("api") view=crate::pages::explorer::Explorer/>
                 </ParentRoute>
             </Routes>
             <EpicRoot/>
@@ -262,6 +263,7 @@ fn Shell() -> impl IntoView {
                 <div class="rail-label">"Pilotage"</div>
                 <NavLink href=Signal::derive(move || format!("{}/agents", base())) icon="agents" label="Agents"/>
                 <NavLink href=Signal::derive(move || format!("{}/audit", base())) icon="audit" label="Journal"/>
+                <NavLink href=Signal::derive(move || format!("{}/api", base())) icon="api" label="API"/>
                 <NavLink href=Signal::derive(move || format!("{}/settings", base())) icon="settings" label="Paramètres"/>
                 <div class="rail-footer">
                     <span class="avatar">{move || user().map(|u| u.display_name.chars().take(2).collect::<String>().to_uppercase())}</span>

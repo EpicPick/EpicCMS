@@ -183,3 +183,62 @@ pub async fn storyblok(
     })?;
     finish(request).await
 }
+
+/// Response of a request sent by the API explorer, shown as is.
+#[derive(Debug, Clone, PartialEq)]
+pub struct RawResponse {
+    pub status: u16,
+    pub headers: Vec<(String, String)>,
+    pub body: String,
+    pub millis: f64,
+}
+
+/// Same-origin request of the API explorer. `url` must be a relative EpicCMS path; a 401
+/// is returned to the caller instead of signing the user out.
+pub async fn raw(
+    method: &str,
+    url: &str,
+    body: Option<&str>,
+    bearer: Option<&str>,
+    if_match: Option<&str>,
+) -> Result<RawResponse, String> {
+    if !(url.starts_with("/api/v1/") || url.starts_with("/delivery/v1/")) {
+        return Err("Chemin non autorisé".into());
+    }
+    let method = match method {
+        "GET" => Method::GET,
+        "POST" => Method::POST,
+        "PUT" => Method::PUT,
+        "PATCH" => Method::PATCH,
+        "DELETE" => Method::DELETE,
+        _ => return Err("Méthode non prise en charge".into()),
+    };
+    let mut b = builder(method, url);
+    if let Some(t) = bearer.filter(|t| !t.is_empty()) {
+        b = b.header("Authorization", &format!("Bearer {t}"));
+    }
+    if let Some(v) = if_match.filter(|v| !v.is_empty()) {
+        b = b.header("If-Match", v);
+    }
+    let req = match body {
+        Some(text) => b
+            .header("Content-Type", "application/json")
+            .body(text.to_string()),
+        None => b.build(),
+    }
+    .map_err(|e| e.to_string())?;
+    let start = js_sys::Date::now();
+    let res = req
+        .send()
+        .await
+        .map_err(|_| "Le serveur est injoignable.".to_string())?;
+    let headers = res.headers().entries().collect();
+    let status = res.status();
+    let body = res.text().await.unwrap_or_default();
+    Ok(RawResponse {
+        status,
+        headers,
+        body,
+        millis: js_sys::Date::now() - start,
+    })
+}
