@@ -206,13 +206,24 @@ async fn live() -> Json<serde_json::Value> {
 
 /// Readiness: database, object storage and (if configured) Redis. No secrets exposed.
 async fn ready(State(s): State<HttpState>) -> Response {
-    let db = epiccms_persistence::ping(&s.app.db).await.is_ok();
-    let storage = s.app.storage.health().await.is_ok();
-    let cache = if s.app.cache.enabled() {
-        Some(s.app.cache.ping().await.is_ok())
-    } else {
-        None
-    };
+    // Keep probes below the container's three-second deadline even during S3 retries.
+    async fn probe<E>(check: impl Future<Output = Result<(), E>>) -> bool {
+        matches!(
+            tokio::time::timeout(Duration::from_secs(2), check).await,
+            Ok(Ok(()))
+        )
+    }
+    let (db, storage, cache) = tokio::join!(
+        probe(epiccms_persistence::ping(&s.app.db)),
+        probe(s.app.storage.health()),
+        async {
+            if s.app.cache.enabled() {
+                Some(probe(s.app.cache.ping()).await)
+            } else {
+                None
+            }
+        }
+    );
     let ok = db && storage;
     let body = json!({"status": if ok { "ready" } else { "degraded" }, "database": db, "storage": storage, "cache": cache});
     (

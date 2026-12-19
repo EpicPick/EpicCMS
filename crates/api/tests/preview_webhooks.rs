@@ -304,6 +304,42 @@ async fn redis_cache_is_invalidated_and_optional(pool: sqlx::PgPool) {
 }
 
 #[sqlx::test(migrator = "epiccms_persistence::MIGRATOR")]
+async fn stalled_storage_degrades_readiness_but_not_delivery(pool: sqlx::PgPool) {
+    // Accept TCP connections in the backlog without ever responding to HEAD.
+    let stalled = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let cfg = epiccms_api::config::Config::for_tests("unused");
+    let storage = epiccms_storage::Storage::new(&epiccms_storage::StorageConfig::S3 {
+        endpoint: format!("http://{}", stalled.local_addr().unwrap()),
+        bucket: "test".into(),
+        region: "us-east-1".into(),
+        access_key: "test".into(),
+        secret_key: "test".into(),
+        allow_http: true,
+    })
+    .unwrap();
+    let app = App::new(pool, storage, Cache::disabled(), cfg.app_config());
+    let env = start_with(app, cfg).await;
+    env.space("alpha", None).await;
+    let token = env.token("alpha", "delivery", &[]).await;
+    let page = env.page("alpha", "A", "/a").await;
+    env.publish("alpha", page["id"].as_str().unwrap(), 2).await;
+    let ready = Client::new()
+        .get(format!("{}/health/ready", env.base))
+        .timeout(std::time::Duration::from_secs(3))
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(ready.status(), StatusCode::SERVICE_UNAVAILABLE);
+    let body: Value = ready.json().await.unwrap();
+    assert_eq!(body["storage"], false);
+    assert_eq!(body["database"], true);
+    let (status, _) = env
+        .delivery(&token, "/delivery/v1/alpha/content?slug=/a")
+        .await;
+    assert_eq!(status, StatusCode::OK);
+}
+
+#[sqlx::test(migrator = "epiccms_persistence::MIGRATOR")]
 async fn redis_unavailable_falls_back_to_database(pool: sqlx::PgPool) {
     // nothing listens on this port: the cache is disabled, delivery keeps working
     let cfg = epiccms_api::config::Config::for_tests("unused");
