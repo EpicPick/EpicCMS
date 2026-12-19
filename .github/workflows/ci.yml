@@ -24,6 +24,18 @@ jobs:
       - run: cargo clippy --workspace --all-targets -- -D warnings
       - run: cargo test --workspace
       - run: cargo build --release -p epiccms-api
-      - run: cargo install cargo-deny --locked && cargo deny check advisories licenses bans || true
+      - run: cargo install cargo-deny --locked && cargo deny check
       - run: cargo install trunk --locked && cd crates/admin && trunk build --release
       - run: npm ci && npm run build:bridge
+      - run: npx playwright install --with-deps chromium
+      - name: Run browser acceptance suite
+        env:
+          EPICCMS_RATE_LOGIN: 120
+          EPICCMS_STORAGE: filesystem
+        run: |
+          export EPICCMS_SECRET_KEY="$(openssl rand -hex 32)"
+          target/release/epiccms seed-demo
+          target/release/epiccms serve &
+          trap 'kill $!' EXIT
+          curl --retry 20 --retry-connrefused --retry-delay 1 -fsS http://127.0.0.1:8080/health/ready
+          npm run test:e2e

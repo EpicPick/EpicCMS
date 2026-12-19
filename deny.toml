@@ -1,0 +1,23 @@
+[advisories]
+ignore = [
+    # No maintained chrono release; track migration of SQLx and domain timestamps.
+    { id = "RUSTSEC-2026-0543", reason = "Unmaintained chrono; pending timestamp migration" },
+]
+
+[licenses]
+allow = [
+    "Apache-2.0", "BSD-3-Clause", "BSL-1.0", "CDLA-Permissive-2.0",
+    "ISC", "MIT", "Unicode-3.0", "Zlib",
+]
+
+[licenses.private]
+ignore = true
+
+[bans]
+multiple-versions = "warn"
+wildcards = "deny"
+allow-wildcard-paths = true
+
+[sources]
+unknown-registry = "deny"
+unknown-git = "deny"
