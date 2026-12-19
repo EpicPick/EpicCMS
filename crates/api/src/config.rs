@@ -14,7 +14,7 @@ pub struct Config {
     pub storage: StorageConfig,
     pub redis_url: Option<String>,
     pub admin_dir: PathBuf,
-    pub bridge_file: PathBuf,
+    pub bridge_dir: PathBuf,
     pub cookie_secure: bool,
     pub require_https_webhooks: bool,
     pub embedded_worker: bool,
@@ -107,9 +107,9 @@ impl Config {
             admin_dir: var("EPICCMS_ADMIN_DIR")
                 .map(PathBuf::from)
                 .unwrap_or_else(crate::default_admin_dir),
-            bridge_file: var("EPICCMS_BRIDGE_FILE")
+            bridge_dir: var("EPICCMS_BRIDGE_DIR")
                 .map(PathBuf::from)
-                .unwrap_or_else(|| PathBuf::from("packages/preview-bridge/dist/preview-bridge.js")),
+                .unwrap_or_else(|| PathBuf::from("packages/preview-bridge/dist")),
             embedded_worker: flag("EPICCMS_EMBEDDED_WORKER", true),
             mcp_allowed_hosts,
             metrics_token: var("EPICCMS_METRICS_TOKEN"),
@@ -148,7 +148,7 @@ impl Config {
             storage: StorageConfig::Memory,
             redis_url: None,
             admin_dir: PathBuf::from("../admin/dist"),
-            bridge_file: PathBuf::from("../../packages/preview-bridge/dist/preview-bridge.js"),
+            bridge_dir: PathBuf::from("../../packages/preview-bridge/dist"),
             cookie_secure: false,
             require_https_webhooks: false,
             embedded_worker: false,

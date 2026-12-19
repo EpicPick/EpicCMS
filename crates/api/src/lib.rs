@@ -162,7 +162,6 @@ pub fn router(app: App, cfg: Arc<Config>, metrics: Option<PrometheusHandle>) -> 
         .route("/health/live", get(live))
         .route("/health/ready", get(ready))
         .route("/metrics", get(metrics_endpoint))
-        .route("/sdk/preview-bridge.js", get(bridge_js))
         .with_state(state.clone())
         .nest("/api/v1", epiccms_management::router(api_state))
         .nest(
@@ -171,6 +170,19 @@ pub fn router(app: App, cfg: Arc<Config>, metrics: Option<PrometheusHandle>) -> 
         )
         .nest("/preview/v1", epiccms_delivery::preview_router(app.clone()))
         .nest_service("/mcp", mcp_service)
+        .nest_service(
+            "/sdk",
+            tower::ServiceBuilder::new()
+                .layer(tower_http::set_header::SetResponseHeaderLayer::overriding(
+                    header::ACCESS_CONTROL_ALLOW_ORIGIN,
+                    HeaderValue::from_static("*"),
+                ))
+                .layer(tower_http::set_header::SetResponseHeaderLayer::overriding(
+                    header::CACHE_CONTROL,
+                    HeaderValue::from_static("public, max-age=300"),
+                ))
+                .service(ServeDir::new(&cfg.bridge_dir)),
+        )
         .fallback_service(admin);
     r = r
         .layer(middleware::from_fn_with_state(state.clone(), guard))
@@ -232,25 +244,6 @@ async fn metrics_endpoint(State(s): State<HttpState>, headers: axum::http::Heade
         )
             .into_response(),
         None => StatusCode::NOT_FOUND.into_response(),
-    }
-}
-
-async fn bridge_js(State(s): State<HttpState>) -> Response {
-    match tokio::fs::read(&s.cfg.bridge_file).await {
-        Ok(bytes) => (
-            [
-                (header::CONTENT_TYPE, "text/javascript; charset=utf-8"),
-                (header::CACHE_CONTROL, "public, max-age=300"),
-                (header::ACCESS_CONTROL_ALLOW_ORIGIN, "*"),
-            ],
-            bytes,
-        )
-            .into_response(),
-        Err(_) => (
-            StatusCode::NOT_FOUND,
-            "preview bridge not built: run `npm run build:bridge`",
-        )
-            .into_response(),
     }
 }
 
