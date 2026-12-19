@@ -12,7 +12,7 @@ fonctionnel ; ceux qui touchent l'architecture sont marqués **[écart]**.
 | Outil | Version |
 |---|---|
 | rustc / cargo | 1.99.1 (stable, MSVC sous Windows ; images Linux en conteneur) |
-| Node.js / npm | 24.18 / 11.16 (uniquement bridge, démos, Playwright) |
+| Node.js / npm | 24.18 / 11.16 (build admin, bridge, démos, Playwright) |
 | Docker | 29.6 (Docker Desktop) |
 | PostgreSQL | image `postgres:17-alpine` |
 | Stockage objet | image `rustfs/rustfs` (compatible S3) |
@@ -51,9 +51,10 @@ garantissant la synchronisation.
 Le richtext est stocké sous forme d'AST (`docs/api/richtext.md`) : `doc` → blocs
 `paragraph | heading(level 2-4) | bullet_list | ordered_list | quote` → inlines
 `text` (marques `bold`, `italic`, `code`) et `link` (http(s), mailto, ou référence de
-contenu). L'éditeur MVP propose une saisie en syntaxe légère (titres `##`, listes `-`,
-`**gras**`, `_italique_`, `[lien](url)`) convertie en AST côté client et revalidée côté
-serveur. Aucune chaîne HTML n'est stockée ni injectée.
+contenu). L’administration utilise ProseMirror pour éditer visuellement cet AST.
+Le composant navigateur convertit les paragraphes des éléments de liste et les marques
+de lien vers les nœuds du domaine. Le serveur revalide chaque document. Le contenu
+reste en JSON ; aucun HTML brut n’est injecté. Le bridge et les sites restent indépendants.
 
 ### 2.6 Jetons
 Format `ecms_<kind>_<43 caractères base64url>` (256 bits). Stockage : SHA-256 (l'entropie
@@ -134,5 +135,8 @@ RLS PostgreSQL (défense en profondeur à valider), OIDC.
 | leptos, leptos_router, gloo-net, web-sys, wasm-bindgen | Administration WASM |
 | typescript (dev) | Compilation du preview bridge |
 | @playwright/test (dev) | Recette navigateur |
+| prosemirror-model, prosemirror-state, prosemirror-view | Schéma restreint, transactions et édition visuelle dans l’administration uniquement |
+| prosemirror-commands, prosemirror-keymap, prosemirror-history, prosemirror-schema-list | Mise en forme, raccourcis, annulation et listes |
+| esbuild (dev) | Assemblage local des scripts de l’administration avant Trunk, sans CDN |
 
 Les versions exactes sont verrouillées dans `Cargo.lock` et `package-lock.json`.

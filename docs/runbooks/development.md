@@ -16,3 +16,20 @@ pointe vers un serveur où l'utilisateur peut créer des bases. Le test Redis es
 
 Après une reconstruction de l'admin (`trunk build`), l'empreinte CSP du script inline est recalculée
 automatiquement (cache de 30 s).
+
+### Édition et exemples de composants
+
+Exécuter `npm ci` à la racine avant Trunk : le hook `pre_build` assemble les scripts
+de l’éditeur de texte riche et de l’aperçu. Ces scripts sont propres à l’administration.
+
+Dans **Composants**, la sélection affiche un exemple sous les champs. Pour fournir le
+rendu de son site, héberger `/epic-components.html` sur l’origine de prévisualisation
+autorisée, distincte de l’administration. La page reçoit `{type: "epic:example", key}`
+par `postMessage`. Vérifier `event.source === parent` et l’origine exacte de l’admin.
+Rendre un exemple local puis répondre à cette même origine avec
+`{type: "epic:example-ready", key, height}` (hauteur en pixels). Voir
+[`epic-components.js`](../../examples/demo-site/epic-components.js).
+
+Seule la clé est envoyée. L’exemple utilise les styles et des données de démonstration
+du site ; il ne reflète pas les valeurs d’un brouillon. Sans exemple, l’administration
+affiche une maquette basée sur les champs. Aucune intégration n’est obligatoire.

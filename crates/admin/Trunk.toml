@@ -4,4 +4,9 @@ dist = "dist"
 public_url = "/"
 
 [watch]
-ignore = ["dist"]
+ignore = ["dist", "generated"]
+
+[[hooks]]
+stage = "pre_build"
+command = "node"
+command_arguments = ["build-richtext.mjs"]

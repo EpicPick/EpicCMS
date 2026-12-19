@@ -25,8 +25,8 @@ jobs:
       - run: cargo test --workspace
       - run: cargo build --release -p epiccms-api
       - run: cargo install cargo-deny --locked && cargo deny check
-      - run: cargo install trunk --locked && cd crates/admin && trunk build --release
       - run: npm ci && npm run build:bridge
+      - run: cargo install trunk --locked && cd crates/admin && trunk build --release
       - run: npx playwright install --with-deps chromium
       - name: Run browser acceptance suite
         env:

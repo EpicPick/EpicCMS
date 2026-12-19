@@ -9,6 +9,7 @@ playwright-report/
 /data/
 /var/
 /backup/
+/crates/admin/generated/
 *.dump
 packages/preview-bridge/dist/
 examples/**/config.local.*

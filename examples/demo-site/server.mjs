@@ -13,6 +13,11 @@ const types = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; ch
 createServer(async (req, res) => {
   const url = new URL(req.url, `http://localhost:${port}`);
   let file = normalize(join(root, decodeURIComponent(url.pathname)));
+  if (url.pathname === '/example-image.png') {
+    const body = await readFile(new URL('../../tests/fixtures/demo-hero.png', import.meta.url)).catch(() => null);
+    res.writeHead(body ? 200 : 404, { 'content-type': 'image/png' }).end(body);
+    return;
+  }
   if (!file.startsWith(root) || url.pathname.includes('server.mjs')) {
     res.writeHead(404).end();
     return;

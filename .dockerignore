@@ -4,6 +4,7 @@
 **/*.env
 **/target
 **/dist
+crates/admin/generated
 **/node_modules
 **/var
 **/test-results

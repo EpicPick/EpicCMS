@@ -4,7 +4,6 @@ use super::model::Model;
 use crate::api;
 use crate::state::state;
 use crate::ui::{Icon, Modal, bytes, type_initials};
-use epiccms_domain::richtext;
 use epiccms_domain::schema::{FieldDef, FieldKind};
 use epiccms_shared_contracts::*;
 use leptos::prelude::*;
@@ -18,7 +17,9 @@ pub fn Inspector(model: Model, #[prop(optional)] on_close: Option<Callback<()>>)
         {move || {
             model.reload_key.track();
             let sel = model.selected.get();
-            let (key, version) = model.component_of(sel).unwrap_or_default();
+            // A keystroke changes the document, not the inspector's identity.
+            // Remounting the browser editor here would discard selection and undo history.
+            let (key, version) = untrack(|| model.component_of(sel)).unwrap_or_default();
             let schema = model.schema_of(&key, version);
             let title = if sel.is_none() { "Page".to_string() } else { model.component_name(&key) };
             view! {
@@ -35,9 +36,12 @@ pub fn Inspector(model: Model, #[prop(optional)] on_close: Option<Callback<()>>)
                                 let nested: Vec<FieldDef> = s.fields.iter().filter(|f| matches!(f.kind, FieldKind::Blocks { .. })).cloned().collect();
                                 view! {
                                     {fields.into_iter().map(|f| top_field(model, sel, f)).collect::<Vec<_>>()}
-                                    {nested.into_iter().map(|f| { let n = model.fields_of(sel).get(&f.key).and_then(Value::as_array).map(|a| a.len()).unwrap_or(0); view! {
+                                    {nested.into_iter().map(|f| { let key = f.key.clone(); view! {
                                         <div class="field"><span class="label">{f.label.clone().unwrap_or(f.key.clone())}<span class="key">{f.key.clone()}</span></span>
-                                            <span class="help">{format!("{n} bloc(s) — géré dans la structure à gauche.")}</span></div>
+                                            <span class="help">{move || {
+                                                let n = model.fields_of(sel).get(&key).and_then(Value::as_array).map(|a| a.len()).unwrap_or(0);
+                                                format!("{n} bloc(s) — géré dans la structure à gauche.")
+                                            }}</span></div>
                                     }}).collect::<Vec<_>>()}
                                 }.into_any()
                             }
@@ -57,7 +61,7 @@ fn top_field(model: Model, block: Option<Uuid>, def: FieldDef) -> AnyView {
     let value = Signal::derive(move || model.fields_of(block).get(&key_for_value).cloned());
     let key_for_change = key.clone();
     let on_change = Callback::new(move |v: Value| model.set_field(block, &key_for_change, v));
-    let pointer = format!("{}/{}", model.pointer(block), key);
+    let pointer = format!("{}/{}", untrack(|| model.pointer(block)), key);
     field_editor(model, def, value, on_change, pointer)
 }
 
@@ -108,15 +112,16 @@ pub fn field_editor(
             <textarea id=id.clone() class="textarea" readonly=readonly maxlength=max_length.map(|m| m.to_string()) prop:value=str_value on:input=move |ev| set_str(event_target_value(&ev))></textarea>
         }.into_any(),
         FieldKind::Richtext { .. } => {
-            let initial = value.get_untracked().map(|v| richtext::to_markup(&v)).unwrap_or_default();
-            let text = RwSignal::new(initial);
+            let initial = value.get_untracked().unwrap_or_default().to_string();
             view! {
-                <textarea id=id.clone() class="textarea" readonly=readonly rows="5" prop:value=move || text.get() on:input=move |ev| {
-                    let s = event_target_value(&ev);
-                    text.set(s.clone());
-                    on_change.run(if s.trim().is_empty() { Value::Null } else { richtext::parse_markup(&s) });
-                }></textarea>
-                <span class="help">"Texte riche · "<code>"## titre"</code>" "<code>"**gras**"</code>" "<code>"_italique_"</code>" "<code>"- liste"</code>" "<code>"[lien](https://…)"</code></span>
+                <epic-richtext data-label=label.clone() data-id=id.clone() data-initial=initial
+                    data-readonly=readonly.to_string() aria-invalid=move || error2().is_some().to_string()
+                    on:change=move |ev| {
+                        if !readonly && let Ok(doc) = serde_json::from_str::<Value>(&event_target_value(&ev)) {
+                            on_change.run(doc);
+                        }
+                    }
+                ></epic-richtext>
             }.into_any()
         }
         FieldKind::Integer { min, max } => view! {

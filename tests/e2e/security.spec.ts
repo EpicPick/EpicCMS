@@ -25,7 +25,8 @@ test('en-têtes de sécurité de l’administration', async ({ request }) => {
   const r = await request.get('/login');
   const csp = r.headers()['content-security-policy'];
   expect(csp).toContain("frame-ancestors 'none'");
-  expect(csp).toContain('frame-src http://localhost:4000');
+  expect(csp?.split(';').find(d => d.trim().startsWith('frame-src '))?.trim().split(/\s+/))
+    .toContain('http://localhost:4000');
   expect(csp).not.toContain("script-src 'self' 'unsafe-inline'");
   expect(r.headers()['x-frame-options']).toBe('DENY');
 });

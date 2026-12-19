@@ -48,6 +48,8 @@ exécution réelle des tests correspondants.
 | 2.7 | Site démo (hero, texte, cards, FAQ, média) — rendu incrémental | ✅ |
 | 2.8 | Second client (Node SSR) — fallback rechargement | ✅ |
 | 2.9 | Rejet des messages d'origine non autorisée (test) | ✅ |
+| 2.10 | Mise en forme visuelle des champs `richtext` avec ProseMirror | ✅ |
+| 2.11 | Aperçu des composants avec exemples du site et maquette de secours | ✅ |
 
 ## Phase 3 — MCP et intégration agence
 

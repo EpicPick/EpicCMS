@@ -167,6 +167,7 @@ pub fn Components() -> impl IntoView {
                 </Suspense>
                 </div>
             </aside>
+            <div class="schema-main">
             <section class="card">
                 {move || match draft.get() {
                     None => view! { <Empty title="Aucun composant" text="Créez un composant racine (page, article) puis des blocs imbriqués."/> }.into_any(),
@@ -207,6 +208,33 @@ pub fn Components() -> impl IntoView {
                     }.into_any(),
                 }}
             </section>
+            {move || selected_key.get().map(|key| {
+                let origin = space.get().and_then(|s| {
+                    let origin = s.preview_url?.split('/').take(3).collect::<Vec<_>>().join("/");
+                    s.preview_origins.contains(&origin).then_some(origin)
+                }).unwrap_or_default();
+                view! {
+                    <section class="card" data-testid="component-preview">
+                        <div class="card-head"><h3>"Aperçu"</h3>
+                            <span class="tag">{key.clone()}</span><span class="spacer"></span>
+                            <span class="help">"Exemple de rendu"</span>
+                        </div>
+                        <epic-component-preview data-origin=origin data-key=key>
+                            {move || draft.get().map(|s| view! {
+                                <div class="schema-sample">
+                                    <div class="help">"Maquette du schéma · rendu du site indisponible"</div>
+                                    <h3>{s.name}</h3>
+                                    {s.fields.into_iter().map(|f| {
+                                        let label = f.label.unwrap_or(f.key);
+                                        view! { <div class="sample-field" data-type=f.kind.type_name()>{label}</div> }
+                                    }).collect::<Vec<_>>()}
+                                </div>
+                            })}
+                        </epic-component-preview>
+                    </section>
+                }
+            })}
+            </div>
             <aside class="card"><div class="card-head"><h3>"Propriétés"</h3></div><div class="card-body">
                 {move || match (draft.get(), selected_field.get()) {
                     (Some(s), Some(i)) if i < s.fields.len() => field_props(draft, i, s.fields[i].clone(), list.get().and_then(|r| r.ok()).unwrap_or_default()),
@@ -241,10 +269,10 @@ fn field_props(
 ) -> AnyView {
     let upd = move |m: Box<dyn Fn(&mut FieldDef)>| {
         draft.update(|d| {
-            if let Some(d) = d {
-                if let Some(x) = d.fields.get_mut(i) {
-                    m(x);
-                }
+            if let Some(d) = d
+                && let Some(x) = d.fields.get_mut(i)
+            {
+                m(x);
             }
         })
     };

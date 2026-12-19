@@ -19,6 +19,7 @@ test.describe.serial('ADR §13 — parcours visuel complet', () => {
     await page.fill('#af-label', 'Citation');
     await page.selectOption('#af-type', 'textarea');
     await page.getByRole('button', { name: 'Ajouter', exact: true }).click();
+    await expect(page.getByTestId('component-preview').locator('.schema-sample')).toContainText('Citation');
     await page.getByTestId('create-version').click();
     await expect(page.locator('.toast').last()).toContainText('Version 2 créée');
     await shot(page, '04-schema-builder');
@@ -60,9 +61,26 @@ test.describe.serial('ADR §13 — parcours visuel complet', () => {
     await page.getByTestId('root-node').click();
     await page.getByTestId('add-block').click();
     await page.locator('button[data-component=text]').click();
-    await page.locator('[data-field=body] textarea').fill('Un **paragraphe** de recette.');
+    const body = page.locator('[data-field=body] epic-richtext');
+    const editor = body.getByRole('textbox');
+    await editor.click();
+    await page.keyboard.type('Un paragraphe de recette.');
+    await expect(editor).toHaveText('Un paragraphe de recette.');
+    await editor.locator('p').evaluate(p => {
+      const text = p.firstChild!;
+      window.getSelection()!.setBaseAndExtent(text, 3, text, 13);
+    });
+    await expect.poll(() => page.evaluate(() => getSelection()?.toString())).toBe('paragraphe');
+    await body.getByRole('button', { name: 'Gras' }).click();
+    await expect(editor.locator('strong')).toHaveText('paragraphe');
     await expect(frame.locator('.text-block strong')).toHaveText('paragraphe');
+    await page.keyboard.press('Control+i');
+    await expect(frame.locator('.text-block em')).toHaveText('paragraphe');
     await waitSaved(page);
+    await page.getByTestId('root-node').click();
+    await page.locator('[data-testid=block-item]', { hasText: 'Texte' }).click();
+    await expect(editor.locator('strong em')).toHaveText('paragraphe');
+    await shot(page, '03c-texte-riche');
     expect(await treeNames(page)).toEqual(['Hero', 'Texte']);
 
     // keyboard move: Alt+ArrowUp on Texte

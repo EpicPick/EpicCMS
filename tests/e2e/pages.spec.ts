@@ -1,6 +1,21 @@
 import { test, expect } from '@playwright/test';
 import { login, shot } from './helpers';
 
+test('composants : aperçu du site et changement de sélection', async ({ page }) => {
+  await login(page);
+  await page.goto('/s/atelier/components');
+  await page.locator('[data-component=card]').click();
+  const preview = page.getByTestId('component-preview');
+  const frame = preview.frameLocator('iframe');
+  await expect(frame.locator('.card h3')).toHaveText('Mobilier sur mesure');
+  await expect(preview.locator('iframe')).toBeVisible();
+  await expect.poll(() => preview.locator('iframe').evaluate(el => el.clientHeight)).toBeGreaterThan(250);
+  await expect.poll(() => frame.locator('.card-img').evaluate((el: HTMLImageElement) => el.naturalWidth)).toBeGreaterThan(0);
+  await shot(page, '04b-apercu-carte');
+  await page.locator('[data-component=hero]').click();
+  await expect(frame.locator('.hero h1')).toHaveText('Le bois au quotidien');
+});
+
 test('captures des écrans principaux (clair et sombre)', async ({ page }) => {
   await page.goto('/login');
   await shot(page, '00-connexion');

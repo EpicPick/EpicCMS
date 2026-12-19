@@ -10,10 +10,12 @@ Périmètre : MVP, [ADR-001 §10 et §13](../adr/ADR-001-EpicCMS.md). Les mesure
 | Contenu et isolation | `content_lifecycle` et `isolation` : cycle de vie, brouillon, publication multilingue, migration de schéma et séparation des espaces. |
 | API et MCP | `every_route_is_documented` vérifie la présence des chemins Management et de trois chemins de référence. La conformité des corps et codes HTTP au schéma OpenAPI reste à contrôler. Client rmcp : politique de publication, brouillon d’agent et approbation humaine. |
 | Sécurité | Tests Rust réussis : RBAC, CSRF, jetons, XSS, fichiers, références, SSRF, CORS et preview. Pas d’audit exhaustif. |
-| Playwright Chromium | 12/12 en 36,1 s sur une base vierge, stockage local, admin release. Création de schéma, blocs, média, publication, restauration, conflit, formulaire, permissions, messages forgés et SSR. Édition → iframe : 46 ms sur une observation, Playwright inclus. |
+| Playwright Chromium | 14/14 en 34,0 s sur une base dédiée avec stockage local et admin release (ports 8097, 4007, 4107). Création de schéma, blocs, média, publication, restauration, conflit, formulaire, permissions, messages forgés et SSR. Édition → iframe : 37 ms sur une observation, Playwright inclus. |
 | Export et import | `export_import_roundtrip` réussi. |
 | Dépendances | `cargo deny check` réussi pour le workspace avec une dérogation explicite : `chrono` non maintenu (RUSTSEC-2026-0543). Prévoir le remplacement des types de date et vérifier les dépendances transitives. L’admin a son propre verrou Cargo. |
-| Expérience | [15 captures](captures/), dont [éditeur](captures/03-editeur-visuel.png), [mobile](captures/03b-editeur-mobile.png), [historique](captures/05-historique-diff.png), [conflit](captures/06-conflit.png) et [SSR](captures/07-second-client-ssr.png). Accessibilité complète, zoom, champs longs et très grands arbres à vérifier. |
+| Édition visuelle | [Texte riche](captures/03c-texte-riche.png) : saisie, gras, italique, rendu dans l’iframe, sauvegarde et retour sur le bloc. Tests complémentaires pour les listes, les liens, l’annulation, la lecture seule et le collage filtré. |
+| Composants | [Aperçu de carte](captures/04b-apercu-carte.png) : image chargée, passage à Hero, maquette du champ Citation pour un composant personnalisé. |
+| Expérience | [17 captures](captures/), dont [éditeur](captures/03-editeur-visuel.png), [mobile](captures/03b-editeur-mobile.png), [historique](captures/05-historique-diff.png), [conflit](captures/06-conflit.png) et [SSR](captures/07-second-client-ssr.png). Accessibilité complète, zoom, champs longs et très grands arbres à vérifier. |
 
 ### Intégration continue
 

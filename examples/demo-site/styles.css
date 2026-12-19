@@ -2,6 +2,11 @@
 :root { --ink: #231a12; --paper: #fbf8f2; --wood: #8a5a33; --accent: #c56b2c; --muted: #6f6458; font-family: Georgia, 'Times New Roman', serif; color: var(--ink); background: var(--paper); }
 * { box-sizing: border-box; }
 body { margin: 0; }
+#example { display: flow-root; padding: 24px; margin: 0; }
+#example > .card { max-width: 380px; margin: auto; }
+#example > .hero { margin: 0; }
+#example .card-img { aspect-ratio: 2; object-fit: cover; }
+#example .media-img { max-height: 340px; object-fit: cover; }
 a { color: var(--accent); }
 .site-header { display: flex; align-items: center; gap: 32px; padding: 20px 6vw; font-family: system-ui, sans-serif; font-size: 15px; }
 .logo { font-family: Georgia, serif; font-weight: 700; font-size: 22px; color: var(--ink); text-decoration: none; }
