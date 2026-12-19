@@ -102,7 +102,7 @@ Premier scénario proposé : sélectionner une section, demander « Adapte cette
 |---|---|---|
 | F1 | [Assistant dans l’éditeur](docs/api/assistant.md) : contexte limité au bloc sélectionné, consignes du projet, réécriture, comparaison et confirmation. Fournisseurs simulé, Claude Code ou opencode ([ADR-003](docs/adr/ADR-003-editor-assistant.md)) ; tests d’intégration et Playwright verts | ✅ |
 | F0 | [Epic, assistant conversationnel](docs/api/assistant.md) sur tout le CMS : plans de pages, blocs, traductions et composants, appliqués par la personne ; Claude Code ou opencode installés sur l’hôte ([ADR-004](docs/adr/ADR-004-epic-chat-cli.md)). Tests d’intégration et Playwright verts ; essai réel réussi avec Claude Code ; connecteur opencode expérimental | ✅ |
-| F3 | Générer des sections puis des pages à partir d’un brief, avec les composants et champs disponibles dans l’espace. Socle disponible via Epic (`propose_page`) ; reste la qualité de génération avec un vrai modèle | 🟡 |
+| F3 | [Créer un site vitrine avec Epic](docs/api/assistant.md) : brief, retouches, aperçu navigable, HTML autonome, 2 à 8 pages, navigation, pied de page, SEO et validation des brouillons. Qualité éditoriale avec un modèle réel à évaluer | 🟡 |
 | F2 | Proposer une traduction en conservant la structure, les médias et les liens ; protéger les traductions existantes | ⬜ |
 | F4 | Suggérer le titre SEO et la métadescription à partir du contenu, avec validation avant enregistrement | ⬜ |
 

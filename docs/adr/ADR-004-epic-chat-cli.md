@@ -31,10 +31,14 @@ ou opencode.
 4. **Point d'accès MCP dédié `/assistant-mcp`.** Il est distinct de `/mcp` et
    n'accepte que les jetons de session (hôtes autorisés : boucle locale). Ses outils
    lisent avec les droits de la personne (`list_components`, `get_component_schema`,
-   `search_contents`, `get_content`, `list_assets`, `get_plan`) et mettent en attente
-   (`propose_page`, `propose_changes`, `propose_translation`, `propose_component`). Il
+   `search_contents`, `get_content`, `list_assets`, `get_plan`, `get_site`) et mettent en attente
+   (`propose_site`, `propose_page`, `propose_changes`, `propose_translation`, `propose_component`). Il
    n'expose ni publication, ni suppression d'espace, ni utilisateurs, jetons ou
-   webhooks.
+   webhooks. `propose_site` construit un plan dédié à partir de texte structuré.
+   Le service valide les liens et les documents avant de remplacer le plan en mémoire.
+   `get_site` reprend la proposition précédente après contrôle du propriétaire et
+   de l’espace. L’administration rend les blocs autorisés dans une iframe isolée
+   sans scripts et produit un instantané HTML autonome avec des liens internes.
 5. **Fournisseurs** (`EPICCMS_ASSISTANT`) : `off` (défaut), `simulated`, `claude-code`,
    `opencode`. Le mode CLI lance le programme installé sur l'hôte avec le compte déjà
    connecté ; EpicCMS ne lit aucune clé.

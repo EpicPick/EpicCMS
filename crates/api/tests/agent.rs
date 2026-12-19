@@ -57,7 +57,22 @@ impl Scripted {
                 .push((name.into(), r.0, r.1.clone()));
             r
         };
-        if text == "modèle" {
+        if text.starts_with("site:") {
+            let mut input = if text == "site:initial" {
+                json!({"name":"Atelier","tagline":"Sur mesure","email":"contact@example.org","pages":[
+                    {"path":"/","label":"Accueil","title":"Bonjour","intro":"Notre atelier","seo_title":"Atelier","description":"Menuiserie","cta":{"label":"Écrire","path":"/contact"},"sections":[{"heading":"Services","cards":[{"title":"Bois","body":"Sur mesure"}]}]},
+                    {"path":"/contact","label":"Contact","title":"Contact","intro":"Appelez-nous","contact":true,"seo_title":"Contact","description":"Nous joindre","sections":[]}
+                ]})
+            } else {
+                let mut prev = call(&c, "get_site", json!({})).await.1["site"].clone();
+                prev["pages"][0]["title"] = json!("Bienvenue");
+                prev
+            };
+            let result = call(&c, "propose_site", input.clone()).await;
+            assert!(!result.0, "{:?}", result.1);
+            input["pages"][0]["cta"]["path"] = json!("/absent");
+            assert!(call(&c, "propose_site", input).await.0);
+        } else if text == "modèle" {
             record(
                 "list_templates",
                 call(&c, "list_templates", json!({})).await,
@@ -171,6 +186,82 @@ async fn start_chat(pool: sqlx::PgPool, provider: Arc<dyn ChatProvider>) -> Env 
 
 fn say(text: &str) -> Value {
     json!({"messages": [{"role": "user", "content": text}]})
+}
+
+#[sqlx::test(migrator = "epiccms_persistence::MIGRATOR")]
+async fn whole_site_revision_and_approval(pool: sqlx::PgPool) {
+    let scripted = Arc::new(Scripted::default());
+    let env = start_chat(pool, Arc::new(Shared(scripted.clone()))).await;
+    scripted.base.set(env.base.clone()).unwrap();
+    let admin = &env.admin;
+    admin
+        .ok(
+            Method::POST,
+            "/api/v1/spaces",
+            json!({"name":"studio","organization":"acme","locales":["fr-FR"]}),
+        )
+        .await;
+    let root = "/api/v1/spaces/studio";
+    let chat = format!("{root}/assistant/chat");
+    let first = admin.ok(Method::POST, &chat, say("site:initial")).await;
+    assert_eq!(first["plan"]["actions"][0]["kind"], "install_kit");
+    let mut refine = say("site:edit");
+    refine["previousSite"] = first["plan"]["id"].clone();
+    let other = env.user("other@example.org", "studio", "owner").await;
+    assert_eq!(
+        other.post(&chat, refine.clone()).await.status(),
+        StatusCode::NOT_FOUND
+    );
+    env.space("beta", None).await;
+    assert_eq!(
+        admin
+            .post("/api/v1/spaces/beta/assistant/chat", refine.clone())
+            .await
+            .status(),
+        StatusCode::NOT_FOUND
+    );
+    let next = admin.ok(Method::POST, &chat, refine).await;
+    assert_eq!(
+        next["plan"]["site"]["pages"][0]["fields"]["body"][0]["fields"]["title"],
+        "Bienvenue"
+    );
+    assert_eq!(count(&env, "studio").await, 0);
+    let apply = |r: &Value| {
+        format!(
+            "{root}/assistant/plans/{}/apply",
+            r["plan"]["id"].as_str().unwrap()
+        )
+    };
+    let result = admin.ok(Method::POST, &apply(&next), json!({})).await;
+    assert!(result["failed"].is_null(), "{result}");
+    assert_eq!(count(&env, "studio").await, 4);
+    let home = admin
+        .json(&format!(
+            "{root}/contents/{}",
+            result["applied"][1]["contentId"].as_str().unwrap()
+        ))
+        .await;
+    assert_eq!(home["state"], "draft");
+    assert_eq!(home["document"]["seo"]["title"], "Atelier");
+    let header = admin
+        .json(&format!(
+            "{root}/contents/{}",
+            result["applied"][3]["contentId"].as_str().unwrap()
+        ))
+        .await;
+    assert_eq!(header["path"], "/globals/header");
+    assert_eq!(
+        header["document"]["fields"]["items"][1]["fields"]["link"]["url"],
+        "/contact"
+    );
+    let old = admin.ok(Method::POST, &chat, say("site:initial")).await;
+    let newer = admin.ok(Method::POST, &chat, say("site:initial")).await;
+    assert_eq!(old["plan"]["actions"][0]["destructive"], true);
+    assert!(admin.ok(Method::POST, &apply(&newer), json!({})).await["failed"].is_null());
+    assert_eq!(
+        admin.ok(Method::POST, &apply(&old), json!({})).await["failed"]["index"],
+        0
+    );
 }
 
 async fn count(env: &Env, space: &str) -> usize {

@@ -18,7 +18,7 @@ sheet.replaceSync(theme.replace(':root', '.paper') + components + `
 // Custom schemas may use the same field names as a kit block. Never accept
 // arbitrary markup, element names, attributes or source URLs from the document.
 const tags = new Set('div section header aside figure figcaption blockquote article time nav ul ol li h1 h2 h3 h4 p span a b strong em code br hr table thead tbody tr th td details summary address dl dt dd small svg path img'.split(' '));
-function dom(node, space) {
+function dom(node, space, routes) {
   if (!node || typeof node !== 'object') return document.createTextNode(String(node ?? ''));
   if (!tags.has(node.tag)) return document.createTextNode('');
   const el = ['svg', 'path'].includes(node.tag)
@@ -33,7 +33,11 @@ function dom(node, space) {
     el.alt = String(attrs.alt || '');
     el.src = `/api/v1/spaces/${encodeURIComponent(space)}/assets/${attrs.src}/content`;
   }
-  for (const child of node.children || []) el.append(dom(child, space));
+  if (node.tag === 'a' && routes) {
+    if (routes.has(attrs.href)) el.setAttribute('href', routes.get(attrs.href));
+    else if (/^(mailto:[\w.+-]+@[\w.-]+|tel:\+?\d+)$/.test(attrs.href)) el.setAttribute('href', attrs.href);
+  }
+  for (const child of node.children || []) el.append(dom(child, space, routes));
   return el;
 }
 
@@ -88,3 +92,71 @@ class TemplatePreview extends HTMLElement {
   }
 }
 customElements.define('epic-template-preview', TemplatePreview);
+
+// A script-free snapshot: navigation is confined to local fragments.
+const siteStyle = theme + components + `
+  .site-header, .site-header nav { flex-wrap:wrap; }
+  .site-header nav { flex:auto; }
+  .site-header a:hover { text-decoration:underline; }
+  .hero { grid-template-columns:1fr; }
+  .site-page { overflow-wrap:anywhere; }
+  .site-page:not(:target) { display:none; }
+  body:not(:has(.site-page:target)) .site-page:first-child { display:block; }
+`;
+
+function snapshot(site, prefix = '') {
+  const doc = document.implementation.createHTMLDocument(site.name);
+  doc.documentElement.lang = site.locale;
+  const charset = doc.createElement('meta');
+  charset.setAttribute('charset', 'utf-8');
+  doc.head.prepend(charset);
+  const viewport = doc.createElement('meta');
+  viewport.name = 'viewport';
+  viewport.content = 'width=device-width, initial-scale=1';
+  const style = doc.createElement('style');
+  style.textContent = siteStyle;
+  doc.head.append(viewport, style);
+  const routes = new Map(site.pages.map((p,i) => [p.key, `${prefix}#page-${i}`]));
+  const menu = h('nav', {}, site.pages.map(p => h('a', {href:p.key}, p.name)));
+  for (const [i,page] of site.pages.entries()) {
+    const root = doc.createElement('div');
+    root.id = `page-${i}`;
+    root.className = 'site-page';
+    const tree = h('div', {},
+      h('header', {class:'site-header'}, h('a', {class:'logo', href:'/'}, site.name), menu),
+      blocks(page.fields.body),
+      h('div', {class:'site-footer'}, h('p', {}, site.tagline),
+        site.email ? h('a', {href:`mailto:${site.email}`}, site.email) : null));
+    root.append(dom(tree, null, routes));
+    doc.body.append(root);
+  }
+  return '<!doctype html>' + doc.documentElement.outerHTML;
+}
+
+class SitePreview extends HTMLElement {
+  connectedCallback() {
+    const site = JSON.parse(this.dataset.site);
+    const html = snapshot(site);
+    const toolbar = document.createElement('div');
+    toolbar.className = 'epic-site-toolbar';
+    const name = document.createElement('strong');
+    name.textContent = `${site.name} · ${site.pages.length} pages`;
+    const download = document.createElement('a');
+    download.className = 'btn btn-sm';
+    download.download = 'index.html';
+    download.textContent = 'Télécharger le site HTML';
+    this.url = URL.createObjectURL(new Blob([html], {type:'text/html;charset=utf-8'}));
+    download.href = this.url;
+    toolbar.append(name, download);
+    const frame = document.createElement('iframe');
+    frame.title = 'Aperçu du site';
+    frame.sandbox = '';
+    frame.srcdoc = snapshot(site, 'about:srcdoc');
+    const help = document.createElement('span');
+    help.className = 'help';
+    help.textContent = 'Testez le menu et demandez vos retouches à Epic. Le fichier autonome reprend cette proposition avec le style du kit.';
+    this.replaceChildren(toolbar, frame, help);
+  }
+  disconnectedCallback() { URL.revokeObjectURL(this.url); }
+}
+customElements.define('epic-site-preview', SitePreview);

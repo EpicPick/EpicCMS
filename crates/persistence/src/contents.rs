@@ -390,6 +390,16 @@ pub async fn insert_locale<'e>(
     .map(|_| ())
 }
 
+pub async fn active_path(
+    db: impl PgExecutor<'_>,
+    space_id: Uuid,
+    locale: &str,
+    path: &str,
+) -> Result<Option<(Uuid, i32)>, sqlx::Error> {
+    sqlx::query_as("SELECT item_id, version FROM content_locales WHERE space_id=$1 AND locale=$2 AND path=$3 AND NOT archived")
+        .bind(space_id).bind(locale).bind(path).fetch_optional(db).await
+}
+
 pub async fn find_locale<'e>(
     db: impl PgExecutor<'e>,
     space_id: Uuid,

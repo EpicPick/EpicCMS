@@ -647,6 +647,8 @@ pub struct AssistantChatContext {
 #[derive(Debug, Clone, Serialize, Deserialize, Default)]
 #[serde(rename_all = "camelCase")]
 pub struct AssistantChatRequest {
+    #[serde(default)]
+    pub previous_site: Option<Uuid>,
     pub messages: Vec<AssistantChatMessage>,
     #[serde(default)]
     pub context: AssistantChatContext,
@@ -669,9 +671,20 @@ pub struct AssistantPlanAction {
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 #[serde(rename_all = "camelCase")]
 pub struct AssistantPlanDto {
+    #[serde(default)]
+    pub site: Option<SitePreview>,
     pub id: Uuid,
     pub actions: Vec<AssistantPlanAction>,
     pub expires_at: DateTime<Utc>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+pub struct SitePreview {
+    pub name: String,
+    pub tagline: String,
+    pub email: Option<String>,
+    pub locale: String,
+    pub pages: Vec<PageSample>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]

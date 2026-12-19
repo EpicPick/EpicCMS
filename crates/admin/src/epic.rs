@@ -11,6 +11,7 @@ use uuid::Uuid;
 
 #[derive(Clone, PartialEq)]
 enum PlanState {
+    Superseded,
     Pending,
     Applying,
     Applied(AssistantApplyResult),
@@ -26,7 +27,7 @@ struct Msg {
     state: PlanState,
 }
 
-const WELCOME: &str = "Bonjour ! Je suis Epic, fait de blocs, comme vos pages. Demandez-moi une page, des blocs, une traduction… Je vous montre tout avant de toucher à quoi que ce soit.";
+const WELCOME: &str = "Bonjour ! Je suis Epic. Décrivez votre activité, vos clients et le style souhaité. Je peux préparer un site complet, une page ou une traduction. Vous pourrez tout relire avant de valider.";
 
 /// Epic, drawn in blocks. `mood`: idle, think or happy.
 #[component]
@@ -76,6 +77,23 @@ pub fn Epic(#[prop(into)] slug: Signal<String>) -> impl IntoView {
     let busy = RwSignal::new(false);
     let input = RwSignal::new(String::new());
     let messages = RwSignal::new(Vec::<Msg>::new());
+    let site = Memo::new(move |_| {
+        messages.with(|rows| {
+            rows.iter().rev().find_map(|m| {
+                let plan = m.plan.as_ref()?;
+                if matches!(m.state, PlanState::Discarded | PlanState::Superseded) {
+                    return None;
+                }
+                plan.site.as_ref().map(|preview| {
+                    (
+                        plan.id,
+                        serde_json::to_string(preview).unwrap_or_default(),
+                        m.state == PlanState::Pending,
+                    )
+                })
+            })
+        })
+    });
     let next_id = StoredValue::new(1u32);
     let happy = RwSignal::new(false);
     let location = use_location();
@@ -85,6 +103,7 @@ pub fn Epic(#[prop(into)] slug: Signal<String>) -> impl IntoView {
     Effect::new(move |_| {
         let s = slug.get();
         messages.set(vec![]);
+        input.set(String::new());
         status.set(AssistantStatusDto::default());
         if s.is_empty() {
             return;
@@ -116,6 +135,14 @@ pub fn Epic(#[prop(into)] slug: Signal<String>) -> impl IntoView {
         let id = next_id.get_value();
         next_id.set_value(id + 1);
         messages.update(|m| {
+            if plan.as_ref().is_some_and(|p| p.site.is_some()) {
+                for old in m.iter_mut().filter(|x| {
+                    x.state == PlanState::Pending
+                        && x.plan.as_ref().is_some_and(|p| p.site.is_some())
+                }) {
+                    old.state = PlanState::Superseded;
+                }
+            }
             m.push(Msg {
                 id,
                 user,
@@ -157,6 +184,9 @@ pub fn Epic(#[prop(into)] slug: Signal<String>) -> impl IntoView {
                 .collect()
         });
         let req = AssistantChatRequest {
+            previous_site: site
+                .get_untracked()
+                .and_then(|(id, _, pending)| pending.then_some(id)),
             messages: history,
             context: editor_context(
                 &location.pathname.get_untracked(),
@@ -169,6 +199,7 @@ pub fn Epic(#[prop(into)] slug: Signal<String>) -> impl IntoView {
             match api::post::<_, AssistantChatResponse>(&format!("spaces/{s}/assistant/chat"), &req)
                 .await
             {
+                _ if slug.get_untracked() != s => (),
                 Ok(r) => push(false, r.reply, r.plan),
                 Err(e) => push(
                     false,
@@ -224,6 +255,7 @@ pub fn Epic(#[prop(into)] slug: Signal<String>) -> impl IntoView {
             ]
         } else {
             vec![
+                "Crée un site complet : pose-moi les questions utiles",
                 "Crée une page Services (menuiserie, restauration, agencement)",
                 "Quelles pages ne sont pas traduites ?",
             ]
@@ -233,7 +265,9 @@ pub fn Epic(#[prop(into)] slug: Signal<String>) -> impl IntoView {
     view! {
         <Show when=move || status.with(|s| s.chat)>
             <Show when=move || open.get()>
-                <aside class="epic-panel" aria-label="Epic, l'assistant" data-testid="epic-panel">
+                <aside class="epic-panel" class:epic-studio=move ||site.get().is_some() aria-label="Epic, l'assistant" data-testid="epic-panel">
+                    {move ||site.get().map(|(_,data,_)|view!{<epic-site-preview data-site=data></epic-site-preview>})}
+                    <div class="epic-chat">
                     <header class="epic-head">
                         <Mascot mood=mood size=46/>
                         <div class="grow">
@@ -247,7 +281,7 @@ pub fn Epic(#[prop(into)] slug: Signal<String>) -> impl IntoView {
                     </header>
                     <div class="epic-list" node_ref=list_ref aria-live="polite">
                         <div class="epic-msg epic-bot">{WELCOME}</div>
-                        <For each=move || messages.get() key=|m| (m.id, match &m.state { PlanState::Pending => 0, PlanState::Applying => 1, PlanState::Applied(_) => 2, PlanState::Discarded => 3 }) let:m>
+                        <For each=move || messages.get() key=|m| (m.id, match &m.state { PlanState::Pending => 0, PlanState::Applying => 1, PlanState::Applied(_) => 2, PlanState::Discarded => 3,PlanState::Superseded=>4 }) let:m>
                             {
                                 let id = m.id;
                                 let class = if m.user { "epic-msg epic-user" } else { "epic-msg epic-bot" };
@@ -257,17 +291,20 @@ pub fn Epic(#[prop(into)] slug: Signal<String>) -> impl IntoView {
                                     <div class=class data-testid=if m.user { "epic-user" } else { "epic-reply" }>{m.text.clone()}</div>
                                     {plan.map(|p| {
                                         let plan_id = p.id;
+                                        let is_site=p.site.is_some();
+                                        let destructive=is_site && p.actions.iter().any(|a|a.destructive);
+                                        let confirmed=RwSignal::new(false);
                                         view! {
                                             <section class="epic-plan" aria-label="Plan proposé par Epic" data-testid="epic-plan">
                                                 <div class="epic-plan-head">{format!("Plan · {} action(s)", p.actions.len())}<span class="spacer"></span>"Brouillon uniquement"</div>
-                                                <ol class="epic-steps">
+                                                <ol class="epic-steps" class:epic-site-steps=is_site>
                                                     {p.actions.iter().enumerate().map(|(i, a)| {
                                                         let done = matches!(&st, PlanState::Applied(r) if r.applied.len() > i);
                                                         view! {
                                                             <li class:done=done class:danger=a.destructive>
                                                                 <span class="epic-step-mark">{if done { "✓".to_string() } else { (i + 1).to_string() }}</span>
                                                                 <span><strong>{a.title.clone()}</strong>
-                                                                    {a.details.iter().map(|d| view! { <span class="epic-step-detail">{d.clone()}</span> }).collect::<Vec<_>>()}
+                                                                    {a.details.iter().filter(|d|!is_site || !d.starts_with("Bloc :")).map(|d| view! { <span class="epic-step-detail">{d.clone()}</span> }).collect::<Vec<_>>()}
                                                                 </span>
                                                             </li>
                                                         }
@@ -277,12 +314,14 @@ pub fn Epic(#[prop(into)] slug: Signal<String>) -> impl IntoView {
                                                     PlanState::Pending | PlanState::Applying => {
                                                         let applying = st == PlanState::Applying;
                                                         view! {
+                                                            {destructive.then(||view!{<label class="epic-warning"><input type="checkbox" on:change=move |ev|confirmed.set(event_target_checked(&ev))/>" J’accepte de remplacer les brouillons indiqués, y compris leurs champs SEO."</label>})}
                                                             <div class="epic-plan-actions">
-                                                                <button class="btn btn-success" data-testid="epic-apply" disabled=applying on:click=move |_| apply(id, plan_id)>{if applying { "Application…" } else { "Appliquer" }}</button>
-                                                                <button class="btn" data-testid="epic-discard" disabled=applying on:click=move |_| discard(id, plan_id)>"Refuser"</button>
+                                                                <button class="btn btn-success" data-testid="epic-apply" disabled=move ||applying || busy.get() || (destructive && !confirmed.get()) on:click=move |_| apply(id, plan_id)>{if applying { "Application…" } else if is_site {"Valider les brouillons"}else { "Appliquer" }}</button>
+                                                                <button class="btn" data-testid="epic-discard" disabled=move ||applying || busy.get() on:click=move |_| discard(id, plan_id)>"Refuser"</button>
                                                             </div>
                                                         }.into_any()
                                                     }
+                                                    PlanState::Superseded=>view!{<div class="epic-plan-done muted">"Proposition remplacée."</div>}.into_any(),
                                                     PlanState::Discarded => view! { <div class="epic-plan-done muted" role="status">"Plan refusé : rien n'a été enregistré."</div> }.into_any(),
                                                     PlanState::Applied(r) => {
                                                         let s = slug.get_untracked();
@@ -296,6 +335,7 @@ pub fn Epic(#[prop(into)] slug: Signal<String>) -> impl IntoView {
                                                                     let href = format!("/s/{s}/edit/{cid}?locale={}", a.locale.clone().unwrap_or_default());
                                                                     let label = match (a.kind.as_str(), a.locale.as_deref()) {
                                                                         ("create_translation", Some(l)) => format!("Ouvrir la version {l}"),
+                                                                        _ if is_site => a.title.replace("Créer la page","Ouvrir").replace("Remplacer le brouillon de","Ouvrir"),
                                                                         _ => "Ouvrir la page".to_string(),
                                                                     };
                                                                     view! { <a href=href>{label}</a> }
@@ -315,7 +355,7 @@ pub fn Epic(#[prop(into)] slug: Signal<String>) -> impl IntoView {
                         </Show>
                     </div>
                     <div class="epic-suggest">
-                        {move || suggestions().into_iter().map(|s| view! {
+                        {move || suggestions().into_iter().filter(|_|site.get().is_none()).map(|s| view! {
                             <button class="epic-chip" disabled=move || busy.get() on:click=move |_| send(s.to_string())>{s}</button>
                         }).collect::<Vec<_>>()}
                     </div>
@@ -328,6 +368,7 @@ pub fn Epic(#[prop(into)] slug: Signal<String>) -> impl IntoView {
                             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"></path></svg>
                         </button>
                     </form>
+                    </div>
                 </aside>
             </Show>
             <Show when=move || !open.get()>

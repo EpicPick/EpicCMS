@@ -642,7 +642,7 @@ paths:
   /api/v1/spaces/{space}/assistant/chat:
     post:
       summary: "POST /spaces/{space}/assistant/chat — one turn with Epic, the conversational assistant"
-      description: "Body: messages [{role: user|assistant, content}] (last from the user, 40 max), context {contentId?, locale?, blockId?}. Returns reply, provider and plan (staged actions, nothing written). 503 when Epic is not enabled."
+      description: "Body: messages [{role: user|assistant, content}] (last from the user, 40 max), context {contentId?, locale?, blockId?}, optional previousSite (pending site plan UUID). Returns reply, provider and plan (staged actions, optional site preview, nothing written). 503 when Epic is unavailable."
       x-required-scope: "content:write (humans only)"
       parameters:
         - {name: space, in: path, required: true, schema: {type: string}}

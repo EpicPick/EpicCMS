@@ -2,7 +2,7 @@
 // The block renderers live in render-core.js, shared with the SSR demo: this file only
 // turns their trees into DOM nodes. Each block carries data-epic-block-id so the visual
 // editor can select it.
-import { blocks as coreBlocks, richtext as coreRichtext } from './render-core.js';
+import { blocks as coreBlocks, richtext as coreRichtext, link } from './render-core.js';
 
 export function el(tag, attrs = {}, ...children) {
   const node = document.createElement(tag);
@@ -46,11 +46,27 @@ export function renderPage(root, data) {
   root.replaceChildren(...blocks(fields.body, refs));
   if (!fields.body || fields.body.length === 0) root.append(el('section', { class: 'text-block' }, el('h1', {}, fields.title || data.name || ''), el('p', { class: 'muted' }, 'Cette page ne contient encore aucune section.')));
   document.title = data.seo?.title || fields.title || 'Atelier Lumen';
+  let description = document.head.querySelector('meta[name=description]');
+  if (!description) {
+    description = el('meta', { name:'description' });
+    document.head.append(description);
+  }
+  description.content = data.seo?.description || '';
   return [...root.querySelectorAll('[data-asset-pending]')].map((n) => n.getAttribute('data-asset-pending'));
+}
+
+export function renderHeader(root, data) {
+  const f = data?.content;
+  if (!root || !f?.site_name || !Array.isArray(f.items)) return;
+  root.querySelector('.logo').textContent = f.site_name;
+  const links = f.items.map(item => link(item.fields?.link, data.references || {}, '')).filter(Boolean);
+  root.querySelector('nav').replaceChildren(...links.map(toDom));
 }
 
 export function renderFooter(root, data) {
   if (!data) return;
   const f = data.content || {};
-  root.replaceChildren(el('p', {}, f.tagline || ''), f.contact_email ? el('a', { href: `mailto:${f.contact_email}` }, f.contact_email) : null, el('p', { class: 'muted small' }, 'Site de démonstration — contenus servis par EpicCMS'));
+  root.replaceChildren(el('p', {}, f.tagline || ''));
+  if (f.contact_email) root.append(el('a', { href: `mailto:${f.contact_email}` }, f.contact_email));
+  if (Array.isArray(f.links)) root.append(el('ul', {}, blocks(f.links, data.references)));
 }

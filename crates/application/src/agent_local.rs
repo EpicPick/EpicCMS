@@ -113,6 +113,17 @@ impl SimulatedChat {
         let (_, access) = agent::session_access(app, run.session)
             .await
             .map_err(|e| e.to_string())?;
+        if lower.contains("site complet") || lower.contains("site vitrine") {
+            let example = serde_json::json!({"name":"Atelier Horizon","tagline":"Menuiserie sur mesure à Lyon","pages":[
+                {"path":"/","label":"Accueil","title":"Du bois à votre mesure","intro":"Du premier croquis à la pose, aménageons votre intérieur.","seo_title":"Atelier Horizon | Lyon","description":"Menuiserie à Lyon","cta":{"path":"/services","label":"Explorer nos services"},"sections":[{"heading":"Nos métiers","cards":[{"title":"Cuisine","body":"Des rangements adaptés à vos habitudes."},{"title":"Bibliothèque","body":"Des étagères ajustées au millimètre."}]}]},
+                {"path":"/services","label":"Services","title":"Nos services","intro":"Cuisines et bibliothèques sur mesure.","seo_title":"Services | Atelier Horizon","description":"Nos prestations","sections":[{"heading":"Vos questions","faq":[{"title":"Par où commencer ?","body":"Préparez les mesures de votre pièce."}]}],"cta":{"path":"/contact","label":"Parler de mon projet"}},
+                {"path":"/contact","label":"Contact","title":"Parlons de votre projet","intro":"Décrivez votre pièce et vos envies.","seo_title":"Contact | Atelier Horizon","description":"Votre projet à Lyon","sections":[]}
+            ]});
+            agent::site::stage(app, run.session, example)
+                .await
+                .map_err(|e| e.to_string())?;
+            return Ok("Simulation : voici un exemple fixe de site vitrine en trois pages.".into());
+        }
         let wants_page = lower.contains("page")
             && ["crée", "cree", "créer", "creer", "ajoute", "create", "fais"]
                 .iter()

@@ -1,6 +1,56 @@
 import { test, expect } from '@playwright/test';
 import { login, shot } from './helpers';
 
+test('Epic : prévisualiser, télécharger et refuser le remplacement des brouillons', async ({page}) => {
+  await login(page);
+  await page.goto('/s/atelier/contents');
+  await page.getByTestId('epic-launcher').click();
+  await page.getByTestId('epic-input').fill('Crée un site complet de menuiserie');
+  await page.getByTestId('epic-send').click();
+  const preview=page.frameLocator('epic-site-preview iframe');
+  await expect(preview.locator('h1:visible')).toHaveText('Du bois à votre mesure');
+  await preview.getByText('Explorer nos services').click();
+  await expect(preview.locator('h1:visible')).toHaveText('Nos services');
+  await preview.getByRole('link',{name:'Contact',exact:true}).click();
+  await expect(preview.locator('h1:visible')).toHaveText('Parlons de votre projet');
+  const download=page.waitForEvent('download');
+  await page.getByText('Télécharger le site HTML').click();
+  const file=await download;
+  expect(file.suggestedFilename()).toBe('index.html');
+  const html=require('node:fs').readFileSync(await file.path(),'utf8');
+  expect(html).not.toContain('about:srcdoc');
+  expect(html).not.toContain('<script');
+  const standalone=await page.context().newPage();
+  await standalone.setContent(html);
+  await standalone.getByText('Explorer nos services').click();
+  await expect(standalone.locator('h1:visible')).toHaveText('Nos services');
+  await standalone.close();
+  await expect(page.getByTestId('epic-apply')).toBeDisabled();
+  await page.getByLabel(/J’accepte de remplacer/).check();
+  await expect(page.getByTestId('epic-apply')).toBeEnabled();
+  await page.getByTestId('epic-discard').click();
+  await expect(page.locator('epic-site-preview')).toHaveCount(0);
+});
+
+test('Epic : valider un site dans un espace vide', async ({page}) => {
+  await login(page);
+  const project=`epic-${Date.now()}`;
+  await page.getByRole('button',{name:/Nouvel espace/}).click();
+  const dialog=page.getByRole('dialog');
+  await dialog.getByLabel('Point de départ').selectOption({label:'Espace vide'});
+  await dialog.getByLabel('Nom du nouvel espace').fill(project);
+  await dialog.getByLabel('Organisation').fill('Recette');
+  await dialog.getByRole('button',{name:'Créer l’espace'}).click();
+  await page.waitForURL(`**/s/${project}`);
+  await page.getByTestId('epic-launcher').click();
+  await page.getByText('Crée un site complet : pose-moi les questions utiles').click();
+  await expect(page.getByTestId('epic-plan')).toContainText('Installer le kit');
+  await page.getByTestId('epic-apply').click();
+  await expect(page.getByTestId('epic-applied')).toContainText('Appliqué en brouillon');
+  const {data}=await (await page.request.get(`/api/v1/spaces/${project}/contents`)).json();
+  expect(data.map((p:{path:string})=>p.path).sort()).toEqual(['/','/contact','/globals/footer','/globals/header','/services']);
+});
+
 // Requires the server to run with EPICCMS_ASSISTANT=simulated (see docs/runbooks/development.md).
 test('Epic : proposer une page, refuser, appliquer puis traduire', async ({page}) => {
   await login(page);

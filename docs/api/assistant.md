@@ -29,11 +29,43 @@ Epic lit les composants, les contenus et la médiathèque **avec vos droits**, e
 seulement dans l'espace courant. Il ne publie pas, ne supprime pas d'espace et ne touche
 ni aux utilisateurs, ni aux jetons, ni aux webhooks.
 
-Management API :
+### Créer un site vitrine en discutant
+
+Dans **Nouvel espace**, choisissez **Espace vide** ou un modèle EpicCMS.
+Ouvrez **Demander à Epic** et cliquez sur « Crée un site complet : pose-moi les
+questions utiles ». Vous pouvez aussi envoyer directement un brief, par exemple :
+
+> Crée un site complet pour Studio Pinson, menuisier à Lyon. Nos clients sont
+> des particuliers qui cherchent une bibliothèque ou une cuisine sur mesure.
+> Ton chaleureux. Prépare l’accueil, les prestations, une FAQ et le contact.
+> Demande-moi les coordonnées manquantes.
+
+1. Parcourez le menu et les boutons dans l’aperçu. Demandez par exemple
+   « Ajoute une page sur les matériaux et garde les autres textes ».
+   Faites vos retouches avant de valider. Chaque proposition remplace la précédente
+   dans la conversation. Le mode `simulated` montre un exemple fixe.
+2. **Télécharger le site HTML** fournit un fichier autonome `index.html` avec
+   navigation interne, sans script, clé ni connexion au CMS. Il reprend la proposition
+   affichée, indépendamment des modifications ultérieures dans l’éditeur.
+3. Vérifiez les adresses. **Valider les brouillons** installe le kit dans un espace
+   vide (droit `schemas:write`), puis crée 2 à 8 pages dans la langue par défaut,
+   leurs titres et descriptions SEO, le menu `/globals/header` et le pied de page
+   `/globals/footer`. Un espace déjà configuré doit disposer des composants du kit.
+   À adresse identique, la nouvelle révision remplace tous les champs du brouillon
+   et son SEO (confirmation et droit `content:destructive`). Les autres contenus
+   restent intacts. En cas d’échec, les actions déjà réalisées sont conservées.
+4. Relisez les coordonnées et les informations commerciales. Le kit couvre les
+   textes, cartes, FAQ, liens et coordonnées. Les images, formulaires avec envoi,
+   paiement, hébergement et publication restent à configurer séparément.
+   Le client `examples/demo-site` utilise les pages et la navigation publiées.
+
+### Management API
 
 - `POST /api/v1/spaces/{space}/assistant/chat` avec
   `{"messages":[{"role":"user","content":"…"}],"context":{"contentId":"…","locale":"fr-FR"}}`.
-  La réponse contient `reply`, `provider` et `plan` (`id`, `actions`, `expiresAt`), ou `null`.
+   La réponse contient `reply`, `provider` et `plan` (`id`, `actions`, `expiresAt`, `site`), ou `null`.
+   Pour retravailler un site en attente, transmettez `previousSite` avec l’identifiant
+   du plan du même utilisateur et du même espace.
 - `POST /api/v1/spaces/{space}/assistant/plans/{plan}/apply` renvoie `applied` et `failed`.
 - `DELETE /api/v1/spaces/{space}/assistant/plans/{plan}` abandonne le plan.
 

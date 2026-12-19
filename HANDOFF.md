@@ -3,18 +3,19 @@
 ## Ce qui marche (vérifié)
 - Démo : migration 0007 appliquée, sept modèles installés dans `atelier`, serveur relancé en `EPICCMS_ASSISTANT=claude-code`, `/health/ready` vérifié. Le parcours Epic avec modèle a été testé via le client MCP scénarisé.
 - Image Docker construite, test [Compose local](docs/runbooks/deployment.md) réussi via Caddy en HTTPS. Projet de test démonté après vérification.
-- `cargo test --workspace` : 86 tests réussis, dont projets intégrés, modèles, duplication, Epic, circuits éditoriaux et publication programmée. Formatage, Clippy workspace et WASM, `cargo deny check` et admin release validés.
+- `cargo test --workspace` : 87 tests réussis. Formatage, Clippy workspace et WASM, `cargo deny check` et admin release validés.
+- F3 : `crates/application/src/agent/site.rs` compile `propose_site` en brouillons. Retouche via `previousSite` et `get_site`, aperçu et téléchargement HTML dans `crates/admin/template-preview.js`. Le test MCP scénarisé couvre la retouche, l’isolation et les conflits. Claude Code a rejoint le serveur MCP mais son quota a empêché la génération réelle le 19 décembre.
 - [4.4 — Circuits de validation](docs/api/workflow.md) terminée. Migration 0005 appliquée sur la démo, serveur relancé et `/health/ready` vérifié. Paramètres → Validation : circuit facultatif par espace, de 2 à 8 étapes. Une nouvelle révision réinitialise la validation de la langue concernée.
 - [Import Storyblok V3](docs/api/storyblok.md) : migration 0004 requise. Paramètres → Import Storyblok. Fichier local ou connexion Management API, synchronisation facultative par traduction. Tester avec `tests/fixtures/storyblok.json`. Connexion vérifiée sur serveur simulé ; à valider sur un espace réel. Les écritures sont transactionnelles par opération, pas sur l’ensemble de l’import. Adaptateur JS : `node --test examples/storyblok-migration/adapter.test.mjs` (2 tests réussis).
 - [Images WebP et AVIF](docs/api/images.md) : migration 0003 et worker requis. Conversion des JPEG et PNG statiques existants et nouveaux, liens dans la médiathèque et sélection par taille sur le site de démo.
 - [Publication programmée](docs/api/publication.md) : migration 0002 et worker requis. Le nom public vient du titre publié ou, à défaut, du chemin. Purger les éventuels caches HTTP externes de l’ancienne version.
-- Playwright : `templates.spec.ts` et `openapi.spec.ts` vérifiés sur une copie de la base de démo. Recette précédente : 21/21 en `EPICCMS_ASSISTANT=simulated`. Exécuter `npm ci` avant Trunk. Voir le [runbook](docs/runbooks/development.md).
+- Playwright : six tests (`epic.spec.ts`, `templates.spec.ts`, `openapi.spec.ts`) vérifiés sur une copie de la base de démo en `EPICCMS_ASSISTANT=simulated`. Exécuter `npm ci` avant Trunk. Voir le [runbook](docs/runbooks/development.md).
 - Benchmark Delivery : 149 465 requêtes sans erreur ; restauration, indisponibilité S3 et redémarrage du worker vérifiés. Détail et protocole : [rapport de recette](docs/recette/RAPPORT.md).
 - Démarrage : voir README « Démarrage rapide ». Identifiants de démo : `var/demo-credentials.json` (git-ignoré, générés par `seed-demo`).
 
 ## Reprendre ici
 
-**Suite proposée : F3, génération de sections et pages**, puis F2 et F4. Voir la
+**Suite proposée : F3, évaluer la qualité d’un site et de ses retouches avec Claude Code**, puis F2 et F4. Voir la
 [roadmap](ROADMAP.md). F6 inclut désormais l’exemple Symfony/Twig demandé.
 
 **C3b, E1 et E2** : [modèles de pages et d’espaces](docs/api/templates.md),

@@ -1,5 +1,5 @@
 // Demo site entry: public mode (Delivery API) or preview mode (Preview Bridge).
-import { renderFooter, renderPage, el } from '/render.js';
+import { renderFooter, renderPage, renderHeader, el } from '/render.js';
 
 async function loadConfig() {
   try {
@@ -29,12 +29,14 @@ function notFound() {
 
 async function publicMode() {
   try {
-    const [page, foot] = await Promise.all([
+    const [page, foot, head] = await Promise.all([
       delivery(`/content?slug=${encodeURIComponent(location.pathname)}&locale=${locale}`),
-      delivery(`/content?slug=/_globals/footer&locale=${locale}`),
+      delivery(`/content?slug=/globals/footer&locale=${locale}`),
+      delivery(`/content?slug=/globals/header&locale=${locale}`),
     ]);
     if (!page) return notFound();
     renderPage(app, page);
+    renderHeader(document.querySelector('.site-header'), head);
     renderFooter(footer, foot);
   } catch (e) {
     app.replaceChildren(el('section', { class: 'text-block error' }, el('h1', {}, 'Erreur'), el('p', {}, String(e.message || e))));
