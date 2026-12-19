@@ -141,6 +141,41 @@ Accepter une proposition remet le circuit de validation au brouillon et ne publi
 jamais. Les lecteurs ne voient pas le panneau, et les jetons API ou MCP ne peuvent pas
 appeler l'assistant.
 
+## Traduire une page
+
+Dans l'éditeur, sur une langue qui n'existe pas encore, **Traduire depuis fr-FR avec
+l'assistant** propose la traduction complète du brouillon de la langue par défaut. Sur une
+traduction existante, la section **Traduction** de l'inspecteur (racine du document)
+propose **Compléter la traduction** : seuls les textes encore identiques à la source sont
+traduits, ceux qu'une personne a déjà traduits sont conservés et comptés.
+
+Le document est découpé en segments : champs `text` et `textarea` traduisibles, nœuds de
+texte du richtext, libellés de liens, textes alternatifs des images, titre et description
+SEO. Le modèle ne renvoie qu'un texte par segment, réinjecté au même emplacement : les
+blocs et leurs identifiants, les médias, les URL et cibles de liens, les marques de mise
+en forme et les champs non traduisibles restent identiques par construction. Une réponse
+qui vise un autre segment, contient des retours à la ligne interdits, vide un texte ou
+dépasse trois fois sa longueur est refusée. Les segments sont limités à 20 000 caractères.
+
+**Accepter** :
+- langue absente : création de la traduction à la version source de la proposition
+  (`expectedSourceVersion`, 409 si la source a changé), puis une révision des opérations ;
+- langue existante : une révision de la version attendue.
+
+Le fournisseur simulé préfixe chaque texte par la locale (`[en-GB] …`) : il ne traduit pas.
+
+`POST /api/v1/spaces/{space}/contents/{id}/assistant/translate` :
+
+```json
+{"sourceLocale":"fr-FR","targetLocale":"en-GB","instruction":"vouvoiement","expectedVersion":4}
+```
+
+`expectedVersion` n'est requis que si la langue cible existe. La réponse ajoute
+`sourceLocale`, `sourceVersion`, `createsTranslation` et `protected` ; `operations`
+contient un `update_block` par bloc modifié et un `set_seo`. L'audit
+`assistant.proposed` porte `"task": "translate"`. Erreurs : `same_locale`,
+`nothing_to_translate` (tout est déjà traduit), `no_source_text`, `context_too_large`.
+
 ## Suggérer le titre SEO et la métadescription
 
 Dans la section **SEO** de la page (inspecteur, racine du document),

@@ -19,6 +19,7 @@ pub mod schema;
 pub mod storyblok;
 pub mod templates;
 pub mod text;
+pub mod translation;
 pub mod typescript;
 pub mod workflow;
 

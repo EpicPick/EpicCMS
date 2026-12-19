@@ -49,6 +49,10 @@ pub fn Inspector(model: Model, #[prop(optional)] on_close: Option<Callback<()>>)
                     </div>
                     {(model.assistant.with_untracked(|a| a.enabled) && model.can("content:write")).then(|| view! { <super::assistant::AssistantPanel model block=sel/> })}
                     {sel.is_none().then(|| view! { <SeoSection model/> <MetaSection model/> })}
+                    {(sel.is_none() && model.assistant.with_untracked(|a| a.enabled) && model.can("content:write")
+                        && model.locale.get_untracked() != model.space.with_value(|s| s.default_locale.clone())).then(|| view! {
+                        <div class="insp-section"><div class="insp-title"><h3>"Traduction"</h3></div><super::assistant::TranslateAssistant model/></div>
+                    })}
                     {sel.map(|id| view! { <div class="insp-section"><div class="xs muted">"ID stable "<code>{id.to_string()}</code>{format!(" · schéma {key} v{version}")}</div></div> })}
                 </div>
             }

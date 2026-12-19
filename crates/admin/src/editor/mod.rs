@@ -182,6 +182,7 @@ pub fn Editor() -> impl IntoView {
                 source_locale: source,
                 target_locale: target,
                 path: None,
+                expected_source_version: None,
             };
             match api::post::<_, ContentDto>(
                 &format!("spaces/{slug}/contents/{id}/translations"),
@@ -270,7 +271,15 @@ pub fn Editor() -> impl IntoView {
                     return if e.status == 404 && model.meta.get().is_none() {
                         view! { <div class="page"><div class="card card-body stage-fallback" style="margin:60px auto"><h3>{format!("Pas encore de traduction en {}", model.locale.get())}</h3>
                             <p class="muted" style="margin:8px 0 16px">"Créez un brouillon à partir de la locale par défaut, puis traduisez-le."</p>
-                            <button class="btn btn-primary" on:click=create_translation disabled=!model.can("content:write")>"Créer la traduction"</button></div></div> }.into_any()
+                            <button class="btn btn-primary" on:click=create_translation disabled=!model.can("content:write")>"Créer la traduction"</button>
+                            {(model.assistant.with_untracked(|a| a.enabled) && model.can("content:write")).then(|| view! {
+                                <div style="margin-top:var(--ec-sp-4);text-align:left">
+                                    <assistant::TranslateAssistant model on_created=Callback::new(move |_| spawn_local(async move {
+                                        let _ = model.load().await;
+                                        load_error.set(None);
+                                    }))/>
+                                </div>
+                            })}</div></div> }.into_any()
                     } else {
                         view! { <div class="page"><div class="banner banner-error">{e.message()}</div></div> }.into_any()
                     };

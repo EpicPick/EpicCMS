@@ -733,6 +733,7 @@ pub(crate) async fn import_archive(
                         source_locale: first.locale.clone(),
                         target_locale: other.locale.clone(),
                         path: Some(other.path.clone()),
+                        expected_source_version: None,
                     },
                 )
                 .await?;
@@ -872,6 +873,7 @@ pub(crate) async fn import_archive(
                                     source_locale: src,
                                     target_locale: l.locale.clone(),
                                     path: Some(l.path.clone()),
+                                    expected_source_version: None,
                                 },
                             )
                             .await

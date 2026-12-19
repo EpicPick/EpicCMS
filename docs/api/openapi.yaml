@@ -686,6 +686,27 @@ paths:
         - {name: space, in: path, required: true, schema: {type: string}}
         - {name: plan, in: path, required: true, schema: {type: string}}
       responses: {"200": {description: OK}, "4XX": {$ref: "#/components/responses/Problem"}}
+  /api/v1/spaces/{space}/contents/{id}/assistant/translate:
+    post:
+      summary: "Proposer une traduction qui conserve la structure, les médias et les liens (rien n’est enregistré)"
+      description: "Si la langue cible existe, seuls les textes encore identiques à la source sont proposés (`protected` compte les autres). Sinon `createsTranslation` vaut true : créer la traduction avec `expectedSourceVersion` puis enregistrer les opérations."
+      x-required-scope: "content:write"
+      parameters:
+        - {name: space, in: path, required: true, schema: {type: string}}
+        - {name: id, in: path, required: true, schema: {type: string}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [targetLocale]
+              properties:
+                sourceLocale: {type: string}
+                targetLocale: {type: string}
+                instruction: {type: string, maxLength: 500}
+                expectedVersion: {type: integer}
+      responses: {"200": {description: "Proposition ou refus"}, "4XX": {$ref: "#/components/responses/Problem"}}
   /api/v1/spaces/{space}/contents/{id}/assistant/seo:
     post:
       summary: "Suggérer le titre SEO et la métadescription depuis le texte de la page (rien n’est enregistré)"

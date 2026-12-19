@@ -1282,6 +1282,7 @@ pub async fn apply(
                         source_locale,
                         target_locale: target_locale.clone(),
                         path: None,
+                        expected_source_version: None,
                     },
                 )
                 .await;

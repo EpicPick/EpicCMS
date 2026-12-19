@@ -166,6 +166,8 @@ impl Model {
         let assistant: AssistantStatusDto = api::get(&format!("spaces/{slug}/assistant"))
             .await
             .unwrap_or_default();
+        // Set before the content: a missing translation can still be proposed.
+        self.assistant.set(assistant);
         let content: ContentDto = api::get(&format!(
             "spaces/{slug}/contents/{}?locale={}",
             self.content_id,
@@ -214,7 +216,6 @@ impl Model {
             return Ok(());
         }
         self.workflow.set(workflow);
-        self.assistant.set(assistant);
         self.registry.set(reg);
         self.components.set(comps);
         self.version.set(content.version);

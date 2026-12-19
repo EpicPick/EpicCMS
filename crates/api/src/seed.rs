@@ -373,6 +373,7 @@ pub async fn seed_demo(app: &App, output: &str) -> anyhow::Result<()> {
             source_locale: "fr-FR".into(),
             target_locale: "en-GB".into(),
             path: Some("/".into()),
+            expected_source_version: None,
         },
     )
     .await

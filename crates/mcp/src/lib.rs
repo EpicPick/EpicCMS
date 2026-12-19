@@ -659,6 +659,7 @@ impl EpicMcp {
                             source_locale: a.source_locale,
                             target_locale: a.target_locale,
                             path: a.path,
+                            expected_source_version: None,
                         },
                     )
                     .await?,

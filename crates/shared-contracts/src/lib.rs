@@ -639,6 +639,22 @@ pub struct AssistantRewriteRequest {
     pub expected_version: Option<i32>,
 }
 
+/// Request for a structure-preserving translation proposal (F2).
+#[derive(Debug, Clone, Serialize, Deserialize, Default)]
+#[serde(rename_all = "camelCase")]
+pub struct AssistantTranslateRequest {
+    /// Defaults to the default locale of the space.
+    #[serde(default)]
+    pub source_locale: Option<String>,
+    pub target_locale: String,
+    /// Optional hint (glossary, tone).
+    #[serde(default)]
+    pub instruction: Option<String>,
+    /// Version of the existing target draft (may also be given with `If-Match`).
+    #[serde(default)]
+    pub expected_version: Option<i32>,
+}
+
 /// Request for an SEO title and meta description suggestion (F4).
 #[derive(Debug, Clone, Serialize, Deserialize, Default)]
 #[serde(rename_all = "camelCase")]
@@ -779,6 +795,18 @@ pub struct AssistantProposalDto {
     pub operations: Vec<Operation>,
     pub summary: String,
     pub warnings: Vec<String>,
+    /// Translation proposals (F2): source of the texts.
+    #[serde(default)]
+    pub source_locale: Option<String>,
+    /// Source draft version the translation was computed from.
+    #[serde(default)]
+    pub source_version: Option<i32>,
+    /// The target locale does not exist yet: accepting creates it from the source.
+    #[serde(default)]
+    pub creates_translation: bool,
+    /// Texts already translated in the target, left untouched.
+    #[serde(default)]
+    pub protected: usize,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -890,6 +918,9 @@ pub struct CreateTranslationRequest {
     pub target_locale: String,
     #[serde(default)]
     pub path: Option<String>,
+    /// Refuse (409) if the source draft is no longer at this version (assistant proposals).
+    #[serde(default)]
+    pub expected_source_version: Option<i32>,
 }
 
 // ---------------------------------------------------------------- delivery

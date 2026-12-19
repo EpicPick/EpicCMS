@@ -586,6 +586,7 @@ impl Plan {
                                     source_locale: from.clone(),
                                     target_locale: l.locale.clone(),
                                     path: Some(l.path.clone()),
+                                    expected_source_version: None,
                                 },
                             )
                             .await?
@@ -624,6 +625,7 @@ impl Plan {
                         source_locale: first.locale.clone(),
                         target_locale: l.locale.clone(),
                         path: Some(l.path.clone()),
+                        expected_source_version: None,
                     },
                 )
                 .await?;

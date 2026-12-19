@@ -1242,6 +1242,17 @@ pub async fn create_translation(
     let src = repo::find_locale(&mut *tx, access.id(), id, &source)
         .await?
         .ok_or_else(|| AppError::not_found("source translation"))?;
+    if let Some(expected) = req.expected_source_version
+        && expected != src.version
+    {
+        return Err(AppError::Conflict {
+            message: format!(
+                "source version conflict: expected {expected}, current is {}",
+                src.version
+            ),
+            current_version: Some(src.version),
+        });
+    }
     if repo::find_locale(&mut *tx, access.id(), id, &target)
         .await?
         .is_some()

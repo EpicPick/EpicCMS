@@ -26,6 +26,16 @@ impl AssistantProvider for Scripted {
         self.seen.lock().unwrap().push(input.clone());
         Box::pin(async move {
             let p = |v: Value| Ok(RewriteOutput::Proposal(v.as_object().unwrap().clone()));
+            if input.component == "Traduction" {
+                if input.instruction.ends_with("Consigne : champ") {
+                    return p(json!({"s999": "x"}));
+                }
+                let mut out = Map::new();
+                for f in &input.fields {
+                    out.insert(f.key.clone(), Value::String(format!("EN {}", f.value)));
+                }
+                return Ok(RewriteOutput::Proposal(out));
+            }
             if input.component == "SEO" {
                 let hint = input
                     .instruction
@@ -440,5 +450,200 @@ async fn seo_suggestion_from_page_text(pool: sqlx::PgPool) {
             .unwrap()
             .iter()
             .any(|e| e["changes"]["task"] == "seo")
+    );
+}
+
+#[sqlx::test(migrator = "epiccms_persistence::MIGRATOR")]
+async fn translation_keeps_structure_and_protects_existing_texts(pool: sqlx::PgPool) {
+    let (env, provider) = start_assistant(pool).await;
+    env.space("alpha", None).await;
+    env.space("beta", None).await;
+    let admin = &env.admin;
+    let page = env.page("alpha", "Page", "/page").await;
+    let id = page["id"].as_str().unwrap().to_string();
+    let hero = page["document"]["fields"]["body"][0]["id"]
+        .as_str()
+        .unwrap()
+        .to_string();
+    let base = format!("/api/v1/spaces/alpha/contents/{id}");
+    let url = format!("{base}/assistant/translate");
+    admin
+        .ok(
+            Method::POST,
+            &format!("{base}/revisions"),
+            json!({"expectedVersion": 2, "operations": [
+                {"op": "update_block", "block_id": hero, "fields": {"cta": {"kind": "url", "url": "/contact", "label": "Nous écrire"}}},
+                {"op": "add_block", "field": "body", "block": {"component": "text", "fields": {"heading": "L'atelier",
+                    "body": {"type": "doc", "content": [{"type": "paragraph", "content": [
+                        {"type": "text", "text": "Du "}, {"type": "text", "text": "chêne", "marks": ["bold"]}]}]}}}},
+                {"op": "set_seo", "seo": {"title": "Atelier", "robots": "index"}}]}),
+        )
+        .await;
+    let fr = admin.json(&base).await;
+    let text = fr["document"]["fields"]["body"][1]["id"]
+        .as_str()
+        .unwrap()
+        .to_string();
+
+    // New target: proposal only, computed from the source draft.
+    let ask = |v: Value| v;
+    let p = admin
+        .ok(
+            Method::POST,
+            &url,
+            ask(json!({"sourceLocale": "fr-FR", "targetLocale": "en-GB"})),
+        )
+        .await;
+    assert_eq!(p["outcome"], "proposal");
+    assert_eq!(p["createsTranslation"], true);
+    assert_eq!(p["sourceVersion"], 3);
+    assert_eq!(p["locale"], "en-GB");
+    assert_eq!(p["changes"].as_array().unwrap().len(), 7);
+    assert_eq!(p["changes"][0]["label"], "Page › Titre");
+    let kinds: Vec<&str> = p["operations"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|o| o["op"].as_str().unwrap())
+        .collect();
+    assert_eq!(kinds.iter().filter(|k| **k == "update_block").count(), 3);
+    assert_eq!(kinds.last(), Some(&"set_seo"));
+    assert!(
+        admin
+            .get(&format!("{base}?locale=en-GB"))
+            .await
+            .status()
+            .is_client_error()
+    );
+    {
+        let seen = provider.seen.lock().unwrap();
+        let input = seen.last().unwrap();
+        assert_eq!(input.locale, "en-GB");
+        let texts: Vec<&str> = input.fields.iter().map(|f| f.value.as_str()).collect();
+        assert!(
+            texts.contains(&"Nous écrire")
+                && texts.contains(&"Du ")
+                && !texts.contains(&"/contact")
+        );
+    }
+
+    // The source changed: creating from the stale proposal is refused.
+    admin
+        .ok(
+            Method::POST,
+            &format!("{base}/revisions"),
+            json!({"expectedVersion": 3, "operations": [{"op": "set_field", "field": "title", "value": "Page d'accueil"}]}),
+        )
+        .await;
+    let r = admin
+        .post(
+            &format!("{base}/translations"),
+            json!({"sourceLocale": "fr-FR", "targetLocale": "en-GB", "expectedSourceVersion": 3}),
+        )
+        .await;
+    assert_eq!(r.status(), StatusCode::CONFLICT);
+
+    // Accept: copy at the expected source version, then one revision of the operations.
+    let p = admin
+        .ok(Method::POST, &url, json!({"targetLocale": "en-GB"}))
+        .await;
+    let created = admin
+        .ok(
+            Method::POST,
+            &format!("{base}/translations"),
+            json!({"sourceLocale": "fr-FR", "targetLocale": "en-GB", "expectedSourceVersion": p["sourceVersion"]}),
+        )
+        .await;
+    admin
+        .ok(
+            Method::POST,
+            &format!("{base}/revisions"),
+            json!({"locale": "en-GB", "expectedVersion": created["version"], "operations": p["operations"]}),
+        )
+        .await;
+    let en = admin.json(&format!("{base}?locale=en-GB")).await;
+    let body = &en["document"]["fields"]["body"];
+    assert_eq!(body[0]["id"], hero.as_str());
+    assert_eq!(body[1]["id"], text.as_str());
+    assert_eq!(body[0]["fields"]["title"], "EN Hero Page");
+    assert_eq!(body[0]["fields"]["cta"]["url"], "/contact");
+    assert_eq!(body[0]["fields"]["cta"]["label"], "EN Nous écrire");
+    assert_eq!(
+        body[1]["fields"]["body"]["content"][0]["content"][1]["marks"][0],
+        "bold"
+    );
+    assert_eq!(en["document"]["seo"]["robots"], "index");
+    let fr_after = admin.json(&base).await;
+    assert_eq!(
+        fr_after["document"]["fields"]["body"][0]["fields"]["title"],
+        "Hero Page"
+    );
+
+    // Existing target: everything translated, then one text copied back from the source.
+    let v = en["version"].as_i64().unwrap();
+    let r = admin
+        .post(&url, json!({"targetLocale": "en-GB", "expectedVersion": v}))
+        .await;
+    assert_eq!(
+        r.json::<Value>().await.unwrap()["errors"][0]["code"],
+        "nothing_to_translate"
+    );
+    admin
+        .ok(
+            Method::POST,
+            &format!("{base}/revisions"),
+            json!({"locale": "en-GB", "expectedVersion": v, "operations": [
+                {"op": "update_block", "block_id": text, "fields": {"heading": "L'atelier"}},
+                {"op": "update_block", "block_id": hero, "fields": {"title": "Welcome"}}]}),
+        )
+        .await;
+    let p = admin
+        .ok(
+            Method::POST,
+            &url,
+            json!({"targetLocale": "en-GB", "expectedVersion": v + 1}),
+        )
+        .await;
+    assert_eq!(p["createsTranslation"], false);
+    assert_eq!(p["changes"].as_array().unwrap().len(), 1);
+    assert_eq!(p["changes"][0]["after"], "EN L'atelier");
+    assert_eq!(p["protected"], 6);
+    assert_eq!(p["baseVersion"], v + 1);
+
+    // Guards.
+    let r = admin
+        .post(&url, json!({"targetLocale": "en-GB", "expectedVersion": v}))
+        .await;
+    assert_eq!(r.status(), StatusCode::CONFLICT);
+    let r = admin.post(&url, json!({"targetLocale": "fr-FR"})).await;
+    assert_eq!(
+        r.json::<Value>().await.unwrap()["errors"][0]["code"],
+        "same_locale"
+    );
+    let r = admin
+        .post(
+            &url,
+            json!({"targetLocale": "en-GB", "expectedVersion": v + 1, "instruction": "champ"}),
+        )
+        .await;
+    assert_eq!(
+        r.json::<Value>().await.unwrap()["errors"][0]["code"],
+        "field_not_allowed"
+    );
+    let viewer = env.user("viewer@example.org", "alpha", "viewer").await;
+    assert_eq!(
+        viewer
+            .post(&url, json!({"targetLocale": "en-GB"}))
+            .await
+            .status(),
+        StatusCode::FORBIDDEN
+    );
+    let other = format!("/api/v1/spaces/beta/contents/{id}/assistant/translate");
+    assert_eq!(
+        admin
+            .post(&other, json!({"targetLocale": "en-GB"}))
+            .await
+            .status(),
+        StatusCode::NOT_FOUND
     );
 }

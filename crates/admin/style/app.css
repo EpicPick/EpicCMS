@@ -524,3 +524,4 @@ epic-site-preview iframe { flex:1; min-height:0; border:1px solid var(--ec-borde
 .api-url { overflow-wrap:anywhere; color:var(--ec-text-muted); }
 .api-curl, .api-body-out { white-space:pre-wrap; overflow-wrap:anywhere; min-height:auto; max-height:50vh; overflow:auto; }
 @media (max-width: 900px) { .api-layout { grid-template-columns:1fr; } .api-list { max-height:none; } }
+.proposal-scroll { max-height:45vh; overflow:auto; }

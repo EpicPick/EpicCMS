@@ -20,6 +20,7 @@ use epiccms_domain::assistant::{
 use epiccms_domain::auth::{ActorKind, Scope};
 use epiccms_domain::document::SchemaLookup;
 use epiccms_domain::ops::{Operation, find_block};
+use epiccms_domain::translation;
 use epiccms_domain::{Document, ValidationIssue};
 use epiccms_persistence::contents as repo;
 use epiccms_shared_contracts::*;
@@ -77,6 +78,17 @@ impl AssistantProvider for SimulatedProvider {
     fn rewrite<'a>(&'a self, input: &'a RewriteInput) -> ProviderFuture<'a> {
         Box::pin(async move {
             let mut out = Map::new();
+            if input.component == "Traduction" {
+                // Marks each text with the target locale: never mistaken for a translation.
+                for f in &input.fields {
+                    let (lead, rest) = f.value.split_at(f.value.len() - f.value.trim_start().len());
+                    out.insert(
+                        f.key.clone(),
+                        Value::String(format!("{lead}[{}] {rest}", input.locale)),
+                    );
+                }
+                return Ok(RewriteOutput::Proposal(out));
+            }
             if !input.source.trim().is_empty() {
                 // SEO: first line as title, the rest as description.
                 let lines: Vec<&str> = input
@@ -286,12 +298,13 @@ pub async fn propose_rewrite(
             content_id,
             locale,
             expected,
+            dry: None,
             block_id,
             instruction,
             kind: "rewrite",
         },
         input,
-        |p| proposal_operation(block_id, &context, p),
+        |p| proposal_operation(block_id, &context, p).map(|(op, c)| (vec![op], c)),
     )
     .await
 }
@@ -346,20 +359,180 @@ pub async fn propose_seo(
             content_id,
             locale,
             expected,
+            dry: None,
             block_id: None,
             instruction: hint,
             kind: "seo",
         },
         input,
-        |p| seo_operation(current.as_ref(), &context, p),
+        |p| seo_operation(current.as_ref(), &context, p).map(|(op, c)| (vec![op], c)),
     )
     .await
+}
+
+/// Proposes a translation of the draft into `target_locale` (F2). Only texts change:
+/// blocks, media and links are kept by construction. When the target exists, texts
+/// already different from the source are left untouched.
+pub async fn propose_translation(
+    app: &App,
+    actor: &Actor,
+    access: &SpaceAccess,
+    content_id: Uuid,
+    req: AssistantTranslateRequest,
+) -> AppResult<AssistantProposalDto> {
+    let hint = check_instruction(req.instruction.as_deref().unwrap_or_default(), false)?;
+    access.require(Scope::ContentWrite)?;
+    if actor.kind != ActorKind::User {
+        return Err(AppError::forbidden(
+            "the editor assistant is reserved to signed-in users",
+        ));
+    }
+    let provider = app
+        .assistant
+        .clone()
+        .ok_or_else(|| AppError::Unavailable("the editor assistant is not enabled".into()))?;
+    let source = resolve_locale(access, req.source_locale.as_deref())?;
+    let target = resolve_locale(access, Some(&req.target_locale))?;
+    if source == target {
+        return Err(AppError::invalid(
+            "/targetLocale",
+            "same_locale",
+            "target locale must differ from source",
+        ));
+    }
+    let item = repo::find_item(&app.db, access.id(), content_id)
+        .await?
+        .ok_or_else(|| AppError::not_found("content"))?;
+    if item.archived_at.is_some() {
+        return Err(AppError::conflict("archived contents cannot be edited"));
+    }
+    let locales = repo::list_locales(&app.db, access.id(), content_id).await?;
+    let src = locales
+        .iter()
+        .find(|l| l.locale == source)
+        .ok_or_else(|| AppError::NotFound(format!("content has no `{source}` translation")))?;
+    let load = |id| async move {
+        let rev = repo::find_revision(&app.db, access.id(), id)
+            .await?
+            .ok_or_else(|| AppError::not_found("revision"))?;
+        Document::from_value(rev.content).map_err(AppError::Internal)
+    };
+    let source_doc = load(src.draft_revision_id).await?;
+    let reg = registry(&app.db, access.id()).await?;
+    let existing = locales.iter().find(|l| l.locale == target);
+    let (doc, segs, protected, expected, dry) = match existing {
+        Some(t) => {
+            let expected = req
+                .expected_version
+                .ok_or_else(|| AppError::bad("expectedVersion (or If-Match) is required"))?;
+            if t.version != expected {
+                return Err(AppError::Conflict {
+                    message: format!(
+                        "version conflict: expected {expected}, current is {}",
+                        t.version
+                    ),
+                    current_version: Some(t.version),
+                });
+            }
+            let doc = load(t.draft_revision_id).await?;
+            let (segs, protected) = translation::pending_segments(&doc, &source_doc, &reg);
+            (doc, segs, protected, expected, None)
+        }
+        None => {
+            let segs = translation::segments(&source_doc, &reg);
+            (
+                source_doc.clone(),
+                segs,
+                0,
+                0,
+                Some((source.clone(), src.version)),
+            )
+        }
+    };
+    if segs.is_empty() {
+        let (code, message) = if protected > 0 {
+            (
+                "nothing_to_translate",
+                "every text of the target is already translated",
+            )
+        } else {
+            ("no_source_text", "the page has no text to translate")
+        };
+        return Err(AppError::invalid("/targetLocale", code, message));
+    }
+    let size: usize = segs.iter().map(|s| s.text.chars().count()).sum();
+    if size > translation::MAX_TRANSLATION_CHARS {
+        return Err(invalid("/fields", &AssistantError::ContextTooLarge(size)));
+    }
+    let mut instruction = format!(
+        "Traduis chaque champ de {source} vers {target}. Conserve le sens, le ton, la \
+ponctuation et les espaces de début et de fin ; ne traduis ni les noms propres ni les \
+marques. Réponds pour chaque champ."
+    );
+    if !hint.is_empty() {
+        instruction.push_str(&format!(" Consigne : {hint}"));
+    }
+    let input = RewriteInput {
+        instruction,
+        locale: target.clone(),
+        component: "Traduction".into(),
+        guidelines: access.space.guidelines.clone(),
+        fields: segs
+            .iter()
+            .map(|s| ContextField {
+                key: s.id.clone(),
+                label: s.label.clone(),
+                kind: if s.multiline { "textarea" } else { "text" }.into(),
+                max_length: Some(s.max_length()),
+                value: s.text.clone(),
+            })
+            .collect(),
+        source: String::new(),
+    };
+    let creates = existing.is_none();
+    let source_version = src.version;
+    let mut dto = run(
+        app,
+        actor,
+        access,
+        provider,
+        Task {
+            content_id,
+            locale: target,
+            expected,
+            dry,
+            block_id: None,
+            instruction: hint,
+            kind: "translate",
+        },
+        input,
+        |p| {
+            let (translated, changes) = translation::apply(&doc, &segs, p)?;
+            let pointers: Vec<&str> = changes
+                .iter()
+                .filter_map(|c| segs.iter().find(|s| s.id == c.field))
+                .map(|s| s.pointer.as_str())
+                .collect();
+            Ok((
+                translation::operations(&doc, &translated, &pointers),
+                changes,
+            ))
+        },
+    )
+    .await?;
+    dto.source_locale = Some(source);
+    dto.source_version = Some(source_version);
+    dto.creates_translation = creates;
+    dto.protected = protected;
+    Ok(dto)
 }
 
 struct Task {
     content_id: Uuid,
     locale: String,
     expected: i32,
+    /// Draft used for the dry run (the source for a translation to create).
+    dry: Option<(String, i32)>,
     block_id: Option<Uuid>,
     /// What the person typed (recorded in the audit log).
     instruction: String,
@@ -376,7 +549,7 @@ async fn run(
     provider: std::sync::Arc<dyn AssistantProvider>,
     task: Task,
     input: RewriteInput,
-    convert: impl Fn(&Map<String, Value>) -> Result<(Operation, Vec<FieldRewrite>), AssistantError>,
+    convert: impl Fn(&Map<String, Value>) -> Result<(Vec<Operation>, Vec<FieldRewrite>), AssistantError>,
 ) -> AppResult<AssistantProposalDto> {
     let started = std::time::Instant::now();
     let answer = tokio::time::timeout(PROVIDER_TIMEOUT, provider.rewrite(&input))
@@ -400,6 +573,10 @@ async fn run(
         operations: vec![],
         summary: String::new(),
         warnings: vec![],
+        source_locale: None,
+        source_version: None,
+        creates_translation: false,
+        protected: 0,
     };
     let audit_outcome = match answer {
         RewriteOutput::Refused(reason) => {
@@ -411,17 +588,21 @@ async fn run(
                 record(app, actor, access, &task, &dto, "invalid").await?;
                 return Err(invalid("/proposal", &e));
             }
-            Ok((op, changes)) => {
+            Ok((ops, changes)) => {
                 // Same validation as a real save, without writing anything.
+                let (dry_locale, dry_version) = task
+                    .dry
+                    .clone()
+                    .unwrap_or_else(|| (task.locale.clone(), task.expected));
                 let dry = contents::save_revision(
                     app,
                     actor,
                     access,
                     task.content_id,
                     SaveRevisionRequest {
-                        locale: Some(task.locale.clone()),
-                        expected_version: Some(task.expected),
-                        operations: vec![op.clone()],
+                        locale: Some(dry_locale),
+                        expected_version: Some(dry_version),
+                        operations: ops.clone(),
                         dry_run: true,
                         ..Default::default()
                     },
@@ -437,7 +618,7 @@ async fn run(
                 dto.outcome = "proposal".into();
                 dto.summary = dry.summary;
                 dto.warnings = dry.warnings;
-                dto.operations = vec![op];
+                dto.operations = ops;
                 dto.changes = changes
                     .into_iter()
                     .map(|c| AssistantFieldChange {
