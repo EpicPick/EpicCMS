@@ -865,3 +865,53 @@ pub(crate) mod tests {
         assert_eq!(f["variant"], "light");
     }
 }
+
+/// Schema-independent scan of `{"assetId": …}` and `{"contentId": …}` references
+/// (asset fields, relations, links, richtext links). Used for read-side resolution.
+pub fn scan_references(doc: &Document) -> (Vec<Uuid>, Vec<Uuid>) {
+    fn walk(v: &Value, assets: &mut Vec<Uuid>, contents: &mut Vec<Uuid>) {
+        match v {
+            Value::Object(o) => {
+                if let Some(id) = o
+                    .get("assetId")
+                    .and_then(Value::as_str)
+                    .and_then(|s| Uuid::parse_str(s).ok())
+                    && !assets.contains(&id)
+                {
+                    assets.push(id);
+                }
+                if let Some(id) = o
+                    .get("contentId")
+                    .and_then(Value::as_str)
+                    .and_then(|s| Uuid::parse_str(s).ok())
+                    && !contents.contains(&id)
+                {
+                    contents.push(id);
+                }
+                o.values().for_each(|x| walk(x, assets, contents));
+            }
+            Value::Array(a) => a.iter().for_each(|x| walk(x, assets, contents)),
+            _ => {}
+        }
+    }
+    let (mut assets, mut contents) = (Vec::new(), Vec::new());
+    for v in doc.fields.values() {
+        walk(v, &mut assets, &mut contents);
+    }
+    if let Some(og) = doc.seo.as_ref().and_then(|s| s.og_image.as_ref()) {
+        walk(og, &mut assets, &mut contents);
+    }
+    (assets, contents)
+}
+
+#[cfg(test)]
+mod scan_tests {
+    use super::*;
+
+    #[test]
+    fn scans_without_schema() {
+        let (a, c) = scan_references(&tests::sample_doc());
+        assert_eq!(a.len(), 1);
+        assert_eq!(c.len(), 1);
+    }
+}

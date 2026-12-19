@@ -1,1 +1,922 @@
+//! Data transfer objects of the EpicCMS APIs (`/api/v1`, `/delivery/v1`, `/preview/v1`, MCP)
+//! and messages of the preview protocol (`epiccms.preview` v1).
+//!
+//! DTOs are distinct from database rows and from domain types; JSON uses camelCase.
+//! This crate compiles to `wasm32-unknown-unknown` for the admin UI.
 #![forbid(unsafe_code)]
+
+pub mod preview;
+
+pub use epiccms_domain::diff::DocumentDiff;
+pub use epiccms_domain::ops::{NewBlock, Operation};
+pub use epiccms_domain::schema::{
+    ComponentKind, ComponentSchema, FieldDef, FieldKind, SchemaChange,
+};
+pub use epiccms_domain::{Document, Seo, ValidationIssue};
+
+use chrono::{DateTime, Utc};
+use serde::{Deserialize, Serialize};
+use serde_json::Value;
+use std::collections::BTreeMap;
+use uuid::Uuid;
+
+/// Cursor-paginated list.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct Page<T> {
+    pub data: Vec<T>,
+    pub next_cursor: Option<String>,
+}
+
+/// RFC 9457 Problem Details body returned on errors.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct Problem {
+    #[serde(rename = "type")]
+    pub kind: String,
+    pub title: String,
+    pub status: u16,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub detail: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub request_id: Option<String>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub errors: Vec<ValidationIssue>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub current_version: Option<i32>,
+}
+
+// ---------------------------------------------------------------- auth & users
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct LoginRequest {
+    pub email: String,
+    pub password: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct UserDto {
+    pub id: Uuid,
+    pub email: String,
+    pub display_name: String,
+    pub is_instance_admin: bool,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct SessionInfo {
+    pub user: UserDto,
+    pub csrf_token: String,
+    pub spaces: Vec<SpaceDto>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct CreateUserRequest {
+    pub email: String,
+    pub display_name: String,
+    pub password: String,
+    #[serde(default)]
+    pub is_instance_admin: bool,
+}
+
+// ---------------------------------------------------------------- spaces
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct OrganizationDto {
+    pub id: Uuid,
+    pub name: String,
+    pub slug: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct SpaceDto {
+    pub id: Uuid,
+    pub organization_id: Uuid,
+    pub slug: String,
+    pub name: String,
+    pub locales: Vec<String>,
+    pub default_locale: String,
+    pub locale_fallbacks: BTreeMap<String, String>,
+    pub preview_url: Option<String>,
+    pub preview_origins: Vec<String>,
+    pub agent_publish_policy: String,
+    pub guidelines: String,
+    /// Role of the current user (absent for tokens).
+    pub role: Option<String>,
+    /// Effective scopes of the caller in this space.
+    pub scopes: Vec<String>,
+    pub created_at: DateTime<Utc>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, Default)]
+#[serde(rename_all = "camelCase")]
+pub struct CreateSpaceRequest {
+    /// Organization slug; created if it does not exist (instance admins only).
+    pub organization: String,
+    pub name: String,
+    #[serde(default)]
+    pub slug: Option<String>,
+    pub locales: Vec<String>,
+    #[serde(default)]
+    pub default_locale: Option<String>,
+    #[serde(default)]
+    pub preview_url: Option<String>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, Default)]
+#[serde(rename_all = "camelCase")]
+pub struct UpdateSpaceRequest {
+    pub name: Option<String>,
+    pub locales: Option<Vec<String>>,
+    pub default_locale: Option<String>,
+    pub locale_fallbacks: Option<BTreeMap<String, String>>,
+    /// `Some(None)` clears the preview URL.
+    #[serde(default, with = "double_option")]
+    pub preview_url: Option<Option<String>>,
+    pub preview_origins: Option<Vec<String>>,
+    pub agent_publish_policy: Option<String>,
+    pub guidelines: Option<String>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct MemberDto {
+    pub user_id: Uuid,
+    pub email: String,
+    pub display_name: String,
+    pub role: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct UpsertMemberRequest {
+    pub email: String,
+    pub role: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct TokenDto {
+    pub id: Uuid,
+    pub kind: String,
+    pub name: String,
+    pub prefix: String,
+    pub scopes: Vec<String>,
+    pub created_at: DateTime<Utc>,
+    pub expires_at: Option<DateTime<Utc>>,
+    pub revoked_at: Option<DateTime<Utc>>,
+    pub last_used_at: Option<DateTime<Utc>>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct CreateTokenRequest {
+    pub kind: String,
+    pub name: String,
+    #[serde(default)]
+    pub scopes: Vec<String>,
+    #[serde(default)]
+    pub expires_in_days: Option<i64>,
+}
+
+/// The secret is shown once and never stored in clear.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct CreatedToken {
+    pub token: TokenDto,
+    pub secret: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct RedirectDto {
+    pub id: Uuid,
+    pub from: String,
+    pub to: String,
+    pub status: i32,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct CreateRedirectRequest {
+    pub from: String,
+    pub to: String,
+    #[serde(default)]
+    pub status: Option<i32>,
+}
+
+// ---------------------------------------------------------------- components
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct ComponentDto {
+    pub id: Uuid,
+    pub key: String,
+    pub name: String,
+    pub description: Option<String>,
+    pub kind: String,
+    pub latest_version: i32,
+    pub schema: ComponentSchema,
+    pub updated_at: DateTime<Utc>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct ComponentVersionDto {
+    pub version: i32,
+    pub schema: ComponentSchema,
+    pub created_at: DateTime<Utc>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct CreateComponentRequest {
+    pub schema: ComponentSchema,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct NewVersionRequest {
+    pub schema: ComponentSchema,
+    #[serde(default)]
+    pub dry_run: bool,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct NewVersionResult {
+    pub dry_run: bool,
+    /// Created version (absent on dry-run or when nothing changed).
+    pub version: Option<i32>,
+    pub compatible: bool,
+    pub changes: Vec<SchemaChange>,
+    /// Contents currently using this component (any version).
+    pub affected_contents: i64,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct MigrateComponentRequest {
+    pub from_version: i32,
+    pub to_version: i32,
+    #[serde(default)]
+    pub dry_run: bool,
+    /// Allow incompatible changes (values of removed/changed fields are dropped).
+    #[serde(default)]
+    pub accept_data_loss: bool,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct MigrationReport {
+    pub dry_run: bool,
+    pub from_version: i32,
+    pub to_version: i32,
+    pub changes: Vec<SchemaChange>,
+    pub migrated: Vec<MigratedContent>,
+    pub skipped: Vec<MigratedContent>,
+    pub failed: Vec<MigratedContent>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct MigratedContent {
+    pub content_id: Uuid,
+    pub locale: String,
+    pub blocks: usize,
+    pub new_revision: Option<i32>,
+    pub message: Option<String>,
+}
+
+// ---------------------------------------------------------------- folders
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct FolderDto {
+    pub id: Uuid,
+    pub parent_id: Option<Uuid>,
+    pub name: String,
+    pub slug: String,
+    pub path: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct CreateFolderRequest {
+    pub name: String,
+    #[serde(default)]
+    pub parent_id: Option<Uuid>,
+    #[serde(default)]
+    pub slug: Option<String>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct UpdateFolderRequest {
+    pub name: Option<String>,
+    #[serde(default, with = "double_option")]
+    pub parent_id: Option<Option<Uuid>>,
+}
+
+// ---------------------------------------------------------------- contents
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct ContentSummaryDto {
+    pub id: Uuid,
+    pub name: String,
+    #[serde(rename = "type")]
+    pub content_type: String,
+    pub locale: String,
+    pub path: String,
+    pub folder_id: Option<Uuid>,
+    pub version: i32,
+    /// draft | published | changed | archived
+    pub state: String,
+    pub workflow_state: String,
+    pub published_version: Option<i32>,
+    pub published_at: Option<DateTime<Utc>>,
+    pub updated_at: DateTime<Utc>,
+    pub last_author: String,
+    pub last_author_kind: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct LocaleStatus {
+    pub locale: String,
+    pub path: String,
+    pub version: i32,
+    pub published_version: Option<i32>,
+    pub state: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct ContentDto {
+    pub id: Uuid,
+    pub space_id: Uuid,
+    pub name: String,
+    #[serde(rename = "type")]
+    pub content_type: String,
+    pub folder_id: Option<Uuid>,
+    pub external_id: Option<String>,
+    pub locale: String,
+    pub path: String,
+    /// Draft revision number, used as the optimistic-concurrency version.
+    pub version: i32,
+    pub revision_id: Uuid,
+    pub content_hash: String,
+    pub document: Document,
+    pub state: String,
+    pub workflow_state: String,
+    pub published_version: Option<i32>,
+    pub published_at: Option<DateTime<Utc>>,
+    pub locales: Vec<LocaleStatus>,
+    pub updated_at: DateTime<Utc>,
+    pub archived: bool,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, Default)]
+#[serde(rename_all = "camelCase")]
+pub struct CreateContentRequest {
+    #[serde(rename = "type")]
+    pub content_type: String,
+    pub name: String,
+    #[serde(default)]
+    pub locale: Option<String>,
+    /// Full path ("/services"); derived from folder + name when absent.
+    #[serde(default)]
+    pub path: Option<String>,
+    #[serde(default)]
+    pub folder_id: Option<Uuid>,
+    /// Initial root fields (validated).
+    #[serde(default)]
+    pub fields: Option<serde_json::Map<String, Value>>,
+    #[serde(default)]
+    pub seo: Option<Seo>,
+    #[serde(default)]
+    pub external_id: Option<String>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, Default)]
+#[serde(rename_all = "camelCase")]
+pub struct UpdateContentRequest {
+    pub name: Option<String>,
+    #[serde(default, with = "double_option")]
+    pub folder_id: Option<Option<Uuid>>,
+    pub locale: Option<String>,
+    pub path: Option<String>,
+    /// draft | ready
+    pub workflow_state: Option<String>,
+    pub archived: Option<bool>,
+}
+
+/// Saves a new draft revision, either from a full document or from structured operations.
+#[derive(Debug, Clone, Serialize, Deserialize, Default)]
+#[serde(rename_all = "camelCase")]
+pub struct SaveRevisionRequest {
+    #[serde(default)]
+    pub locale: Option<String>,
+    /// Expected current version (may also be given with `If-Match`).
+    #[serde(default)]
+    pub expected_version: Option<i32>,
+    #[serde(default)]
+    pub document: Option<Document>,
+    #[serde(default)]
+    pub operations: Vec<Operation>,
+    #[serde(default)]
+    pub message: Option<String>,
+    #[serde(default)]
+    pub dry_run: bool,
+    #[serde(default)]
+    pub idempotency_key: Option<String>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct SaveRevisionResult {
+    pub dry_run: bool,
+    pub content_id: Uuid,
+    pub locale: String,
+    /// New revision number (= new version); unchanged on dry-run or no-op.
+    pub version: i32,
+    pub revision_id: Option<Uuid>,
+    pub content_hash: String,
+    pub changed: bool,
+    pub summary: String,
+    pub diff: DocumentDiff,
+    pub warnings: Vec<String>,
+    pub created_blocks: Vec<Uuid>,
+    pub document: Document,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, Default)]
+#[serde(rename_all = "camelCase")]
+pub struct PublishRequest {
+    #[serde(default)]
+    pub locale: Option<String>,
+    /// Exact revision number to publish.
+    pub revision: i32,
+    #[serde(default)]
+    pub idempotency_key: Option<String>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct PublishResult {
+    pub content_id: Uuid,
+    pub locale: String,
+    pub published_version: Option<i32>,
+    pub published_at: Option<DateTime<Utc>>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, Default)]
+#[serde(rename_all = "camelCase")]
+pub struct LocaleRequest {
+    #[serde(default)]
+    pub locale: Option<String>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, Default)]
+#[serde(rename_all = "camelCase")]
+pub struct RestoreRequest {
+    #[serde(default)]
+    pub locale: Option<String>,
+    pub revision: i32,
+    #[serde(default)]
+    pub expected_version: Option<i32>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct RevisionSummaryDto {
+    pub id: Uuid,
+    pub revision: i32,
+    pub content_hash: String,
+    pub author_kind: String,
+    pub author: String,
+    pub message: Option<String>,
+    pub created_at: DateTime<Utc>,
+    pub is_draft: bool,
+    pub is_published: bool,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct RevisionDto {
+    pub id: Uuid,
+    pub revision: i32,
+    pub locale: String,
+    pub content_hash: String,
+    pub author_kind: String,
+    pub author: String,
+    pub message: Option<String>,
+    pub created_at: DateTime<Utc>,
+    pub document: Document,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct CompareResult {
+    pub from: i32,
+    pub to: i32,
+    pub summary: String,
+    pub diff: DocumentDiff,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct ValidationReport {
+    pub valid: bool,
+    pub issues: Vec<ValidationIssue>,
+    pub asset_references: usize,
+    pub content_references: usize,
+    pub blocks: usize,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct CreateTranslationRequest {
+    pub source_locale: String,
+    pub target_locale: String,
+    #[serde(default)]
+    pub path: Option<String>,
+}
+
+// ---------------------------------------------------------------- delivery
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct DeliveryContent {
+    pub id: Uuid,
+    #[serde(rename = "type")]
+    pub content_type: String,
+    pub name: String,
+    pub locale: String,
+    pub path: String,
+    pub revision: i32,
+    pub published_at: Option<DateTime<Utc>>,
+    pub content: serde_json::Map<String, Value>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub seo: Option<Seo>,
+    pub alternates: Vec<Alternate>,
+    pub references: References,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct Alternate {
+    pub locale: String,
+    pub path: String,
+}
+
+#[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct References {
+    /// Published referenced contents (resolved up to the requested depth).
+    pub contents: BTreeMap<Uuid, ReferencedContent>,
+    pub assets: BTreeMap<Uuid, DeliveryAsset>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct ReferencedContent {
+    pub id: Uuid,
+    #[serde(rename = "type")]
+    pub content_type: String,
+    pub name: String,
+    pub locale: String,
+    pub path: String,
+    pub revision: i32,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub content: Option<serde_json::Map<String, Value>>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct DeliveryAsset {
+    pub id: Uuid,
+    pub url: String,
+    pub filename: String,
+    pub mime: String,
+    pub size: i64,
+    pub width: Option<i32>,
+    pub height: Option<i32>,
+    pub alt: Option<String>,
+    pub attribution: Option<String>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct SitemapEntry {
+    pub id: Uuid,
+    pub locale: String,
+    pub path: String,
+    pub updated_at: Option<DateTime<Utc>>,
+    pub alternates: Vec<Alternate>,
+}
+
+// ---------------------------------------------------------------- assets
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct AssetDto {
+    pub id: Uuid,
+    pub filename: String,
+    pub mime: Option<String>,
+    pub size: Option<i64>,
+    pub sha256: Option<String>,
+    pub width: Option<i32>,
+    pub height: Option<i32>,
+    pub alt: BTreeMap<String, String>,
+    pub attribution: Option<String>,
+    pub folder_id: Option<Uuid>,
+    pub status: String,
+    pub rejection_reason: Option<String>,
+    /// Authenticated management URL of the original.
+    pub url: String,
+    pub created_at: DateTime<Utc>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, Default)]
+#[serde(rename_all = "camelCase")]
+pub struct PrepareUploadRequest {
+    pub filename: String,
+    #[serde(default)]
+    pub mime: Option<String>,
+    #[serde(default)]
+    pub size: Option<i64>,
+    #[serde(default)]
+    pub folder_id: Option<Uuid>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct UploadTicket {
+    pub asset: AssetDto,
+    /// `PUT` the raw bytes here with header `X-Upload-Token`.
+    pub upload_url: String,
+    pub upload_token: String,
+    pub max_bytes: i64,
+    pub expires_at: DateTime<Utc>,
+    /// Then `POST` here to verify and finalise.
+    pub complete_url: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, Default)]
+#[serde(rename_all = "camelCase")]
+pub struct UpdateAssetRequest {
+    pub alt: Option<BTreeMap<String, String>>,
+    #[serde(default, with = "double_option")]
+    pub attribution: Option<Option<String>>,
+    #[serde(default, with = "double_option")]
+    pub folder_id: Option<Option<Uuid>>,
+    pub filename: Option<String>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct AssetUsage {
+    pub content_id: Uuid,
+    pub locale: String,
+    pub published: bool,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct AssetFolderDto {
+    pub id: Uuid,
+    pub parent_id: Option<Uuid>,
+    pub name: String,
+}
+
+// ---------------------------------------------------------------- preview
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct CreatePreviewSessionRequest {
+    pub content_id: Uuid,
+    #[serde(default)]
+    pub locale: Option<String>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct PreviewSessionDto {
+    pub session_id: Uuid,
+    /// Short-lived bearer token for `/preview/v1`. Sent to the site by postMessage only.
+    pub token: String,
+    pub expires_at: DateTime<Utc>,
+    pub space_id: Uuid,
+    pub space: String,
+    pub content_id: Uuid,
+    pub locale: String,
+    pub path: String,
+    /// Iframe URL (no secret inside).
+    pub preview_url: Option<String>,
+    pub allowed_origins: Vec<String>,
+}
+
+// ---------------------------------------------------------------- webhooks
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct WebhookDto {
+    pub id: Uuid,
+    pub name: String,
+    pub url: String,
+    pub events: Vec<String>,
+    pub active: bool,
+    pub secret_version: i32,
+    pub allow_private_network: bool,
+    pub created_at: DateTime<Utc>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct CreateWebhookRequest {
+    pub name: String,
+    pub url: String,
+    pub events: Vec<String>,
+    #[serde(default)]
+    pub allow_private_network: bool,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, Default)]
+#[serde(rename_all = "camelCase")]
+pub struct UpdateWebhookRequest {
+    pub name: Option<String>,
+    pub url: Option<String>,
+    pub events: Option<Vec<String>>,
+    pub active: Option<bool>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct WebhookWithSecret {
+    pub webhook: WebhookDto,
+    /// Signing secret, shown once (derived, never stored).
+    pub secret: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct WebhookDeliveryDto {
+    pub id: Uuid,
+    pub webhook_id: Uuid,
+    pub event_id: Uuid,
+    pub event_type: String,
+    pub status: String,
+    pub attempts: i32,
+    pub last_status_code: Option<i32>,
+    pub last_error: Option<String>,
+    pub next_attempt_at: DateTime<Utc>,
+    pub created_at: DateTime<Utc>,
+    pub delivered_at: Option<DateTime<Utc>>,
+}
+
+// ---------------------------------------------------------------- audit, approvals, dashboard
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct AuditEventDto {
+    pub id: Uuid,
+    pub actor_kind: String,
+    pub actor_id: Option<Uuid>,
+    pub actor: String,
+    pub action: String,
+    pub target_type: Option<String>,
+    pub target_id: Option<Uuid>,
+    pub request_id: Option<String>,
+    pub changes: Value,
+    pub created_at: DateTime<Utc>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct PublicationRequestDto {
+    pub id: Uuid,
+    pub content_id: Uuid,
+    pub content_name: String,
+    pub locale: String,
+    pub revision: i32,
+    pub revision_id: Uuid,
+    pub content_hash: String,
+    pub requested_by_kind: String,
+    pub requested_by: String,
+    pub note: Option<String>,
+    pub status: String,
+    pub decided_at: Option<DateTime<Utc>>,
+    pub expires_at: DateTime<Utc>,
+    pub created_at: DateTime<Utc>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct CreatePublicationRequest {
+    pub content_id: Uuid,
+    #[serde(default)]
+    pub locale: Option<String>,
+    pub revision: i32,
+    #[serde(default)]
+    pub note: Option<String>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct DecidePublicationRequest {
+    /// approve | reject
+    pub decision: String,
+    /// Publish immediately after approval (requires content:publish).
+    #[serde(default)]
+    pub publish: bool,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Default)]
+#[serde(rename_all = "camelCase")]
+pub struct SpaceStatsDto {
+    pub contents: i64,
+    pub drafts: i64,
+    pub changed: i64,
+    pub published_week: i64,
+    pub pending_requests: i64,
+    pub failed_jobs: i64,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct DashboardDto {
+    pub stats: SpaceStatsDto,
+    pub recent: Vec<ContentSummaryDto>,
+    pub requests: Vec<PublicationRequestDto>,
+    pub failures: Vec<WebhookDeliveryDto>,
+    pub activity: Vec<AuditEventDto>,
+}
+
+// ---------------------------------------------------------------- export / import
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct ImportReport {
+    pub dry_run: bool,
+    pub components_created: Vec<String>,
+    pub components_versioned: Vec<String>,
+    pub components_unchanged: Vec<String>,
+    pub contents_created: usize,
+    pub contents_updated: usize,
+    pub id_map: BTreeMap<Uuid, Uuid>,
+    pub conflicts: Vec<String>,
+    pub errors: Vec<String>,
+}
+
+/// Serde helper distinguishing "absent" from "null" for PATCH semantics.
+pub mod double_option {
+    use serde::{Deserialize, Deserializer, Serialize, Serializer};
+
+    pub fn serialize<T: Serialize, S: Serializer>(
+        v: &Option<Option<T>>,
+        s: S,
+    ) -> Result<S::Ok, S::Error> {
+        match v {
+            None => s.serialize_none(),
+            Some(inner) => inner.serialize(s),
+        }
+    }
+
+    pub fn deserialize<'de, T: Deserialize<'de>, D: Deserializer<'de>>(
+        d: D,
+    ) -> Result<Option<Option<T>>, D::Error> {
+        Ok(Some(Option::<T>::deserialize(d)?))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn double_option_patch() {
+        let a: UpdateFolderRequest = serde_json::from_str(r#"{"name":"x"}"#).unwrap();
+        assert_eq!(a.parent_id, None);
+        let b: UpdateFolderRequest = serde_json::from_str(r#"{"parentId":null}"#).unwrap();
+        assert_eq!(b.parent_id, Some(None));
+    }
+
+    #[test]
+    fn save_request_with_operations() {
+        let r: SaveRevisionRequest = serde_json::from_value(serde_json::json!({
+            "expectedVersion": 7,
+            "operations": [{"op":"set_field","block_id":"0193f6c2-7a1e-7c3b-9a1e-000000000001","field":"title","value":"x"}],
+            "dryRun": true
+        }))
+        .unwrap();
+        assert_eq!(r.operations.len(), 1);
+        assert!(r.dry_run);
+    }
+}

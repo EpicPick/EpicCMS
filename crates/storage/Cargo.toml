@@ -1,5 +1,6 @@
 [package]
 name = "epiccms-storage"
+description = "Object storage for media (S3-compatible, local filesystem, in-memory for tests)."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -7,6 +8,13 @@ publish.workspace = true
 license.workspace = true
 
 [dependencies]
+object_store = { version = "0.14.3", features = ["aws"] }
+bytes.workspace = true
+thiserror.workspace = true
+tracing.workspace = true
+
+[dev-dependencies]
+tokio.workspace = true
 
 [lints]
 workspace = true

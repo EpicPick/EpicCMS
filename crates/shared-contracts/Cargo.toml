@@ -1,5 +1,6 @@
 [package]
 name = "epiccms-shared-contracts"
+description = "Versioned DTOs of the EpicCMS HTTP/MCP APIs and of the preview protocol (WASM compatible)."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -7,6 +8,11 @@ publish.workspace = true
 license.workspace = true
 
 [dependencies]
+epiccms-domain.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+uuid.workspace = true
+chrono.workspace = true
 
 [lints]
 workspace = true

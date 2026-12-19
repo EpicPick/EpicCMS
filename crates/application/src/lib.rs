@@ -1,1 +1,89 @@
+//! EpicCMS application layer.
+//!
+//! Every use case takes an [`Actor`] and goes through the same authorization, validation,
+//! revision, audit and outbox rules, whether it is called from the REST adapters, the
+//! admin UI or the MCP server.
 #![forbid(unsafe_code)]
+
+pub mod actor;
+pub mod approvals;
+pub mod assets;
+pub mod audit;
+pub mod auth;
+pub mod cache;
+pub mod contents;
+pub mod delivery;
+pub mod error;
+pub mod exchange;
+pub mod folders;
+pub mod idempotency;
+pub mod mappers;
+pub mod outbox;
+pub mod preview;
+pub mod schemas;
+pub mod security;
+pub mod spaces;
+pub mod webhooks;
+
+pub use actor::{Actor, SpaceAccess};
+pub use error::{AppError, AppResult};
+
+use epiccms_persistence::PgPool;
+use epiccms_storage::Storage;
+use std::sync::Arc;
+
+/// Runtime configuration relevant to use cases.
+#[derive(Debug, Clone)]
+pub struct AppConfig {
+    /// Public base URL of the CMS (used to build absolute asset and API URLs).
+    pub public_url: String,
+    /// Server secret (≥ 32 bytes) used to derive webhook signing keys and sign asset URLs.
+    pub secret_key: Vec<u8>,
+    pub session_ttl_hours: i64,
+    pub max_upload_bytes: i64,
+    pub preview_ttl_minutes: i64,
+    pub approval_ttl_hours: i64,
+    pub upload_ttl_minutes: i64,
+    pub delivery_cache_ttl_secs: u64,
+}
+
+impl AppConfig {
+    pub fn for_tests() -> Self {
+        Self {
+            public_url: "http://localhost:8080".into(),
+            secret_key: b"test-secret-key-test-secret-key-0123456789".to_vec(),
+            session_ttl_hours: 12,
+            max_upload_bytes: 20 * 1024 * 1024,
+            preview_ttl_minutes: 15,
+            approval_ttl_hours: 72,
+            upload_ttl_minutes: 30,
+            delivery_cache_ttl_secs: 300,
+        }
+    }
+}
+
+/// Shared application state (cheap to clone).
+#[derive(Clone)]
+pub struct App {
+    pub db: PgPool,
+    pub storage: Storage,
+    pub cache: cache::Cache,
+    pub config: Arc<AppConfig>,
+    pub spaces_cache: Arc<spaces::SpaceCache>,
+}
+
+impl App {
+    pub fn new(db: PgPool, storage: Storage, cache: cache::Cache, config: AppConfig) -> Self {
+        Self {
+            db,
+            storage,
+            cache,
+            config: Arc::new(config),
+            spaces_cache: Arc::new(spaces::SpaceCache::default()),
+        }
+    }
+
+    pub fn url(&self, path: &str) -> String {
+        format!("{}{}", self.config.public_url.trim_end_matches('/'), path)
+    }
+}

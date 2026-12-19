@@ -1,12 +1,12 @@
 //! Structural diff between two documents, keyed by stable block ids.
 use crate::document::Document;
 use crate::ops::{block_positions, find_block};
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 use std::collections::BTreeSet;
 use uuid::Uuid;
 
-#[derive(Debug, Clone, Default, PartialEq, Serialize)]
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 pub struct DocumentDiff {
     pub root_fields: Vec<FieldChange>,
     pub blocks_added: Vec<BlockRef>,
@@ -63,20 +63,20 @@ impl DocumentDiff {
     }
 }
 
-#[derive(Debug, Clone, PartialEq, Serialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct FieldChange {
     pub field: String,
     pub before: Option<Value>,
     pub after: Option<Value>,
 }
 
-#[derive(Debug, Clone, PartialEq, Serialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct BlockRef {
     pub id: Uuid,
     pub component: String,
 }
 
-#[derive(Debug, Clone, PartialEq, Serialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct BlockMove {
     pub id: Uuid,
     pub component: String,
@@ -84,7 +84,7 @@ pub struct BlockMove {
     pub to: String,
 }
 
-#[derive(Debug, Clone, PartialEq, Serialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct BlockChange {
     pub id: Uuid,
     pub component: String,

@@ -1,0 +1,330 @@
+//! Organizations, spaces and memberships.
+use chrono::{DateTime, Utc};
+use serde_json::Value;
+use sqlx::{FromRow, PgExecutor};
+use uuid::Uuid;
+
+#[derive(Debug, Clone, FromRow)]
+pub struct OrganizationRow {
+    pub id: Uuid,
+    pub name: String,
+    pub slug: String,
+    pub created_at: DateTime<Utc>,
+}
+
+pub async fn insert_org<'e>(
+    db: impl PgExecutor<'e>,
+    id: Uuid,
+    name: &str,
+    slug: &str,
+) -> Result<OrganizationRow, sqlx::Error> {
+    sqlx::query_as("INSERT INTO organizations (id, name, slug) VALUES ($1, $2, $3) RETURNING id, name, slug, created_at")
+        .bind(id)
+        .bind(name)
+        .bind(slug)
+        .fetch_one(db)
+        .await
+}
+
+pub async fn find_org_by_slug<'e>(
+    db: impl PgExecutor<'e>,
+    slug: &str,
+) -> Result<Option<OrganizationRow>, sqlx::Error> {
+    sqlx::query_as("SELECT id, name, slug, created_at FROM organizations WHERE slug = $1")
+        .bind(slug)
+        .fetch_optional(db)
+        .await
+}
+
+pub async fn find_org<'e>(
+    db: impl PgExecutor<'e>,
+    id: Uuid,
+) -> Result<Option<OrganizationRow>, sqlx::Error> {
+    sqlx::query_as("SELECT id, name, slug, created_at FROM organizations WHERE id = $1")
+        .bind(id)
+        .fetch_optional(db)
+        .await
+}
+
+pub async fn list_orgs<'e>(db: impl PgExecutor<'e>) -> Result<Vec<OrganizationRow>, sqlx::Error> {
+    sqlx::query_as("SELECT id, name, slug, created_at FROM organizations ORDER BY name")
+        .fetch_all(db)
+        .await
+}
+
+#[derive(Debug, Clone, FromRow)]
+pub struct SpaceRow {
+    pub id: Uuid,
+    pub organization_id: Uuid,
+    pub slug: String,
+    pub name: String,
+    pub locales: Vec<String>,
+    pub default_locale: String,
+    pub locale_fallbacks: Value,
+    pub preview_url: Option<String>,
+    pub preview_origins: Vec<String>,
+    pub agent_publish_policy: String,
+    pub guidelines: String,
+    pub delivery_generation: i64,
+    pub created_at: DateTime<Utc>,
+    pub archived_at: Option<DateTime<Utc>>,
+}
+
+const SPACE_COLS: &str = "s.id, s.organization_id, s.slug, s.name, s.locales, s.default_locale, s.locale_fallbacks, \
+    s.preview_url, s.preview_origins, s.agent_publish_policy, s.guidelines, s.delivery_generation, s.created_at, s.archived_at";
+
+pub struct NewSpace<'a> {
+    pub id: Uuid,
+    pub organization_id: Uuid,
+    pub slug: &'a str,
+    pub name: &'a str,
+    pub locales: &'a [String],
+    pub default_locale: &'a str,
+    pub preview_url: Option<&'a str>,
+    pub preview_origins: &'a [String],
+}
+
+pub async fn insert_space<'e>(
+    db: impl PgExecutor<'e>,
+    s: NewSpace<'_>,
+) -> Result<SpaceRow, sqlx::Error> {
+    sqlx::query_as(crate::sql!(
+        "INSERT INTO spaces AS s (id, organization_id, slug, name, locales, default_locale, preview_url, preview_origins)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8) RETURNING {SPACE_COLS}"
+    ))
+    .bind(s.id)
+    .bind(s.organization_id)
+    .bind(s.slug)
+    .bind(s.name)
+    .bind(s.locales)
+    .bind(s.default_locale)
+    .bind(s.preview_url)
+    .bind(s.preview_origins)
+    .fetch_one(db)
+    .await
+}
+
+pub async fn find_space<'e>(
+    db: impl PgExecutor<'e>,
+    id: Uuid,
+) -> Result<Option<SpaceRow>, sqlx::Error> {
+    sqlx::query_as(crate::sql!(
+        "SELECT {SPACE_COLS} FROM spaces s WHERE s.id = $1 AND s.archived_at IS NULL"
+    ))
+    .bind(id)
+    .fetch_optional(db)
+    .await
+}
+
+pub async fn find_space_by_slug<'e>(
+    db: impl PgExecutor<'e>,
+    slug: &str,
+) -> Result<Option<SpaceRow>, sqlx::Error> {
+    sqlx::query_as(crate::sql!(
+        "SELECT {SPACE_COLS} FROM spaces s WHERE s.slug = $1 AND s.archived_at IS NULL"
+    ))
+    .bind(slug)
+    .fetch_optional(db)
+    .await
+}
+
+pub async fn list_all_spaces<'e>(db: impl PgExecutor<'e>) -> Result<Vec<SpaceRow>, sqlx::Error> {
+    sqlx::query_as(crate::sql!(
+        "SELECT {SPACE_COLS} FROM spaces s WHERE s.archived_at IS NULL ORDER BY s.name"
+    ))
+    .fetch_all(db)
+    .await
+}
+
+pub async fn list_spaces_for_user<'e>(
+    db: impl PgExecutor<'e>,
+    user_id: Uuid,
+) -> Result<Vec<SpaceRow>, sqlx::Error> {
+    sqlx::query_as(crate::sql!(
+        "SELECT {SPACE_COLS} FROM spaces s JOIN memberships m ON m.space_id = s.id
+         WHERE m.user_id = $1 AND s.archived_at IS NULL ORDER BY s.name"
+    ))
+    .bind(user_id)
+    .fetch_all(db)
+    .await
+}
+
+pub struct SpaceUpdate<'a> {
+    pub name: &'a str,
+    pub locales: &'a [String],
+    pub default_locale: &'a str,
+    pub locale_fallbacks: &'a Value,
+    pub preview_url: Option<&'a str>,
+    pub preview_origins: &'a [String],
+    pub agent_publish_policy: &'a str,
+    pub guidelines: &'a str,
+}
+
+pub async fn update_space<'e>(
+    db: impl PgExecutor<'e>,
+    id: Uuid,
+    u: SpaceUpdate<'_>,
+) -> Result<SpaceRow, sqlx::Error> {
+    sqlx::query_as(crate::sql!(
+        "UPDATE spaces AS s SET name = $2, locales = $3, default_locale = $4, locale_fallbacks = $5,
+           preview_url = $6, preview_origins = $7, agent_publish_policy = $8, guidelines = $9,
+           delivery_generation = delivery_generation + 1
+         WHERE s.id = $1 RETURNING {SPACE_COLS}"
+    ))
+    .bind(id)
+    .bind(u.name)
+    .bind(u.locales)
+    .bind(u.default_locale)
+    .bind(u.locale_fallbacks)
+    .bind(u.preview_url)
+    .bind(u.preview_origins)
+    .bind(u.agent_publish_policy)
+    .bind(u.guidelines)
+    .fetch_one(db)
+    .await
+}
+
+/// Invalidates every delivery cache key of the space (keys embed the generation).
+pub async fn bump_generation<'e>(db: impl PgExecutor<'e>, id: Uuid) -> Result<i64, sqlx::Error> {
+    sqlx::query_scalar("UPDATE spaces SET delivery_generation = delivery_generation + 1 WHERE id = $1 RETURNING delivery_generation")
+        .bind(id)
+        .fetch_one(db)
+        .await
+}
+
+pub async fn generation<'e>(db: impl PgExecutor<'e>, id: Uuid) -> Result<i64, sqlx::Error> {
+    sqlx::query_scalar("SELECT delivery_generation FROM spaces WHERE id = $1")
+        .bind(id)
+        .fetch_one(db)
+        .await
+}
+
+// ---------------------------------------------------------------- memberships
+
+#[derive(Debug, Clone, FromRow)]
+pub struct MemberRow {
+    pub user_id: Uuid,
+    pub email: String,
+    pub display_name: String,
+    pub role: String,
+    pub created_at: DateTime<Utc>,
+}
+
+pub async fn upsert_membership<'e>(
+    db: impl PgExecutor<'e>,
+    space_id: Uuid,
+    user_id: Uuid,
+    role: &str,
+) -> Result<(), sqlx::Error> {
+    sqlx::query(
+        "INSERT INTO memberships (id, space_id, user_id, role) VALUES ($1, $2, $3, $4)
+         ON CONFLICT (space_id, user_id) DO UPDATE SET role = EXCLUDED.role",
+    )
+    .bind(Uuid::now_v7())
+    .bind(space_id)
+    .bind(user_id)
+    .bind(role)
+    .execute(db)
+    .await
+    .map(|_| ())
+}
+
+pub async fn find_role<'e>(
+    db: impl PgExecutor<'e>,
+    space_id: Uuid,
+    user_id: Uuid,
+) -> Result<Option<String>, sqlx::Error> {
+    sqlx::query_scalar("SELECT role FROM memberships WHERE space_id = $1 AND user_id = $2")
+        .bind(space_id)
+        .bind(user_id)
+        .fetch_optional(db)
+        .await
+}
+
+pub async fn list_members<'e>(
+    db: impl PgExecutor<'e>,
+    space_id: Uuid,
+) -> Result<Vec<MemberRow>, sqlx::Error> {
+    sqlx::query_as(
+        "SELECT u.id AS user_id, u.email, u.display_name, m.role, m.created_at
+         FROM memberships m JOIN users u ON u.id = m.user_id WHERE m.space_id = $1 ORDER BY u.email",
+    )
+    .bind(space_id)
+    .fetch_all(db)
+    .await
+}
+
+pub async fn delete_membership<'e>(
+    db: impl PgExecutor<'e>,
+    space_id: Uuid,
+    user_id: Uuid,
+) -> Result<bool, sqlx::Error> {
+    sqlx::query("DELETE FROM memberships WHERE space_id = $1 AND user_id = $2")
+        .bind(space_id)
+        .bind(user_id)
+        .execute(db)
+        .await
+        .map(|r| r.rows_affected() > 0)
+}
+
+pub async fn count_owners<'e>(db: impl PgExecutor<'e>, space_id: Uuid) -> Result<i64, sqlx::Error> {
+    sqlx::query_scalar("SELECT count(*) FROM memberships WHERE space_id = $1 AND role = 'owner'")
+        .bind(space_id)
+        .fetch_one(db)
+        .await
+}
+
+// ---------------------------------------------------------------- redirects
+
+#[derive(Debug, Clone, FromRow)]
+pub struct RedirectRow {
+    pub id: Uuid,
+    pub from_path: String,
+    pub to_path: String,
+    pub status_code: i32,
+    pub created_at: DateTime<Utc>,
+}
+
+pub async fn insert_redirect<'e>(
+    db: impl PgExecutor<'e>,
+    space_id: Uuid,
+    from: &str,
+    to: &str,
+    status: i32,
+) -> Result<RedirectRow, sqlx::Error> {
+    sqlx::query_as(
+        "INSERT INTO redirects (id, space_id, from_path, to_path, status_code) VALUES ($1, $2, $3, $4, $5)
+         ON CONFLICT (space_id, from_path) DO UPDATE SET to_path = EXCLUDED.to_path, status_code = EXCLUDED.status_code
+         RETURNING id, from_path, to_path, status_code, created_at",
+    )
+    .bind(Uuid::now_v7())
+    .bind(space_id)
+    .bind(from)
+    .bind(to)
+    .bind(status)
+    .fetch_one(db)
+    .await
+}
+
+pub async fn list_redirects<'e>(
+    db: impl PgExecutor<'e>,
+    space_id: Uuid,
+) -> Result<Vec<RedirectRow>, sqlx::Error> {
+    sqlx::query_as("SELECT id, from_path, to_path, status_code, created_at FROM redirects WHERE space_id = $1 ORDER BY from_path")
+        .bind(space_id)
+        .fetch_all(db)
+        .await
+}
+
+pub async fn delete_redirect<'e>(
+    db: impl PgExecutor<'e>,
+    space_id: Uuid,
+    id: Uuid,
+) -> Result<bool, sqlx::Error> {
+    sqlx::query("DELETE FROM redirects WHERE space_id = $1 AND id = $2")
+        .bind(space_id)
+        .bind(id)
+        .execute(db)
+        .await
+        .map(|r| r.rows_affected() > 0)
+}

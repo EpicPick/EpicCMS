@@ -1,12 +1,43 @@
 [package]
 name = "epiccms-application"
+description = "EpicCMS use cases: authorization, transactions, validation, audit, outbox. Shared by REST and MCP."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
 publish.workspace = true
 license.workspace = true
 
+[features]
+default = ["axum"]
+axum = ["dep:axum"]
+
 [dependencies]
+epiccms-domain.workspace = true
+epiccms-shared-contracts.workspace = true
+epiccms-persistence.workspace = true
+epiccms-storage.workspace = true
+sqlx.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+uuid.workspace = true
+chrono.workspace = true
+sha2.workspace = true
+hmac.workspace = true
+base64.workspace = true
+rand.workspace = true
+subtle.workspace = true
+thiserror.workspace = true
+tracing.workspace = true
+tokio.workspace = true
+bytes.workspace = true
+metrics.workspace = true
+argon2 = "0.6"
+infer = "0.22"
+imagesize = "0.15"
+redis = { version = "1.8", default-features = false, features = ["tokio-comp", "connection-manager", "aio"] }
+url = "2"
+zip = { version = "9", default-features = false, features = ["deflate"] }
+axum = { workspace = true, optional = true }
 
 [lints]
 workspace = true
