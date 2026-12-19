@@ -135,6 +135,7 @@ RLS PostgreSQL (défense en profondeur à valider), OIDC.
 | leptos, leptos_router, gloo-net, web-sys, wasm-bindgen | Administration WASM |
 | typescript (dev) | Compilation du preview bridge |
 | @playwright/test (dev) | Recette navigateur |
+| yaml, ajv, ajv-formats (dev) | Lire le contrat OpenAPI servi et vérifier les corps JSON, UUID et dates des échanges HTTP pendant la recette |
 | prosemirror-model, prosemirror-state, prosemirror-view | Schéma restreint, transactions et édition visuelle dans l’administration uniquement |
 | prosemirror-commands, prosemirror-keymap, prosemirror-history, prosemirror-schema-list | Mise en forme, raccourcis, annulation et listes |
 | esbuild (dev) | Assemblage local des scripts de l’administration avant Trunk, sans CDN |
