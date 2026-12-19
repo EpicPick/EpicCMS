@@ -1,0 +1,280 @@
+//! Visual editor: block tree, real site preview, contextual inspector, form mode,
+//! history, autosave with conflict handling and publication of an exact revision.
+pub mod history;
+pub mod inspector;
+pub mod model;
+pub mod preview;
+pub mod tree;
+
+use crate::api;
+use crate::state::state;
+use crate::ui::{Icon, Loading, state_badge};
+use epiccms_shared_contracts::*;
+use leptos::prelude::*;
+use leptos::task::spawn_local;
+use leptos_router::hooks::{use_navigate, use_params_map, use_query_map};
+use model::{Model, SaveStatus};
+use uuid::Uuid;
+
+#[component]
+pub fn Editor() -> impl IntoView {
+    let params = use_params_map();
+    let query = use_query_map();
+    let st = state();
+    let slug = params.with_untracked(|p| p.get("space").unwrap_or_default());
+    let id = params.with_untracked(|p| p.get("id").and_then(|s| Uuid::parse_str(&s).ok()));
+    let Some(space) = st.space(&slug) else {
+        return view! { <div class="page"><crate::ui::Empty title="Espace introuvable" text="Cet espace n'existe pas ou vous n'y avez pas accès."/></div> }.into_any();
+    };
+    let Some(id) = id else {
+        return view! { <div class="page"><crate::ui::Empty title="Contenu introuvable" text="Identifiant invalide."/></div> }.into_any();
+    };
+    let locale = query
+        .with_untracked(|q| q.get("locale"))
+        .unwrap_or_else(|| space.default_locale.clone());
+    let model = Model::new(space.clone(), id, locale);
+    let load_error = RwSignal::new(None::<api::ApiError>);
+    let loaded = RwSignal::new(false);
+    let reload = move || {
+        loaded.set(false);
+        spawn_local(async move {
+            match model.load().await {
+                Ok(()) => load_error.set(None),
+                Err(e) => load_error.set(Some(e)),
+            }
+            loaded.set(true);
+        });
+    };
+    reload();
+    // keep the URL locale in sync when switching locale
+    let navigate = use_navigate();
+    let switch_locale = move |l: String| {
+        model.locale.set(l.clone());
+        navigate(
+            &format!("/s/{}/edit/{}?locale={l}", model.slug(), id),
+            Default::default(),
+        );
+        reload();
+    };
+    let mode = RwSignal::new("visual".to_string());
+    let viewport = RwSignal::new("desktop".to_string());
+    let inspector_open = RwSignal::new(true);
+    let left_w = RwSignal::new(300.0f64);
+    let right_w = RwSignal::new(360.0f64);
+    let dragging = RwSignal::new(None::<(&'static str, f64, f64)>);
+    let mv = window_event_listener(leptos::ev::mousemove, move |ev| {
+        if let Some((which, start_x, start_w)) = dragging.get_untracked() {
+            let dx = ev.client_x() as f64 - start_x;
+            if which == "left" {
+                left_w.set((start_w + dx).clamp(220.0, 520.0));
+            } else {
+                right_w.set((start_w - dx).clamp(280.0, 620.0));
+            }
+        }
+    });
+    let up = window_event_listener(leptos::ev::mouseup, move |_| dragging.set(None));
+    // save before leaving with Ctrl+S
+    let keys = window_event_listener(leptos::ev::keydown, move |ev| {
+        if (ev.ctrl_key() || ev.meta_key()) && ev.key().eq_ignore_ascii_case("s") {
+            ev.prevent_default();
+            model.save();
+        }
+    });
+    on_cleanup(move || {
+        mv.remove();
+        up.remove();
+        keys.remove();
+    });
+
+    let publish = move |_| {
+        let slug = model.slug();
+        let req = PublishRequest {
+            locale: Some(model.locale.get_untracked()),
+            revision: model.version.get_untracked(),
+            idempotency_key: Some(format!("ui-{}-{}", id, model.version.get_untracked())),
+        };
+        spawn_local(async move {
+            match api::post::<_, PublishResult>(
+                &format!("spaces/{slug}/contents/{id}/publish"),
+                &req,
+            )
+            .await
+            {
+                Ok(r) => {
+                    state().toast(format!(
+                        "Révision {} publiée",
+                        r.published_version.unwrap_or_default()
+                    ));
+                    model.meta.update(|m| {
+                        if let Some(m) = m {
+                            m.published_version = r.published_version;
+                            m.state = "published".into();
+                        }
+                    });
+                }
+                Err(e) => state().error(e.message()),
+            }
+        });
+    };
+    let unpublish = move |_| {
+        let slug = model.slug();
+        let req = LocaleRequest {
+            locale: Some(model.locale.get_untracked()),
+        };
+        spawn_local(async move {
+            match api::post::<_, PublishResult>(
+                &format!("spaces/{slug}/contents/{id}/unpublish"),
+                &req,
+            )
+            .await
+            {
+                Ok(_) => {
+                    state().toast("Contenu dépublié");
+                    model.meta.update(|m| {
+                        if let Some(m) = m {
+                            m.published_version = None;
+                            m.state = "draft".into();
+                        }
+                    });
+                }
+                Err(e) => state().error(e.message()),
+            }
+        });
+    };
+    let request_review = move |_| {
+        let slug = model.slug();
+        let req = CreatePublicationRequest {
+            content_id: id,
+            locale: Some(model.locale.get_untracked()),
+            revision: model.version.get_untracked(),
+            note: Some("Prêt à valider".into()),
+        };
+        spawn_local(async move {
+            match api::post::<_, PublicationRequestDto>(
+                &format!("spaces/{slug}/publication-requests"),
+                &req,
+            )
+            .await
+            {
+                Ok(_) => state().toast("Demande de publication envoyée"),
+                Err(e) => state().error(e.message()),
+            }
+        });
+    };
+    let create_translation = move |_| {
+        let slug = model.slug();
+        let target = model.locale.get_untracked();
+        let source = model.space.with_value(|s| s.default_locale.clone());
+        spawn_local(async move {
+            let req = CreateTranslationRequest {
+                source_locale: source,
+                target_locale: target,
+                path: None,
+            };
+            match api::post::<_, ContentDto>(
+                &format!("spaces/{slug}/contents/{id}/translations"),
+                &req,
+            )
+            .await
+            {
+                Ok(_) => {
+                    state().toast("Traduction créée");
+                    let _ = model.load().await;
+                    load_error.set(None);
+                }
+                Err(e) => state().error(e.message()),
+            }
+        });
+    };
+
+    let can_publish = model.can("content:publish");
+    let back_href = format!("/s/{}/contents", model.slug());
+    view! {
+        <div class="editor" data-testid="editor">
+            <div class="editor-bar">
+                <a class="btn btn-ghost btn-icon" href=back_href aria-label="Retour aux contenus"><Icon name="back" class="nav-icon"/></a>
+                <div class="editor-title">
+                    <strong data-testid="content-name">{move || model.meta.with(|m| m.as_ref().map(|m| m.name.clone()).unwrap_or_default())}</strong>
+                    <span class="xs muted mono">{move || model.meta.with(|m| m.as_ref().map(|m| format!("{} · {} · révision {}", m.content_type, m.path, model.version.get())).unwrap_or_default())}</span>
+                </div>
+                {move || model.meta.with(|m| m.as_ref().map(|m| state_badge(&m.state)))}
+                <span class=move || match model.status.get() { SaveStatus::Saved => "save-state", SaveStatus::Dirty => "save-state dirty", SaveStatus::Saving => "save-state saving", SaveStatus::Error(_) => "save-state error", SaveStatus::Conflict(_) => "save-state conflict" } data-testid="save-state">
+                    {move || match model.status.get() { SaveStatus::Saved => "Enregistré".to_string(), SaveStatus::Dirty => "Modifications non enregistrées".into(), SaveStatus::Saving => "Enregistrement…".into(), SaveStatus::Error(_) => "Erreur d'enregistrement".into(), SaveStatus::Conflict(_) => "Conflit de version".into() }}
+                </span>
+                <span class="spacer"></span>
+                <div class="segmented" role="group" aria-label="Locale">
+                    {model.space.with_value(|s| s.locales.clone()).into_iter().map(|l| { let l2 = l.clone(); let l3 = l.clone(); let sw = switch_locale.clone(); view! {
+                        <button aria-pressed=move || (model.locale.get() == l2).to_string() on:click=move |_| sw(l3.clone())>{l.clone()}</button>
+                    }}).collect::<Vec<_>>()}
+                </div>
+                <div class="segmented" role="tablist" aria-label="Mode">
+                    {[("visual", "Visuel"), ("form", "Formulaire"), ("history", "Historique")].into_iter().map(|(k, l)| view! {
+                        <button role="tab" aria-selected=move || (mode.get() == k).to_string() aria-pressed=move || (mode.get() == k).to_string() on:click=move |_| mode.set(k.to_string()) data-mode=k>{l}</button>
+                    }).collect::<Vec<_>>()}
+                </div>
+                {move || (!inspector_open.get() && mode.get() == "visual").then(|| view! { <button class="btn btn-sm" on:click=move |_| inspector_open.set(true)><Icon name="panel" class="nav-icon"/>"Inspecteur"</button> })}
+                {move || model.meta.with(|m| m.as_ref().is_some_and(|m| m.published_version.is_some())).then(|| view! {
+                    <button class="btn btn-sm btn-ghost" disabled=!can_publish on:click=unpublish>"Dépublier"</button>
+                })}
+                {if can_publish { view! {
+                    <button class="btn btn-success" data-testid="publish" on:click=publish
+                        disabled=move || model.status.get() != SaveStatus::Saved || model.meta.with(|m| m.as_ref().is_some_and(|m| m.published_version == Some(model.version.get())))>
+                        {move || format!("Publier rév. {}", model.version.get())}</button>
+                }.into_any() } else { view! {
+                    <button class="btn btn-primary" on:click=request_review disabled=move || model.status.get() != SaveStatus::Saved>"Demander la publication"</button>
+                }.into_any() }}
+            </div>
+            {move || match model.status.get() {
+                SaveStatus::Conflict(v) => view! {
+                    <div class="banner banner-warn" role="alert" style="border-radius:0" data-testid="conflict-banner">
+                        <strong>"Conflit : "</strong>{format!("ce contenu a été modifié ailleurs (révision serveur {}). Vos modifications locales ne sont pas enregistrées.", v.map(|v| v.to_string()).unwrap_or("?".into()))}
+                        <span class="spacer"></span>
+                        <button class="btn btn-sm" on:click=move |_| reload()>"Recharger la version serveur"</button>
+                        <button class="btn btn-sm btn-primary" on:click=move |_| model.overwrite_after_conflict()>"Enregistrer mes modifications par-dessus"</button>
+                    </div>
+                }.into_any(),
+                SaveStatus::Error(e) => view! { <div class="banner banner-error" style="border-radius:0">{e}<span class="spacer"></span><button class="btn btn-sm" on:click=move |_| { model.status.set(SaveStatus::Dirty); model.save(); }>"Réessayer"</button></div> }.into_any(),
+                _ => ().into_any(),
+            }}
+            {move || {
+                if !loaded.get() { return view! { <Loading/> }.into_any(); }
+                if let Some(e) = load_error.get() {
+                    return if e.status == 404 && model.meta.get().is_none() {
+                        view! { <div class="page"><div class="card card-body stage-fallback" style="margin:60px auto"><h3>{format!("Pas encore de traduction en {}", model.locale.get())}</h3>
+                            <p class="muted" style="margin:8px 0 16px">"Créez un brouillon à partir de la locale par défaut, puis traduisez-le."</p>
+                            <button class="btn btn-primary" on:click=create_translation disabled=!model.can("content:write")>"Créer la traduction"</button></div></div> }.into_any()
+                    } else {
+                        view! { <div class="page"><div class="banner banner-error">{e.message()}</div></div> }.into_any()
+                    };
+                }
+                match mode.get().as_str() {
+                    "history" => view! { <history::History model/> }.into_any(),
+                    "form" => view! {
+                        <div class="editor-body">
+                            <aside class="pane pane-left" style:width=move || format!("{}px", left_w.get())><tree::BlockTree model/></aside>
+                            <div class="pane grow" style="border-left:1px solid var(--ec-border)"><inspector::Inspector model/></div>
+                        </div>
+                    }.into_any(),
+                    _ => view! {
+                        <div class="editor-body">
+                            <aside class="pane pane-left" style:width=move || format!("{}px", left_w.get())><tree::BlockTree model/></aside>
+                            <div class="resizer" role="separator" aria-orientation="vertical" tabindex="0" aria-label="Redimensionner la structure" class:dragging=move || dragging.get().is_some_and(|d| d.0 == "left")
+                                on:mousedown=move |ev| { ev.prevent_default(); dragging.set(Some(("left", ev.client_x() as f64, left_w.get_untracked()))); }
+                                on:keydown=move |ev| { match ev.key().as_str() { "ArrowLeft" => left_w.update(|w| *w = (*w - 16.0).max(220.0)), "ArrowRight" => left_w.update(|w| *w = (*w + 16.0).min(520.0)), _ => {} } }></div>
+                            <preview::PreviewStage model viewport on_form_mode=Callback::new(move |_| mode.set("form".into()))/>
+                            {move || inspector_open.get().then(|| view! {
+                                <div class="resizer" role="separator" aria-orientation="vertical" tabindex="0" aria-label="Redimensionner l'inspecteur" class:dragging=move || dragging.get().is_some_and(|d| d.0 == "right")
+                                    on:mousedown=move |ev| { ev.prevent_default(); dragging.set(Some(("right", ev.client_x() as f64, right_w.get_untracked()))); }
+                                    on:keydown=move |ev| { match ev.key().as_str() { "ArrowLeft" => right_w.update(|w| *w = (*w + 16.0).min(620.0)), "ArrowRight" => right_w.update(|w| *w = (*w - 16.0).max(280.0)), _ => {} } }></div>
+                                <aside class="pane pane-right" style:width=move || format!("{}px", right_w.get())>
+                                    <inspector::Inspector model on_close=Callback::new(move |_| inspector_open.set(false))/>
+                                </aside>
+                            })}
+                        </div>
+                    }.into_any(),
+                }
+            }}
+        </div>
+    }
+    .into_any()
+}

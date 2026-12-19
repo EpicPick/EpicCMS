@@ -212,7 +212,9 @@ pub async fn write_revision(
         .get("title")
         .and_then(Value::as_str)
         .map(str::trim)
-        .filter(|t| !t.is_empty());
+        .filter(|t| !t.is_empty())
+        // the internal name follows the title of the default locale only
+        .filter(|_| loc.locale == access.space.default_locale);
     repo::touch_item(&mut **tx, access.id(), item_id, title).await?;
     audit::record(
         &mut **tx,

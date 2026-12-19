@@ -1,0 +1,120 @@
+//! Global UI state: session, toasts, theme.
+use epiccms_shared_contracts::{SessionInfo, SpaceDto};
+use leptos::prelude::*;
+use std::time::Duration;
+
+#[derive(Clone, Debug, PartialEq)]
+pub struct Toast {
+    pub id: u64,
+    pub text: String,
+    pub error: bool,
+}
+
+#[derive(Clone, Copy)]
+pub struct AppState {
+    pub session: RwSignal<Option<SessionInfo>>,
+    pub toasts: RwSignal<Vec<Toast>>,
+    pub theme: RwSignal<String>,
+}
+
+impl AppState {
+    pub fn new() -> Self {
+        let theme = local_get("epiccms-theme").unwrap_or_else(|| {
+            let dark = web_sys::window()
+                .and_then(|w| w.match_media("(prefers-color-scheme: dark)").ok().flatten())
+                .is_some_and(|m| m.matches());
+            if dark { "dark".into() } else { "light".into() }
+        });
+        apply_theme(&theme);
+        Self {
+            session: RwSignal::new(None),
+            toasts: RwSignal::new(vec![]),
+            theme: RwSignal::new(theme),
+        }
+    }
+
+    pub fn toast(&self, text: impl Into<String>) {
+        self.push(text.into(), false);
+    }
+
+    pub fn error(&self, text: impl Into<String>) {
+        self.push(text.into(), true);
+    }
+
+    fn push(&self, text: String, error: bool) {
+        let id = (js_sys::Math::random() * 1e12) as u64;
+        self.toasts.update(|t| {
+            t.push(Toast { id, text, error });
+            if t.len() > 4 {
+                t.remove(0);
+            }
+        });
+        let toasts = self.toasts;
+        set_timeout(
+            move || toasts.update(|t| t.retain(|x| x.id != id)),
+            Duration::from_millis(if error { 7000 } else { 3500 }),
+        );
+    }
+
+    pub fn toggle_theme(&self) {
+        let next = if self.theme.get_untracked() == "dark" {
+            "light"
+        } else {
+            "dark"
+        };
+        self.theme.set(next.into());
+        local_set("epiccms-theme", next);
+        apply_theme(next);
+    }
+
+    pub fn space(&self, slug: &str) -> Option<SpaceDto> {
+        self.session.with_untracked(|s| {
+            s.as_ref()
+                .and_then(|s| s.spaces.iter().find(|x| x.slug == slug).cloned())
+        })
+    }
+}
+
+pub fn state() -> AppState {
+    expect_context::<AppState>()
+}
+
+fn apply_theme(theme: &str) {
+    if let Some(el) = web_sys::window()
+        .and_then(|w| w.document())
+        .and_then(|d| d.document_element())
+    {
+        let _ = el.set_attribute("data-theme", theme);
+    }
+}
+
+pub fn local_get(key: &str) -> Option<String> {
+    web_sys::window()?
+        .local_storage()
+        .ok()??
+        .get_item(key)
+        .ok()?
+}
+
+pub fn local_set(key: &str, value: &str) {
+    if let Some(s) = web_sys::window().and_then(|w| w.local_storage().ok().flatten()) {
+        let _ = s.set_item(key, value);
+    }
+}
+
+/// Session expired: go back to the login page.
+pub fn on_unauthorized() {
+    if let Some(w) = web_sys::window() {
+        let path = w.location().pathname().unwrap_or_default();
+        let _ = w
+            .location()
+            .set_href(&format!("/login?next={}", crate::api::enc(&path)));
+    }
+}
+
+/// Space scope check helper for the UI (the server enforces it anyway).
+pub fn can(space: &Option<SpaceDto>, scope: &str) -> bool {
+    space
+        .as_ref()
+        .is_some_and(|s| s.scopes.iter().any(|x| x == scope))
+}
