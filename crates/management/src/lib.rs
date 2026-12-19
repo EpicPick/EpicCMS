@@ -77,6 +77,7 @@ pub fn router(state: ApiState) -> Router {
             "/spaces/{space}/components/{key}",
             get(get_component).patch(organize_component),
         )
+        .route("/spaces/{space}/typescript", get(typescript_types))
         .route("/spaces/{space}/kits", get(list_kits))
         .route("/spaces/{space}/kits/{kit}/install", post(install_kit))
         .route(
@@ -444,6 +445,29 @@ async fn list_components(
 ) -> R<Json<Vec<ComponentDto>>> {
     let access = s.app.access(&auth.actor, &space).await?;
     Ok(Json(schemas::list(&s.app, &access).await?))
+}
+
+async fn typescript_types(
+    State(s): State<ApiState>,
+    auth: Auth,
+    Path(space): Path<String>,
+) -> R<Response> {
+    let access = s.app.access(&auth.actor, &space).await?;
+    let body = schemas::typescript(&s.app, &access).await?;
+    Ok((
+        [
+            (
+                header::CONTENT_TYPE,
+                "text/plain; charset=utf-8".to_string(),
+            ),
+            (
+                header::CONTENT_DISPOSITION,
+                format!("attachment; filename=\"epiccms-{}.ts\"", access.space.slug),
+            ),
+        ],
+        body,
+    )
+        .into_response())
 }
 
 async fn create_component(

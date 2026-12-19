@@ -204,6 +204,8 @@ pub fn Components() -> impl IntoView {
     view! {
         <TopBar title="Composants">
             <crate::templates::ManageTemplates/>
+            <a class="btn" data-testid="download-types" title="Types de la dernière version de chaque composant, pour le site"
+                href=move || format!("/api/v1/spaces/{}/typescript", slug.get()) download>"Types TypeScript"</a>
             {move || current().map(|c| view! { <span class="badge badge-info plain">{format!("{} · v{}", c.kind, c.latest_version)}</span> })}
             <button class="btn" disabled=move || !writable() || draft.get().is_none() on:click=move |_| submit_version(true) data-testid="analyze">"Analyser la compatibilité"</button>
             <button class="btn btn-primary" disabled=move || !writable() || draft.get().is_none() on:click=move |_| submit_version(false) data-testid="create-version">

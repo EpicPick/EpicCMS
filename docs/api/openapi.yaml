@@ -249,6 +249,16 @@ paths:
                   maxProperties: 500
                   additionalProperties: {type: array, minItems: 1, maxItems: 64, items: {type: integer, minimum: 1}}
       responses: {"200": {description: OK}, "4XX": {$ref: "#/components/responses/Problem"}}
+  /api/v1/spaces/{space}/typescript:
+    get:
+      summary: "Types TypeScript générés depuis les schémas de composants"
+      description: "Module autonome décrivant la dernière version de chaque composant : champs, blocs (`EpicNestedBlock`), types de contenu (`EpicContentTypes`) et versions (`EPIC_SCHEMA_VERSIONS`)."
+      x-required-scope: "schemas:read"
+      parameters:
+        - {name: space, in: path, required: true, schema: {type: string}}
+      responses:
+        "200": {description: "Module TypeScript", content: {text/plain: {schema: {type: string}}}}
+        "4XX": {$ref: "#/components/responses/Problem"}
   /api/v1/spaces/{space}/dashboard:
     get:
       summary: "GET /spaces/{space}/dashboard"

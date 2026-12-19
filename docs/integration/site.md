@@ -56,3 +56,41 @@ celle enregistrée dans l’espace) aux composants et à tous les brouillons, to
 Code de sortie : 0 compatible, 1 bloc ou brouillon incompatible, 2 erreur. Le jeton n’est lu
 que dans l’environnement et n’est jamais affiché.
 
+## Types TypeScript
+
+EpicCMS génère un module TypeScript autonome à partir des schémas de l’espace : la dernière
+version de chaque composant, sans dépendance. Le fichier est téléchargeable depuis
+**Composants → Types TypeScript**, via `GET /api/v1/spaces/{space}/typescript`
+(droit `schemas:read`) ou en ligne de commande :
+
+```powershell
+npx epiccms types src/epiccms.ts           # écrit le fichier
+npx epiccms types --check src/epiccms.ts   # CI : code 1 si le fichier n’est plus à jour
+```
+
+Le module exporte :
+
+| Export | Contenu |
+|---|---|
+| `HeroFields`, `PageFields`… | Champs de chaque composant (un champ non obligatoire est optionnel) |
+| `HeroBlock`… | Bloc imbriqué : `{ id, component: "hero", schemaVersion: 2, fields }` |
+| `EpicNestedBlock` | Union de tous les blocs imbriqués |
+| `EpicContentTypes` | Champs de chaque type de contenu (`content` dans la Delivery API) |
+| `EPIC_SCHEMA_VERSIONS` | Dernière version de chaque bloc, au format de `siteBlocks` |
+| `EpicRenderers<R>` | Un moteur de rendu par bloc, typé par ses champs |
+| `EpicAsset`, `EpicLink`, `EpicRelation`, `EpicRichtext` | Valeurs des champs média, lien, relation et texte riche |
+
+```ts
+import { createEpicCMS } from '<CMS>/sdk/preview-bridge.js';
+import { EPIC_SCHEMA_VERSIONS, type EpicRenderers } from './epiccms';
+
+const components: EpicRenderers<HTMLElement> = {
+  hero: (fields) => renderHero(fields.title),   // fields: HeroFields
+  // … un oubli ou une faute de frappe est une erreur de compilation
+};
+const site = createEpicCMS({ space: 'atelier', components, versions: EPIC_SCHEMA_VERSIONS });
+```
+
+Une nouvelle version de schéma modifie `schemaVersion` dans le type du bloc : le compilateur
+signale alors le code à adapter avant de déclarer la nouvelle version au CMS. Dans l’aperçu,
+un brouillon peut encore omettre des champs obligatoires ; un contenu publié les contient.

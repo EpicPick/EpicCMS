@@ -1,13 +1,15 @@
 #!/usr/bin/env node
 // Read-only management client. Never pass a token on the command line.
-import { readFile } from 'node:fs/promises';
+import { readFile, writeFile } from 'node:fs/promises';
 import { validateSiteBlocks } from './dist/preview-bridge.js';
 
-async function check() {
-  const [, , command, file] = process.argv;
+const USAGE = 'Usage : epiccms check [blocs.json] | epiccms types [--check] [epiccms.ts], avec EPICCMS_URL, EPICCMS_SPACE et EPICCMS_TOKEN';
+
+async function main() {
+  const [, , command, ...args] = process.argv;
   const { EPICCMS_URL, EPICCMS_SPACE, EPICCMS_TOKEN } = process.env;
-  if (command !== 'check' || !EPICCMS_URL || !EPICCMS_SPACE || !EPICCMS_TOKEN) {
-    throw new Error('Usage : epiccms check [blocs.json] avec EPICCMS_URL, EPICCMS_SPACE et EPICCMS_TOKEN');
+  if (!['check','types'].includes(command) || !EPICCMS_URL || !EPICCMS_SPACE || !EPICCMS_TOKEN) {
+    throw new Error(USAGE);
   }
   const url = new URL(EPICCMS_URL);
   if (url.username || url.password || url.search || url.hash ||
@@ -20,8 +22,30 @@ async function check() {
       redirect:'error', headers:{ Authorization:`Bearer ${EPICCMS_TOKEN}` },
     });
     if (!response.ok) throw new Error(`Erreur HTTP ${response.status} · vérifiez les droits de lecture`);
-    return response.json();
+    return response;
   }
+  if (command === 'types') return types(get, args);
+  return check(path => get(path).then(r => r.json()), args[0]);
+}
+
+/** Writes the generated declarations, or with --check fails when the file is outdated. */
+async function types(get, args) {
+  const verify = args[0] === '--check';
+  const file = (verify ? args[1] : args[0]) ?? 'epiccms.ts';
+  const generated = await (await get('/typescript')).text();
+  if (verify) {
+    const current = await readFile(file, 'utf8').catch(() => null);
+    if (current !== generated) {
+      console.log(`${file} n’est pas à jour : relancez epiccms types ${file}`);
+      process.exitCode = 1;
+    } else console.log(`${file} est à jour`);
+    return;
+  }
+  await writeFile(file, generated);
+  console.log(`Types écrits dans ${file}`);
+}
+
+async function check(get, file) {
   const space = await get('');
   const blocks = file ? JSON.parse(await readFile(file, 'utf8')) : space.siteBlocks;
   if (blocks == null) throw new Error('Compatibilité inconnue : fournissez un fichier JSON ou synchronisez le site.');
@@ -55,7 +79,7 @@ async function check() {
   if (affected || missing.length) process.exitCode = 1;
 }
 
-check().catch(error => {
+main().catch(error => {
   console.error(error instanceof SyntaxError ? 'JSON invalide' : error.message);
   process.exitCode = 2;
 });

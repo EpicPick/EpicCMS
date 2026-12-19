@@ -81,6 +81,21 @@ pub async fn list(app: &App, access: &SpaceAccess) -> AppResult<Vec<ComponentDto
         .collect())
 }
 
+/// TypeScript declarations for the latest version of every component of the space.
+pub async fn typescript(app: &App, access: &SpaceAccess) -> AppResult<String> {
+    access.require(Scope::SchemasRead)?;
+    let reg = registry(&app.db, access.id()).await?;
+    let latest: Vec<ComponentSchema> = reg
+        .latest
+        .iter()
+        .filter_map(|(key, version)| reg.all.get(&(key.clone(), *version)).cloned())
+        .collect();
+    Ok(epiccms_domain::typescript::generate(
+        &access.space.slug,
+        &latest,
+    ))
+}
+
 async fn find_def(
     app: &App,
     access: &SpaceAccess,
