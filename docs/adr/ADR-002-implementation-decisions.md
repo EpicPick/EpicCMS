@@ -133,7 +133,13 @@ Authorization des seules requêtes de gestion. Les hôtes régionaux et CDN sont
 prédéfinis, les redirections interdites et le volume cumulé borné. À la confirmation,
 les données sont relues et leur empreinte vérifiée, médias compris.
 
-Restent à réaliser : synchronisation incrémentale Storyblok, workflows personnalisés,
+La V3 conserve la révision de référence par traduction dans `content_locales`
+(migration 0004). Le service d’écriture la fixe sous verrou dans la transaction
+de sauvegarde. Un message de révision ne prouve jamais l’origine d’une modification.
+La synchronisation reste manuelle et facultative. L’adaptateur JS est un exemple
+à copier dans le site ; le Preview Bridge reste le seul SDK de référence.
+
+Restent à réaliser : workflows personnalisés,
 RLS PostgreSQL (défense en profondeur à valider), OIDC.
 
 ## 3. Dépendances et justification

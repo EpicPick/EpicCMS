@@ -83,12 +83,52 @@ fn parse(data: &[u8]) -> AppResult<Source> {
 
 #[derive(Default)]
 struct Plan {
+    changes: BTreeMap<(Uuid, String), Change>,
     report: StoryblokReport,
     converter: Converter,
     contents: BTreeMap<Uuid, ExportedContent>,
     folders: BTreeMap<String, Option<Uuid>>,
     ids: BTreeMap<Uuid, Uuid>,
     media: BTreeMap<String, (Uuid, Vec<u8>, String)>,
+}
+
+#[derive(Serialize)]
+enum Change {
+    Save { version: i32, revision: Uuid },
+    Translate { from: String },
+}
+
+// For exports without a valid _uid, keep the current block identity at the
+// same position when the component still matches.
+fn align_blocks(next: &mut Value, old: &Value, generated: &BTreeSet<Uuid>) {
+    match (next, old) {
+        (Value::Array(a), Value::Array(b)) => {
+            for (n, o) in a.iter_mut().zip(b) {
+                align_blocks(n, o, generated)
+            }
+        }
+        (Value::Object(a), Value::Object(b)) => {
+            if let Some(component) = a.get("component") {
+                if Some(component) != b.get("component") {
+                    return;
+                }
+                if a.get("id")
+                    .and_then(Value::as_str)
+                    .and_then(|s| s.parse::<Uuid>().ok())
+                    .is_some_and(|id| generated.contains(&id))
+                    && let Some(id) = b.get("id")
+                {
+                    a.insert("id".into(), id.clone());
+                }
+            }
+            for (key, n) in a {
+                if let Some(o) = b.get(key) {
+                    align_blocks(n, o, generated)
+                }
+            }
+        }
+        _ => {}
+    }
 }
 
 impl Plan {
@@ -294,6 +334,7 @@ impl Plan {
         app: &App,
         access: &SpaceAccess,
         reg: &schemas::Registry,
+        sync: bool,
     ) -> AppResult<()> {
         for folder in folder_repo::list(&app.db, access.id()).await? {
             if let Some(target) = self.folders.get_mut(&folder.path) {
@@ -308,27 +349,105 @@ impl Plan {
             .map(|(id, _, mime)| (*id, mime))
             .collect();
         for c in self.contents.values() {
-            let existing:Option<(Uuid,String)>=sqlx::query_as("SELECT i.id,d.key FROM content_items i JOIN component_definitions d ON d.space_id=i.space_id AND d.id=i.content_type_id WHERE i.space_id=$1 AND i.external_id=$2 AND i.archived_at IS NULL")
-                .bind(access.id()).bind(&c.external_id).fetch_optional(&app.db).await?;
-            if let Some((id, kind)) = existing {
-                if kind != c.content_type {
+            let existing:Vec<(Uuid,String,bool)>=sqlx::query_as("SELECT i.id,d.key,i.archived_at IS NOT NULL FROM content_items i JOIN component_definitions d ON d.space_id=i.space_id AND d.id=i.content_type_id WHERE i.space_id=$1 AND i.external_id=$2 LIMIT 2")
+                .bind(access.id()).bind(&c.external_id).fetch_all(&app.db).await?;
+            if existing.len() > 1 || existing.first().is_some_and(|row| row.2) {
+                self.report.errors.push(format!(
+                    "{} : identifiant externe ambigu ou archivé.",
+                    c.name
+                ));
+            } else if let Some((id, kind, _)) = existing.first() {
+                if kind != &c.content_type {
                     self.report
                         .errors
                         .push(format!("{} : type déjà importé différent.", c.name));
                 }
-                self.ids.insert(c.id, id);
-                self.report.skipped += 1;
-                continue;
+                self.ids.insert(c.id, *id);
             }
-            self.report.stories += 1;
-            self.report.translations += c.locales.len() - 1;
-            for l in &c.locales {
-                let taken:bool=sqlx::query_scalar("SELECT EXISTS(SELECT 1 FROM content_locales WHERE space_id=$1 AND locale=$2 AND path=$3 AND NOT archived)")
+        }
+        let types: HashMap<_, _> = self
+            .contents
+            .values()
+            .map(|c| (c.id, c.content_type.clone()))
+            .collect();
+        for c in self.contents.values_mut() {
+            let target = self.ids.get(&c.id).copied();
+            let locales = if let Some(id) = target {
+                if !sync {
+                    self.report.skipped += 1;
+                    continue;
+                }
+                content_repo::list_locales(&app.db, access.id(), id).await?
+            } else {
+                self.report.stories += 1;
+                self.report.translations += c.locales.len() - 1;
+                Vec::new()
+            };
+            let before = self.changes.len();
+            for l in &mut c.locales {
+                let mut new_path = true;
+                if let Some(id) = target {
+                    let label = format!("{} [{}]", l.path, l.locale);
+                    let change = if let Some(loc) =
+                        locales.iter().find(|row| row.locale == l.locale)
+                    {
+                        new_path = false;
+                        if loc.path != l.path || loc.archived {
+                            self.report
+                                .protected
+                                .push(format!("{label} : chemin différent ou traduction archivée"));
+                            continue;
+                        }
+                        let rev = content_repo::find_revision(
+                            &app.db,
+                            access.id(),
+                            loc.draft_revision_id,
+                        )
+                        .await?
+                        .ok_or_else(|| AppError::not_found("revision"))?;
+                        let baseline:Option<Uuid>=sqlx::query_scalar("SELECT storyblok_revision_id FROM content_locales WHERE space_id=$1 AND item_id=$2 AND locale=$3 AND draft_revision_id=$4")
+                            .bind(access.id()).bind(id).bind(&l.locale).bind(loc.draft_revision_id).fetch_optional(&app.db).await?.ok_or_else(||AppError::conflict("Brouillon modifié pendant la simulation."))?;
+                        let mut incoming = l.draft.to_value();
+                        align_blocks(&mut incoming, &rev.content, &self.converter.generated_ids);
+                        l.draft =
+                            Document::from_value(incoming.clone()).map_err(AppError::Internal)?;
+                        rewrite_ids(&mut incoming, &self.ids);
+                        if incoming == rev.content {
+                            if baseline == Some(loc.draft_revision_id) {
+                                continue;
+                            }
+                            self.report.baselines.push(label);
+                        } else if baseline != Some(loc.draft_revision_id) {
+                            self.report.protected.push(format!(
+                                "{label} : modification locale ou import antérieur sans référence"
+                            ));
+                            continue;
+                        } else {
+                            self.report.updates.push(label);
+                        }
+                        Change::Save {
+                            version: loc.version,
+                            revision: loc.draft_revision_id,
+                        }
+                    } else {
+                        let from = locales
+                            .first()
+                            .ok_or_else(|| AppError::conflict("Contenu sans langue source."))?
+                            .locale
+                            .clone();
+                        self.report.translations += 1;
+                        Change::Translate { from }
+                    };
+                    self.changes.insert((c.id, l.locale.clone()), change);
+                }
+                if new_path {
+                    let taken:bool=sqlx::query_scalar("SELECT EXISTS(SELECT 1 FROM content_locales WHERE space_id=$1 AND locale=$2 AND path=$3 AND NOT archived)")
                     .bind(access.id()).bind(&l.locale).bind(&l.path).fetch_one(&app.db).await?;
-                if taken || !paths.insert((&l.locale, &l.path)) {
-                    self.report
-                        .errors
-                        .push(format!("{} [{}] : chemin déjà utilisé.", l.path, l.locale));
+                    if taken || !paths.insert((&l.locale, &l.path)) {
+                        self.report
+                            .errors
+                            .push(format!("{} [{}] : chemin déjà utilisé.", l.path, l.locale));
+                    }
                 }
                 let (issues, refs) = validate_document(&l.draft, reg);
                 for issue in issues {
@@ -352,9 +471,9 @@ impl Plan {
                     }
                 }
                 for r in refs.contents {
-                    if let Some(target) = self.contents.get(&r.content_id)
+                    if let Some(target) = types.get(&r.content_id)
                         && !r.allowed_types.is_empty()
-                        && !r.allowed_types.contains(&target.content_type)
+                        && !r.allowed_types.contains(target)
                     {
                         self.report.errors.push(format!(
                             "{} : relation incompatible avec {}",
@@ -362,6 +481,9 @@ impl Plan {
                         ));
                     }
                 }
+            }
+            if target.is_some() && self.changes.len() == before {
+                self.report.skipped += 1;
             }
         }
         for id in &self.converter.links {
@@ -438,7 +560,31 @@ impl Plan {
         // version we created, never a later editor's version.
         let mut writes = Vec::new();
         for c in self.contents.values() {
-            if self.ids.contains_key(&c.id) {
+            if let Some(&id) = self.ids.get(&c.id) {
+                for l in &c.locales {
+                    let Some(change) = self.changes.get(&(c.id, l.locale.clone())) else {
+                        continue;
+                    };
+                    let version = match change {
+                        Change::Save { version, .. } => *version,
+                        Change::Translate { from } => {
+                            contents::create_translation(
+                                app,
+                                actor,
+                                access,
+                                id,
+                                CreateTranslationRequest {
+                                    source_locale: from.clone(),
+                                    target_locale: l.locale.clone(),
+                                    path: Some(l.path.clone()),
+                                },
+                            )
+                            .await?
+                            .version
+                        }
+                    };
+                    writes.push((id, version, l));
+                }
                 continue;
             }
             let first = &c.locales[0];
@@ -478,7 +624,7 @@ impl Plan {
         for (id, version, l) in writes {
             let mut value = l.draft.to_value();
             rewrite_ids(&mut value, &self.ids);
-            contents::save_revision(
+            contents::save_storyblok_revision(
                 app,
                 actor,
                 access,
@@ -494,7 +640,7 @@ impl Plan {
             .await?;
         }
         audit::record(&app.db,actor,Some(access.id()),"space.imported",Some(("space",access.id())),
-            json!({"format":"storyblok","created":self.report.stories,"skipped":self.report.skipped})).await?;
+            json!({"format":"storyblok","created":self.report.stories,"skipped":self.report.skipped,"updates":self.report.updates.len(),"protected":self.report.protected.len()})).await?;
         self.report.applied = true;
         Ok(())
     }
@@ -506,6 +652,7 @@ pub async fn import(
     access: &SpaceAccess,
     input: Input,
     mapping: BTreeMap<String, String>,
+    sync: bool,
     confirm: Option<&str>,
 ) -> AppResult<StoryblokReport> {
     for scope in [
@@ -561,15 +708,22 @@ pub async fn import(
     if !remote_blocked {
         plan.media(app, access, source.files).await?;
     }
-    plan.check(app, access, &reg).await?;
+    plan.check(app, access, &reg, sync).await?;
     let fingerprint = epiccms_domain::hash::json_sha256(&json!([
         access.id(),
         hash,
         media_hashes,
+        sync,
+        plan.changes.iter().collect::<Vec<_>>(),
+        plan.contents
+            .keys()
+            .map(|id| plan.ids.get(id))
+            .collect::<Vec<_>>(),
         plan.report,
         plan.converter.schemas
     ]));
-    let actionable = plan.report.errors.is_empty() && plan.report.stories > 0;
+    let actionable =
+        plan.report.errors.is_empty() && (plan.report.stories > 0 || !plan.changes.is_empty());
     if let Some(token) = confirm {
         if !actionable || token != fingerprint {
             return Err(AppError::conflict(

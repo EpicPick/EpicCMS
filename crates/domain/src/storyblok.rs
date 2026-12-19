@@ -81,6 +81,7 @@ pub fn schema(
 
 #[derive(Default)]
 pub struct Converter {
+    pub generated_ids: BTreeSet<Uuid>,
     pub schemas: BTreeMap<String, ComponentSchema>,
     pub assets: BTreeMap<String, Uuid>,
     pub links: BTreeSet<Uuid>,
@@ -138,7 +139,11 @@ impl Converter {
                         let id = child["_uid"]
                             .as_str()
                             .and_then(|s| s.parse::<Uuid>().ok())
-                            .unwrap_or_else(Uuid::now_v7);
+                            .unwrap_or_else(|| {
+                                let id = Uuid::now_v7();
+                                self.generated_ids.insert(id);
+                                id
+                            });
                         let mut block = doc.to_value();
                         block["id"] = json!(id);
                         blocks.push(block);

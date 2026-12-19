@@ -85,9 +85,31 @@ migrés. Le rendu des nouveaux composants reste à intégrer dans le frontend.
 
 ## Réimport et reprise
 
-Une page active ayant déjà le même `externalId` (`storyblok:<uuid>`) dans cet
+Par défaut, une page active ayant déjà le même `externalId` (`storyblok:<uuid>`) dans cet
 espace est ignorée, traductions comprises. Les médias prêts de même nom et même
 empreinte sont réutilisés. Aucun schéma existant n’est modifié.
+
+Pour actualiser les brouillons, appliquer la migration `0004_storyblok_sync.sql`
+avec `epiccms migrate`, puis cocher **Synchroniser les brouillons déjà importés**.
+Choisir la même source et reprendre les mêmes correspondances. La lecture reste
+complète ; seules les écritures sont incrémentales. Aucune tâche récurrente.
+
+- Les nouvelles pages et traductions sont créées. Une traduction inchangée
+  ne produit aucune révision. Une traduction modifiée à la source remplace le
+  document entier par une nouvelle révision si le brouillon est toujours celui
+  du dernier import. Vérifier les avertissements concernant les champs ignorés.
+- Chaque version locale modifiée est protégée indépendamment des autres langues.
+  Les divergences de chemin sont signalées ; noms, dossiers et chemins des pages
+  existantes ne sont pas synchronisés. Aucun retrait de page, de traduction ou
+  de fichier, aucune publication. Une référence externe ambiguë ou archivée
+  bloque la simulation.
+- Pour un import antérieur à la V3, présenter d'abord la source d'origine :
+  si les documents correspondent, confirmer leur utilisation comme référence.
+  Une divergence sans référence exige une vérification manuelle. Pour reprendre
+  la synchronisation après une modification locale, aligner d'abord la source et
+  le brouillon, puis confirmer la nouvelle référence.
+- La confirmation vérifie les révisions prévues. Après un conflit, relancer
+  l’analyse. Les écritures vérifient également la version attendue sous verrou.
 
 Pour une première migration, privilégier un espace vide ou sauvegardé. Les services
 enregistrent chaque opération séparément. Une panne après confirmation peut laisser
@@ -109,8 +131,47 @@ Droits : `import:write`, `schemas:write`, `content:read`, `content:write` et
   de requête facultatif, un objet JSON encodé pour l’URL, par exemple
   `{"intro_banner":"hero"}`.
 - Examiner `errors`, `warnings`, `mapping`, `newComponents` et les compteurs.
+  Ajouter `?sync=true` aux deux requêtes pour synchroniser. `updates` liste les
+  traductions à réviser, `protected` les divergences conservées et `baselines`
+  les références à initialiser. `stories` compte seulement les nouvelles pages.
   `links` compte les destinations internes distinctes. Si la simulation est
-  bloquée ou s’il n’y a aucune nouvelle page, `confirmation` vaut `null`.
+  bloquée ou s’il n’y a aucun changement à appliquer, `confirmation` vaut `null`.
 - Renvoyer la même source et les mêmes correspondances avec la valeur de
   `confirmation` dans `X-Import-Confirm`. Une simulation devenue incompatible
   renvoie `409`. Vérifier `applied: true` dans la réponse.
+
+## Réutiliser les composants de rendu
+
+Copier [adapter.mjs](../../examples/storyblok-migration/adapter.mjs) dans le site.
+Ce module sans dépendance reçoit `data` de Delivery ou Preview. Il reconstruit les
+propriétés usuelles `story.content`, `blok.component`, `_uid`, les médias,
+les liens et le texte riche. Fournir les correspondances du rapport d’import et
+les éventuels renommages de champs par clé EpicCMS.
+
+```js
+import { toStory, editable } from './adapter.mjs';
+
+const story = toStory(response.data, {
+  mapping: { hero_banner: 'hero' },
+  fields: { hero: { main_title: 'mainTitle' } }
+});
+for (const blok of story.content.body ?? []) {
+  const render = renderers.get(blok.component); // Registre local autorisé
+  if (!render) continue;
+  const element = render(blok);
+  for (const [key, value] of Object.entries(editable(blok))) {
+    element.setAttribute(key, value);
+  }
+  container.append(element);
+}
+```
+
+Avec React, passer `blok` au composant et répartir `{...editable(blok)}` sur
+son élément DOM ; avec Vue, utiliser `v-bind="editable(blok)"`. Brancher le
+[Preview Bridge](../../packages/preview-bridge/src/preview-bridge.ts) pour
+l’édition visuelle. Ne jamais injecter de HTML provenant des champs.
+
+Les identifiants de pages et de relations sont ceux d’EpicCMS. Les liens et médias
+sans référence résolue valent `null`. Les plugins, les transformations du CDN,
+le routage et les appels au SDK Storyblok restent à adapter dans le site.
+Test autonome : `node --test examples/storyblok-migration/adapter.test.mjs`.

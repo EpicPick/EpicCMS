@@ -14,6 +14,7 @@ pub fn Import() -> impl IntoView {
     let mapping = RwSignal::new(BTreeMap::<String, String>::new());
     let edited = RwSignal::new(false);
     let remote = RwSignal::new(false);
+    let sync = RwSignal::new(false);
     let region = RwSignal::new("eu".to_string());
     let id = RwSignal::new(String::new());
     let secret = RwSignal::new(String::new());
@@ -35,6 +36,9 @@ pub fn Import() -> impl IntoView {
         };
         let changes = mapping.get_untracked();
         let mut params = Vec::new();
+        if sync.get_untracked() {
+            params.push("sync=true".into());
+        }
         if !changes.is_empty() {
             params.push(format!(
                 "mapping={}",
@@ -83,7 +87,7 @@ pub fn Import() -> impl IntoView {
                 <h3>"1. Source des données"</h3>
                 <select class="input" aria-label="Source Storyblok" disabled=move || !writable || busy.get()
                     on:change=move |ev|{
-                        reset(); secret.set(String::new()); ready.set(false); file.set_value(None);
+                        reset(); sync.set(false); secret.set(String::new()); ready.set(false); file.set_value(None);
                         remote.set(event_target_value(&ev)=="api");
                     }>
                     <option value="file">"Fichier JSON ou ZIP"</option>
@@ -112,6 +116,10 @@ pub fn Import() -> impl IntoView {
                     }/>
                 <p class="help">"200 Mio maximum. L’analyse ne modifie rien. Aucun fichier distant ne sera téléchargé."</p>
                 }.into_any()}}
+                <label class="row"><input type="checkbox" prop:checked=move || sync.get() disabled=move || !writable || busy.get()
+                    on:change=move |ev|{sync.set(event_target_checked(&ev));report.set(None);edited.set(false);error.set(String::new());}/>
+                    "Synchroniser les brouillons déjà importés"</label>
+                {move || sync.get().then(||view!{<p class="help">"Les champs du brouillon seront remplacés par ceux de la source. Les modifications locales sont protégées. Les traductions absentes de la source restent intactes."</p>})}
                 <div class="row"><button class="btn" disabled=move || !writable || busy.get() || if remote.get(){id.get().trim().parse::<std::num::NonZeroU64>().is_err() || secret.get().trim().is_empty()}else{!ready.get()} on:click=move |_|run(false)>{move || if remote.get(){"Analyser le Space"}else{"Analyser le fichier"}}</button>
                     <span role="status">{move || busy.get().then_some("Traitement en cours…")}</span>
                 </div>
@@ -133,12 +141,15 @@ pub fn Import() -> impl IntoView {
                     }).collect_view()}
                     <h3>{if r.applied {"Import terminé"}else{"3. Simulation"}}</h3>
                     <p data-testid="import-summary">{format!("{} brouillon(s) · {} déjà importé(s) · {} traduction(s) · {} dossier(s) · {} média(s) · {} lien(s) interne(s)",r.stories,r.skipped,r.translations,r.folders,r.assets,r.links)}</p>
+                    {r.updates.into_iter().map(|label|view!{<p>{format!("Mise à jour : {label}")}</p>}).collect_view()}
+                    {r.baselines.into_iter().map(|label|view!{<p>{format!("Brouillon identique : {label}. Utilisé comme référence pour les prochaines synchronisations.")}</p>}).collect_view()}
+                    {r.protected.into_iter().map(|label|view!{<p class="banner banner-warn">{format!("Brouillon protégé : {label}")}</p>}).collect_view()}
                     {r.errors.into_iter().map(|e|view!{<p class="banner banner-error">{e}</p>}).collect_view()}
                     {r.warnings.into_iter().map(|w|view!{<p class="banner banner-warn">{w}</p>}).collect_view()}
                     {if r.applied {view!{<a class="btn" href=format!("/s/{}/contents",slug.get_untracked())>"Voir les contenus"</a>}.into_any()}else{
                         let blocked=r.confirmation.is_none();
                         view!{
-                            <p class="help">"Les contenus existants seront ignorés. Aucun contenu ne sera publié."</p>
+                            <p class="help">{move || if sync.get(){"Les mises à jour créent de nouvelles révisions. Aucun contenu ne sera publié."}else{"Les contenus existants seront ignorés. Aucun contenu ne sera publié."}}</p>
                             <div class="row">{move || if edited.get() {
                                 view!{<button class="btn" disabled=move || busy.get() on:click=move |_|run(false)>"Relancer la simulation"</button>}.into_any()
                             }else{

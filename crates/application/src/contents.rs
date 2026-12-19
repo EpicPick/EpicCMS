@@ -675,6 +675,28 @@ pub async fn save_revision(
     id: Uuid,
     req: SaveRevisionRequest,
 ) -> AppResult<SaveRevisionResult> {
+    save_revision_inner(app, actor, access, id, req, false).await
+}
+
+pub(crate) async fn save_storyblok_revision(
+    app: &App,
+    actor: &Actor,
+    access: &SpaceAccess,
+    id: Uuid,
+    req: SaveRevisionRequest,
+) -> AppResult<SaveRevisionResult> {
+    access.require(Scope::ImportWrite)?;
+    save_revision_inner(app, actor, access, id, req, true).await
+}
+
+async fn save_revision_inner(
+    app: &App,
+    actor: &Actor,
+    access: &SpaceAccess,
+    id: Uuid,
+    req: SaveRevisionRequest,
+    storyblok: bool,
+) -> AppResult<SaveRevisionResult> {
     access.require(Scope::ContentWrite)?;
     if req.operations.iter().any(|o| o.is_destructive()) {
         access.require(Scope::ContentDestructive)?;
@@ -773,25 +795,40 @@ pub async fn save_revision(
         created_blocks,
         document: next.clone(),
     };
-    if req.dry_run || !changed {
+    if req.dry_run || (!changed && !storyblok) {
         tx.rollback().await?;
         return Ok(result);
     }
-    let written = write_revision(
-        &mut tx,
-        app,
-        actor,
-        access,
-        id,
-        &loc,
-        &next,
-        req.message.as_deref(),
-        true,
-    )
-    .await?;
+    if changed {
+        let written = write_revision(
+            &mut tx,
+            app,
+            actor,
+            access,
+            id,
+            &loc,
+            &next,
+            req.message.as_deref(),
+            true,
+        )
+        .await?;
+        result.version = written.revision_number;
+        result.revision_id = Some(written.revision_id);
+    }
+    if storyblok {
+        sqlx::query("UPDATE content_locales SET storyblok_revision_id=draft_revision_id WHERE space_id=$1 AND item_id=$2 AND locale=$3")
+            .bind(access.id()).bind(id).bind(&locale).execute(&mut *tx).await?;
+        audit::record(
+            &mut *tx,
+            actor,
+            Some(access.id()),
+            "storyblok.synced",
+            Some(("content", id)),
+            json!({"locale":locale,"version":result.version}),
+        )
+        .await?;
+    }
     tx.commit().await?;
-    result.version = written.revision_number;
-    result.revision_id = Some(written.revision_id);
     idempotency::store(app, access.id(), actor, idem_key.as_deref(), &req, &result).await?;
     Ok(result)
 }

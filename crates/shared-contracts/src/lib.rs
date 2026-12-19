@@ -911,6 +911,12 @@ pub struct ImportReport {
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct StoryblokReport {
+    #[serde(default)]
+    pub updates: Vec<String>,
+    #[serde(default)]
+    pub protected: Vec<String>,
+    #[serde(default)]
+    pub baselines: Vec<String>,
     pub applied: bool,
     pub confirmation: Option<String>,
     pub mapping: BTreeMap<String, String>,

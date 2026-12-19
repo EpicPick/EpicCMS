@@ -1220,6 +1220,8 @@ struct ImportQuery {
 #[derive(Deserialize)]
 struct StoryblokQuery {
     mapping: Option<String>,
+    #[serde(default)]
+    sync: bool,
 }
 
 async fn import_storyblok_remote(
@@ -1275,7 +1277,16 @@ async fn storyblok_source(
         .get("x-import-confirm")
         .and_then(|v| v.to_str().ok());
     Ok(Json(
-        exchange::storyblok::import(&s.app, &auth.actor, &access, input, mapping, confirm).await?,
+        exchange::storyblok::import(
+            &s.app,
+            &auth.actor,
+            &access,
+            input,
+            mapping,
+            q.sync,
+            confirm,
+        )
+        .await?,
     ))
 }
 

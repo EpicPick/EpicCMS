@@ -60,4 +60,20 @@ test('Storyblok : simulation, correspondances, création et réimport', async ({
   await analyze.click();
   await expect(page.getByTestId('import-summary')).toContainText('2 déjà importé(s)');
   await expect(apply).toBeDisabled();
+  data.stories[0].content.title='Titre synchronisé';
+  await page.getByLabel('Export Storyblok').setInputFiles({
+    name:'changed.json', mimeType:'application/json', buffer:Buffer.from(JSON.stringify(data))
+  });
+  const sync=page.getByLabel('Synchroniser les brouillons déjà importés');
+  await expect(sync).not.toBeChecked();
+  await sync.check();
+  await analyze.click();
+  await page.getByLabel('Clé cible pour landing').fill('landing_' + suffix);
+  await page.getByRole('button',{name:'Relancer la simulation'}).click();
+  await expect(page.getByText('Mise à jour : /visite/atelier-'+suffix+' [fr-FR]')).toBeVisible();
+  await apply.click();
+  await expect(page.getByText('Import terminé')).toBeVisible();
+  await analyze.click();
+  await expect(page.getByTestId('import-summary')).toContainText('2 déjà importé(s)');
+  await expect(apply).toBeDisabled();
 });

@@ -712,6 +712,7 @@ paths:
       summary: Read a Storyblok space and simulate or confirm a draft import
       x-required-scope: "import:write"
       parameters:
+        - {name: sync, in: query, description: Update previously imported drafts without local edits, schema: {type: boolean, default: false}}
         - {name: space, in: path, required: true, schema: {type: string}}
         - {name: mapping, in: query, description: JSON object mapping source component names to target keys, schema: {type: string}}
         - {name: X-Import-Confirm, in: header, description: Confirmation returned by a successful simulation, schema: {type: string}}
@@ -736,6 +737,7 @@ paths:
       summary: Simulate an offline Storyblok import, or apply the same file and mapping with X-Import-Confirm
       x-required-scope: "import:write"
       parameters:
+        - {name: sync, in: query, description: Update previously imported drafts without local edits, schema: {type: boolean, default: false}}
         - {name: space, in: path, required: true, schema: {type: string}}
         - {name: mapping, in: query, description: JSON object mapping source component names to target keys, schema: {type: string}}
         - {name: X-Import-Confirm, in: header, description: Confirmation returned by a successful simulation, schema: {type: string}}
@@ -758,6 +760,9 @@ paths:
                   confirmation: {type: [string, "null"]}
                   mapping: {type: object, additionalProperties: {type: string}}
                   newComponents: {type: array, items: {type: string}}
+                  updates: {type: array, items: {type: string}}
+                  protected: {type: array, items: {type: string}}
+                  baselines: {type: array, items: {type: string}}
                   errors: {type: array, items: {type: string}}
                   warnings: {type: array, items: {type: string}}
                   stories: {type: integer}

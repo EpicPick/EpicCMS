@@ -21,14 +21,121 @@ fn archive(data: &Value, filename: &str) -> Vec<u8> {
 }
 
 async fn upload(session: &Session, data: &[u8], confirm: Option<&str>) -> reqwest::Response {
+    send_import(session, data, confirm, false).await
+}
+async fn send_import(
+    session: &Session,
+    data: &[u8],
+    confirm: Option<&str>,
+    sync: bool,
+) -> reqwest::Response {
     let mut req = session
         .client
-        .post(format!("{}{ROUTE}", session.base))
+        .post(format!("{}{ROUTE}?sync={sync}", session.base))
         .header("x-csrf-token", &session.csrf);
     if let Some(value) = confirm {
         req = req.header("x-import-confirm", value);
     }
     req.body(data.to_owned()).send().await.unwrap()
+}
+
+#[sqlx::test(migrator = "epiccms_persistence::MIGRATOR")]
+async fn sync_protects_local_edits_and_public_revision(pool: sqlx::PgPool) {
+    let env = start(pool).await;
+    env.space("alpha", None).await;
+    let token = env.token("alpha", "delivery", &[]).await;
+    let session = &env.admin;
+    let mut data: Value = serde_json::from_str(SOURCE).unwrap();
+    data["stories"][0]["content"]["body"][0]["_uid"] = Value::Null;
+    data["stories"][0]["content"]["next"] = Value::Null;
+    let english = data["stories"].as_array_mut().unwrap().pop().unwrap();
+    data["stories"].as_array_mut().unwrap().pop();
+    let initial = serde_json::to_vec(&data).unwrap();
+    let dry: Value = upload(session, &initial, None).await.json().await.unwrap();
+    let result: Value = upload(session, &initial, dry["confirmation"].as_str())
+        .await
+        .json()
+        .await
+        .unwrap();
+    assert_eq!(result["applied"], true, "{result}");
+    let items = session.json("/api/v1/spaces/alpha/contents").await;
+    let id = items["data"][0]["id"].as_str().unwrap();
+    let path = format!("/api/v1/spaces/alpha/contents/{id}");
+    let before = session.json(&path).await;
+    env.publish("alpha", id, 2).await;
+    let same: Value = send_import(session, &initial, None, true)
+        .await
+        .json()
+        .await
+        .unwrap();
+    assert!(same["confirmation"].is_null(), "{same}");
+    data["stories"][0]["content"]["title"] = json!("Source 2");
+    data["stories"].as_array_mut().unwrap().push(english);
+    let bytes = serde_json::to_vec(&data).unwrap();
+    let skip: Value = upload(session, &bytes, None).await.json().await.unwrap();
+    assert!(skip["confirmation"].is_null());
+    let dry: Value = send_import(session, &bytes, None, true)
+        .await
+        .json()
+        .await
+        .unwrap();
+    assert_eq!(dry["updates"], json!(["/visite/atelier [fr-FR]"]), "{dry}");
+    assert_eq!(dry["translations"], 1);
+    let confirmed = send_import(session, &bytes, dry["confirmation"].as_str(), true).await;
+    assert_eq!(
+        confirmed.status(),
+        StatusCode::OK,
+        "{}",
+        confirmed.text().await.unwrap()
+    );
+    let page = session.json(&path).await;
+    assert_eq!(page["version"], 3);
+    assert_eq!(page["document"]["fields"]["title"], "Source 2");
+    assert_eq!(
+        page["document"]["fields"]["body"][0]["id"],
+        before["document"]["fields"]["body"][0]["id"]
+    );
+    assert_eq!(
+        session.json(&format!("{path}?locale=en-GB")).await["document"]["fields"]["title"],
+        "The workshop"
+    );
+    let (status, public) = env
+        .delivery(&token, "/delivery/v1/alpha/content?slug=/visite/atelier")
+        .await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(public["data"]["content"]["title"], "L’atelier");
+    let again: Value = send_import(session, &bytes, None, true)
+        .await
+        .json()
+        .await
+        .unwrap();
+    assert!(again["confirmation"].is_null(), "{again}");
+    data["stories"][0]["content"]["title"] = json!("Source 3");
+    let bytes = serde_json::to_vec(&data).unwrap();
+    let dry: Value = send_import(session, &bytes, None, true)
+        .await
+        .json()
+        .await
+        .unwrap();
+    assert!(dry["confirmation"].is_string());
+    session.ok(reqwest::Method::POST,&format!("{path}/revisions"),json!({"expectedVersion":3,"message":"Import Storyblok","operations":[{"op":"set_field","field":"title","value":"Local"}]})).await;
+    assert_eq!(
+        send_import(session, &bytes, dry["confirmation"].as_str(), true)
+            .await
+            .status(),
+        StatusCode::CONFLICT
+    );
+    let blocked: Value = send_import(session, &bytes, None, true)
+        .await
+        .json()
+        .await
+        .unwrap();
+    assert!(blocked["confirmation"].is_null());
+    assert_eq!(blocked["protected"].as_array().unwrap().len(), 1);
+    assert_eq!(
+        session.json(&path).await["document"]["fields"]["title"],
+        "Local"
+    );
 }
 
 #[sqlx::test(migrator = "epiccms_persistence::MIGRATOR")]
