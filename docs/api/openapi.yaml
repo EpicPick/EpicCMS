@@ -1,3 +1,602 @@
 openapi: 3.1.0
-info: {title: EpicCMS, version: 0.1.0}
-paths: {}
+info:
+  title: EpicCMS API
+  version: 1.0.0
+  description: |
+    Management API (/api/v1, session cookie + X-CSRF-Token, or Bearer management token),
+    Content Delivery API (/delivery/v1, delivery token, published content only),
+    Preview API (/preview/v1, short-lived preview token, drafts) and MCP (/mcp).
+    Errors use RFC 9457 Problem Details (application/problem+json) with requestId.
+    Lists are cursor-paginated ({data, nextCursor}). Write endpoints of drafts require
+    expectedVersion (or If-Match) and answer 409/412 on conflicts.
+servers:
+  - url: http://localhost:8080
+components:
+  securitySchemes:
+    session: {type: apiKey, in: cookie, name: epiccms_session}
+    bearer: {type: http, scheme: bearer}
+  schemas:
+    Problem:
+      type: object
+      properties: {type: {type: string}, title: {type: string}, status: {type: integer}, detail: {type: string}, requestId: {type: string}, errors: {type: array, items: {type: object}}, currentVersion: {type: integer}}
+  responses:
+    Problem:
+      description: Problem Details
+      content: {application/problem+json: {schema: {$ref: "#/components/schemas/Problem"}}}
+security: [{session: []}, {bearer: []}]
+paths:
+  /api/v1/openapi.yaml:
+    get:
+      summary: "GET /openapi.yaml"
+      x-required-scope: "public"
+      responses: {"200": {description: OK}, "4XX": {$ref: "#/components/responses/Problem"}}
+  /api/v1/auth/login:
+    post:
+      summary: "POST /auth/login"
+      x-required-scope: "public"
+      requestBody: {content: {application/json: {schema: {type: object}}}}
+      responses: {"200": {description: OK}, "4XX": {$ref: "#/components/responses/Problem"}}
+  /api/v1/auth/logout:
+    post:
+      summary: "POST /auth/logout"
+      x-required-scope: "session"
+      requestBody: {content: {application/json: {schema: {type: object}}}}
+      responses: {"200": {description: OK}, "4XX": {$ref: "#/components/responses/Problem"}}
+  /api/v1/auth/session:
+    get:
+      summary: "GET /auth/session"
+      x-required-scope: "session"
+      responses: {"200": {description: OK}, "4XX": {$ref: "#/components/responses/Problem"}}
+  /api/v1/auth/password:
+    post:
+      summary: "POST /auth/password"
+      x-required-scope: "session"
+      requestBody: {content: {application/json: {schema: {type: object}}}}
+      responses: {"200": {description: OK}, "4XX": {$ref: "#/components/responses/Problem"}}
+  /api/v1/users:
+    post:
+      summary: "POST /users"
+      x-required-scope: "authenticated"
+      requestBody: {content: {application/json: {schema: {type: object}}}}
+      responses: {"200": {description: OK}, "4XX": {$ref: "#/components/responses/Problem"}}
+  /api/v1/spaces:
+    get:
+      summary: "GET /spaces"
+      x-required-scope: "spaces:read"
+      responses: {"200": {description: OK}, "4XX": {$ref: "#/components/responses/Problem"}}
+    post:
+      summary: "POST /spaces"
+      x-required-scope: "authenticated"
+      requestBody: {content: {application/json: {schema: {type: object}}}}
+      responses: {"200": {description: OK}, "4XX": {$ref: "#/components/responses/Problem"}}
+  /api/v1/spaces/{space}:
+    get:
+      summary: "GET /spaces/{space}"
+      x-required-scope: "spaces:read"
+      parameters:
+        - {name: space, in: path, required: true, schema: {type: string}}
+      responses: {"200": {description: OK}, "4XX": {$ref: "#/components/responses/Problem"}}
+    patch:
+      summary: "PATCH /spaces/{space}"
+      x-required-scope: "authenticated"
+      parameters:
+        - {name: space, in: path, required: true, schema: {type: string}}
+      requestBody: {content: {application/json: {schema: {type: object}}}}
+      responses: {"200": {description: OK}, "4XX": {$ref: "#/components/responses/Problem"}}
+  /api/v1/spaces/{space}/dashboard:
+    get:
+      summary: "GET /spaces/{space}/dashboard"
+      x-required-scope: "content:read"
+      parameters:
+        - {name: space, in: path, required: true, schema: {type: string}}
+      responses: {"200": {description: OK}, "4XX": {$ref: "#/components/responses/Problem"}}
+  /api/v1/spaces/{space}/members:
+    get:
+      summary: "GET /spaces/{space}/members"
+      x-required-scope: "members:read"
+      parameters:
+        - {name: space, in: path, required: true, schema: {type: string}}
+      responses: {"200": {description: OK}, "4XX": {$ref: "#/components/responses/Problem"}}
+    post:
+      summary: "POST /spaces/{space}/members"
+      x-required-scope: "members:write"
+      parameters:
+        - {name: space, in: path, required: true, schema: {type: string}}
+      requestBody: {content: {application/json: {schema: {type: object}}}}
+      responses: {"200": {description: OK}, "4XX": {$ref: "#/components/responses/Problem"}}
+  /api/v1/spaces/{space}/members/{user}:
+    delete:
+      summary: "DELETE /spaces/{space}/members/{user}"
+      x-required-scope: "members:write"
+      parameters:
+        - {name: space, in: path, required: true, schema: {type: string}}
+        - {name: user, in: path, required: true, schema: {type: string}}
+      responses: {"200": {description: OK}, "4XX": {$ref: "#/components/responses/Problem"}}
+  /api/v1/spaces/{space}/tokens:
+    get:
+      summary: "GET /spaces/{space}/tokens"
+      x-required-scope: "settings:write"
+      parameters:
+        - {name: space, in: path, required: true, schema: {type: string}}
+      responses: {"200": {description: OK}, "4XX": {$ref: "#/components/responses/Problem"}}
+    post:
+      summary: "POST /spaces/{space}/tokens"
+      x-required-scope: "settings:write"
+      parameters:
+        - {name: space, in: path, required: true, schema: {type: string}}
+      requestBody: {content: {application/json: {schema: {type: object}}}}
+      responses: {"200": {description: OK}, "4XX": {$ref: "#/components/responses/Problem"}}
+  /api/v1/spaces/{space}/tokens/{id}:
+    delete:
+      summary: "DELETE /spaces/{space}/tokens/{id}"
+      x-required-scope: "settings:write"
+      parameters:
+        - {name: space, in: path, required: true, schema: {type: string}}
+        - {name: id, in: path, required: true, schema: {type: string}}
+      responses: {"200": {description: OK}, "4XX": {$ref: "#/components/responses/Problem"}}
+  /api/v1/spaces/{space}/components:
+    get:
+      summary: "GET /spaces/{space}/components"
+      x-required-scope: "schemas:read"
+      parameters:
+        - {name: space, in: path, required: true, schema: {type: string}}
+      responses: {"200": {description: OK}, "4XX": {$ref: "#/components/responses/Problem"}}
+    post:
+      summary: "POST /spaces/{space}/components"
+      x-required-scope: "schemas:write"
+      parameters:
+        - {name: space, in: path, required: true, schema: {type: string}}
+      requestBody: {content: {application/json: {schema: {type: object}}}}
+      responses: {"200": {description: OK}, "4XX": {$ref: "#/components/responses/Problem"}}
+  /api/v1/spaces/{space}/components/{key}:
+    get:
+      summary: "GET /spaces/{space}/components/{key}"
+      x-required-scope: "schemas:read"
+      parameters:
+        - {name: space, in: path, required: true, schema: {type: string}}
+        - {name: key, in: path, required: true, schema: {type: string}}
+      responses: {"200": {description: OK}, "4XX": {$ref: "#/components/responses/Problem"}}
+  /api/v1/spaces/{space}/components/{key}/versions:
+    get:
+      summary: "GET /spaces/{space}/components/{key}/versions"
+      x-required-scope: "schemas:read"
+      parameters:
+        - {name: space, in: path, required: true, schema: {type: string}}
+        - {name: key, in: path, required: true, schema: {type: string}}
+      responses: {"200": {description: OK}, "4XX": {$ref: "#/components/responses/Problem"}}
+    post:
+      summary: "POST /spaces/{space}/components/{key}/versions"
+      x-required-scope: "schemas:write"
+      parameters:
+        - {name: space, in: path, required: true, schema: {type: string}}
+        - {name: key, in: path, required: true, schema: {type: string}}
+      requestBody: {content: {application/json: {schema: {type: object}}}}
+      responses: {"200": {description: OK}, "4XX": {$ref: "#/components/responses/Problem"}}
+  /api/v1/spaces/{space}/components/{key}/migrate:
+    post:
+      summary: "POST /spaces/{space}/components/{key}/migrate"
+      x-required-scope: "schemas:write"
+      parameters:
+        - {name: space, in: path, required: true, schema: {type: string}}
+        - {name: key, in: path, required: true, schema: {type: string}}
+      requestBody: {content: {application/json: {schema: {type: object}}}}
+      responses: {"200": {description: OK}, "4XX": {$ref: "#/components/responses/Problem"}}
+  /api/v1/spaces/{space}/folders:
+    get:
+      summary: "GET /spaces/{space}/folders"
+      x-required-scope: "content:read"
+      parameters:
+        - {name: space, in: path, required: true, schema: {type: string}}
+      responses: {"200": {description: OK}, "4XX": {$ref: "#/components/responses/Problem"}}
+    post:
+      summary: "POST /spaces/{space}/folders"
+      x-required-scope: "content:write"
+      parameters:
+        - {name: space, in: path, required: true, schema: {type: string}}
+      requestBody: {content: {application/json: {schema: {type: object}}}}
+      responses: {"200": {description: OK}, "4XX": {$ref: "#/components/responses/Problem"}}
+  /api/v1/spaces/{space}/folders/{id}:
+    patch:
+      summary: "PATCH /spaces/{space}/folders/{id}"
+      x-required-scope: "content:write"
+      parameters:
+        - {name: space, in: path, required: true, schema: {type: string}}
+        - {name: id, in: path, required: true, schema: {type: string}}
+      requestBody: {content: {application/json: {schema: {type: object}}}}
+      responses: {"200": {description: OK}, "4XX": {$ref: "#/components/responses/Problem"}}
+    delete:
+      summary: "DELETE /spaces/{space}/folders/{id}"
+      x-required-scope: "content:write"
+      parameters:
+        - {name: space, in: path, required: true, schema: {type: string}}
+        - {name: id, in: path, required: true, schema: {type: string}}
+      responses: {"200": {description: OK}, "4XX": {$ref: "#/components/responses/Problem"}}
+  /api/v1/spaces/{space}/contents:
+    get:
+      summary: "GET /spaces/{space}/contents"
+      x-required-scope: "content:read"
+      parameters:
+        - {name: space, in: path, required: true, schema: {type: string}}
+      responses: {"200": {description: OK}, "4XX": {$ref: "#/components/responses/Problem"}}
+    post:
+      summary: "POST /spaces/{space}/contents"
+      x-required-scope: "content:write"
+      parameters:
+        - {name: space, in: path, required: true, schema: {type: string}}
+      requestBody: {content: {application/json: {schema: {type: object}}}}
+      responses: {"200": {description: OK}, "4XX": {$ref: "#/components/responses/Problem"}}
+  /api/v1/spaces/{space}/contents/{id}:
+    get:
+      summary: "GET /spaces/{space}/contents/{id}"
+      x-required-scope: "content:read"
+      parameters:
+        - {name: space, in: path, required: true, schema: {type: string}}
+        - {name: id, in: path, required: true, schema: {type: string}}
+      responses: {"200": {description: OK}, "4XX": {$ref: "#/components/responses/Problem"}}
+    patch:
+      summary: "PATCH /spaces/{space}/contents/{id}"
+      x-required-scope: "content:write"
+      parameters:
+        - {name: space, in: path, required: true, schema: {type: string}}
+        - {name: id, in: path, required: true, schema: {type: string}}
+      requestBody: {content: {application/json: {schema: {type: object}}}}
+      responses: {"200": {description: OK}, "4XX": {$ref: "#/components/responses/Problem"}}
+  /api/v1/spaces/{space}/contents/{id}/revisions:
+    get:
+      summary: "GET /spaces/{space}/contents/{id}/revisions"
+      x-required-scope: "content:read"
+      parameters:
+        - {name: space, in: path, required: true, schema: {type: string}}
+        - {name: id, in: path, required: true, schema: {type: string}}
+      responses: {"200": {description: OK}, "4XX": {$ref: "#/components/responses/Problem"}}
+    post:
+      summary: "POST /spaces/{space}/contents/{id}/revisions"
+      x-required-scope: "content:write"
+      parameters:
+        - {name: space, in: path, required: true, schema: {type: string}}
+        - {name: id, in: path, required: true, schema: {type: string}}
+      requestBody: {content: {application/json: {schema: {type: object}}}}
+      responses: {"200": {description: OK}, "4XX": {$ref: "#/components/responses/Problem"}}
+  /api/v1/spaces/{space}/contents/{id}/revisions/{n}:
+    get:
+      summary: "GET /spaces/{space}/contents/{id}/revisions/{n}"
+      x-required-scope: "content:read"
+      parameters:
+        - {name: space, in: path, required: true, schema: {type: string}}
+        - {name: id, in: path, required: true, schema: {type: string}}
+        - {name: n, in: path, required: true, schema: {type: string}}
+      responses: {"200": {description: OK}, "4XX": {$ref: "#/components/responses/Problem"}}
+  /api/v1/spaces/{space}/contents/{id}/compare:
+    get:
+      summary: "GET /spaces/{space}/contents/{id}/compare"
+      x-required-scope: "content:read"
+      parameters:
+        - {name: space, in: path, required: true, schema: {type: string}}
+        - {name: id, in: path, required: true, schema: {type: string}}
+      responses: {"200": {description: OK}, "4XX": {$ref: "#/components/responses/Problem"}}
+  /api/v1/spaces/{space}/contents/{id}/publish:
+    post:
+      summary: "POST /spaces/{space}/contents/{id}/publish"
+      x-required-scope: "content:publish"
+      parameters:
+        - {name: space, in: path, required: true, schema: {type: string}}
+        - {name: id, in: path, required: true, schema: {type: string}}
+      requestBody: {content: {application/json: {schema: {type: object}}}}
+      responses: {"200": {description: OK}, "4XX": {$ref: "#/components/responses/Problem"}}
+  /api/v1/spaces/{space}/contents/{id}/unpublish:
+    post:
+      summary: "POST /spaces/{space}/contents/{id}/unpublish"
+      x-required-scope: "content:publish (humans only)"
+      parameters:
+        - {name: space, in: path, required: true, schema: {type: string}}
+        - {name: id, in: path, required: true, schema: {type: string}}
+      requestBody: {content: {application/json: {schema: {type: object}}}}
+      responses: {"200": {description: OK}, "4XX": {$ref: "#/components/responses/Problem"}}
+  /api/v1/spaces/{space}/contents/{id}/restore:
+    post:
+      summary: "POST /spaces/{space}/contents/{id}/restore"
+      x-required-scope: "content:write"
+      parameters:
+        - {name: space, in: path, required: true, schema: {type: string}}
+        - {name: id, in: path, required: true, schema: {type: string}}
+      requestBody: {content: {application/json: {schema: {type: object}}}}
+      responses: {"200": {description: OK}, "4XX": {$ref: "#/components/responses/Problem"}}
+  /api/v1/spaces/{space}/contents/{id}/translations:
+    post:
+      summary: "POST /spaces/{space}/contents/{id}/translations"
+      x-required-scope: "content:write"
+      parameters:
+        - {name: space, in: path, required: true, schema: {type: string}}
+        - {name: id, in: path, required: true, schema: {type: string}}
+      requestBody: {content: {application/json: {schema: {type: object}}}}
+      responses: {"200": {description: OK}, "4XX": {$ref: "#/components/responses/Problem"}}
+  /api/v1/spaces/{space}/contents/{id}/validate:
+    post:
+      summary: "POST /spaces/{space}/contents/{id}/validate"
+      x-required-scope: "content:write"
+      parameters:
+        - {name: space, in: path, required: true, schema: {type: string}}
+        - {name: id, in: path, required: true, schema: {type: string}}
+      requestBody: {content: {application/json: {schema: {type: object}}}}
+      responses: {"200": {description: OK}, "4XX": {$ref: "#/components/responses/Problem"}}
+  /api/v1/spaces/{space}/assets:
+    get:
+      summary: "GET /spaces/{space}/assets"
+      x-required-scope: "assets:read"
+      parameters:
+        - {name: space, in: path, required: true, schema: {type: string}}
+      responses: {"200": {description: OK}, "4XX": {$ref: "#/components/responses/Problem"}}
+  /api/v1/spaces/{space}/assets/uploads:
+    post:
+      summary: "POST /spaces/{space}/assets/uploads"
+      x-required-scope: "assets:write"
+      parameters:
+        - {name: space, in: path, required: true, schema: {type: string}}
+      requestBody: {content: {application/json: {schema: {type: object}}}}
+      responses: {"200": {description: OK}, "4XX": {$ref: "#/components/responses/Problem"}}
+  /api/v1/spaces/{space}/assets/{id}:
+    get:
+      summary: "GET /spaces/{space}/assets/{id}"
+      x-required-scope: "assets:read"
+      parameters:
+        - {name: space, in: path, required: true, schema: {type: string}}
+        - {name: id, in: path, required: true, schema: {type: string}}
+      responses: {"200": {description: OK}, "4XX": {$ref: "#/components/responses/Problem"}}
+    patch:
+      summary: "PATCH /spaces/{space}/assets/{id}"
+      x-required-scope: "assets:write"
+      parameters:
+        - {name: space, in: path, required: true, schema: {type: string}}
+        - {name: id, in: path, required: true, schema: {type: string}}
+      requestBody: {content: {application/json: {schema: {type: object}}}}
+      responses: {"200": {description: OK}, "4XX": {$ref: "#/components/responses/Problem"}}
+    delete:
+      summary: "DELETE /spaces/{space}/assets/{id}"
+      x-required-scope: "assets:write"
+      parameters:
+        - {name: space, in: path, required: true, schema: {type: string}}
+        - {name: id, in: path, required: true, schema: {type: string}}
+      responses: {"200": {description: OK}, "4XX": {$ref: "#/components/responses/Problem"}}
+  /api/v1/spaces/{space}/assets/{id}/content:
+    put:
+      summary: "PUT /spaces/{space}/assets/{id}/content"
+      x-required-scope: "one-time upload ticket (X-Upload-Token)"
+      parameters:
+        - {name: space, in: path, required: true, schema: {type: string}}
+        - {name: id, in: path, required: true, schema: {type: string}}
+      requestBody: {content: {application/json: {schema: {type: object}}}}
+      responses: {"200": {description: OK}, "4XX": {$ref: "#/components/responses/Problem"}}
+  /api/v1/spaces/{space}/assets/{id}/complete:
+    post:
+      summary: "POST /spaces/{space}/assets/{id}/complete"
+      x-required-scope: "assets:write"
+      parameters:
+        - {name: space, in: path, required: true, schema: {type: string}}
+        - {name: id, in: path, required: true, schema: {type: string}}
+      requestBody: {content: {application/json: {schema: {type: object}}}}
+      responses: {"200": {description: OK}, "4XX": {$ref: "#/components/responses/Problem"}}
+  /api/v1/spaces/{space}/assets/{id}/usage:
+    get:
+      summary: "GET /spaces/{space}/assets/{id}/usage"
+      x-required-scope: "assets:read"
+      parameters:
+        - {name: space, in: path, required: true, schema: {type: string}}
+        - {name: id, in: path, required: true, schema: {type: string}}
+      responses: {"200": {description: OK}, "4XX": {$ref: "#/components/responses/Problem"}}
+  /api/v1/spaces/{space}/asset-folders:
+    get:
+      summary: "GET /spaces/{space}/asset-folders"
+      x-required-scope: "assets:read"
+      parameters:
+        - {name: space, in: path, required: true, schema: {type: string}}
+      responses: {"200": {description: OK}, "4XX": {$ref: "#/components/responses/Problem"}}
+    post:
+      summary: "POST /spaces/{space}/asset-folders"
+      x-required-scope: "assets:write"
+      parameters:
+        - {name: space, in: path, required: true, schema: {type: string}}
+      requestBody: {content: {application/json: {schema: {type: object}}}}
+      responses: {"200": {description: OK}, "4XX": {$ref: "#/components/responses/Problem"}}
+  /api/v1/spaces/{space}/preview-sessions:
+    post:
+      summary: "POST /spaces/{space}/preview-sessions"
+      x-required-scope: "preview:read"
+      parameters:
+        - {name: space, in: path, required: true, schema: {type: string}}
+      requestBody: {content: {application/json: {schema: {type: object}}}}
+      responses: {"200": {description: OK}, "4XX": {$ref: "#/components/responses/Problem"}}
+  /api/v1/spaces/{space}/webhooks:
+    get:
+      summary: "GET /spaces/{space}/webhooks"
+      x-required-scope: "settings:write"
+      parameters:
+        - {name: space, in: path, required: true, schema: {type: string}}
+      responses: {"200": {description: OK}, "4XX": {$ref: "#/components/responses/Problem"}}
+    post:
+      summary: "POST /spaces/{space}/webhooks"
+      x-required-scope: "settings:write"
+      parameters:
+        - {name: space, in: path, required: true, schema: {type: string}}
+      requestBody: {content: {application/json: {schema: {type: object}}}}
+      responses: {"200": {description: OK}, "4XX": {$ref: "#/components/responses/Problem"}}
+  /api/v1/spaces/{space}/webhooks/{id}:
+    patch:
+      summary: "PATCH /spaces/{space}/webhooks/{id}"
+      x-required-scope: "settings:write"
+      parameters:
+        - {name: space, in: path, required: true, schema: {type: string}}
+        - {name: id, in: path, required: true, schema: {type: string}}
+      requestBody: {content: {application/json: {schema: {type: object}}}}
+      responses: {"200": {description: OK}, "4XX": {$ref: "#/components/responses/Problem"}}
+    delete:
+      summary: "DELETE /spaces/{space}/webhooks/{id}"
+      x-required-scope: "settings:write"
+      parameters:
+        - {name: space, in: path, required: true, schema: {type: string}}
+        - {name: id, in: path, required: true, schema: {type: string}}
+      responses: {"200": {description: OK}, "4XX": {$ref: "#/components/responses/Problem"}}
+  /api/v1/spaces/{space}/webhooks/{id}/rotate:
+    post:
+      summary: "POST /spaces/{space}/webhooks/{id}/rotate"
+      x-required-scope: "settings:write"
+      parameters:
+        - {name: space, in: path, required: true, schema: {type: string}}
+        - {name: id, in: path, required: true, schema: {type: string}}
+      requestBody: {content: {application/json: {schema: {type: object}}}}
+      responses: {"200": {description: OK}, "4XX": {$ref: "#/components/responses/Problem"}}
+  /api/v1/spaces/{space}/webhooks/{id}/deliveries:
+    get:
+      summary: "GET /spaces/{space}/webhooks/{id}/deliveries"
+      x-required-scope: "settings:write"
+      parameters:
+        - {name: space, in: path, required: true, schema: {type: string}}
+        - {name: id, in: path, required: true, schema: {type: string}}
+      responses: {"200": {description: OK}, "4XX": {$ref: "#/components/responses/Problem"}}
+  /api/v1/spaces/{space}/webhook-deliveries/{id}/retry:
+    post:
+      summary: "POST /spaces/{space}/webhook-deliveries/{id}/retry"
+      x-required-scope: "authenticated"
+      parameters:
+        - {name: space, in: path, required: true, schema: {type: string}}
+        - {name: id, in: path, required: true, schema: {type: string}}
+      requestBody: {content: {application/json: {schema: {type: object}}}}
+      responses: {"200": {description: OK}, "4XX": {$ref: "#/components/responses/Problem"}}
+  /api/v1/spaces/{space}/audit:
+    get:
+      summary: "GET /spaces/{space}/audit"
+      x-required-scope: "audit:read"
+      parameters:
+        - {name: space, in: path, required: true, schema: {type: string}}
+      responses: {"200": {description: OK}, "4XX": {$ref: "#/components/responses/Problem"}}
+  /api/v1/spaces/{space}/publication-requests:
+    get:
+      summary: "GET /spaces/{space}/publication-requests"
+      x-required-scope: "content:read"
+      parameters:
+        - {name: space, in: path, required: true, schema: {type: string}}
+      responses: {"200": {description: OK}, "4XX": {$ref: "#/components/responses/Problem"}}
+    post:
+      summary: "POST /spaces/{space}/publication-requests"
+      x-required-scope: "content:write"
+      parameters:
+        - {name: space, in: path, required: true, schema: {type: string}}
+      requestBody: {content: {application/json: {schema: {type: object}}}}
+      responses: {"200": {description: OK}, "4XX": {$ref: "#/components/responses/Problem"}}
+  /api/v1/spaces/{space}/publication-requests/{id}/decision:
+    post:
+      summary: "POST /spaces/{space}/publication-requests/{id}/decision"
+      x-required-scope: "content:write"
+      parameters:
+        - {name: space, in: path, required: true, schema: {type: string}}
+        - {name: id, in: path, required: true, schema: {type: string}}
+      requestBody: {content: {application/json: {schema: {type: object}}}}
+      responses: {"200": {description: OK}, "4XX": {$ref: "#/components/responses/Problem"}}
+  /api/v1/spaces/{space}/redirects:
+    get:
+      summary: "GET /spaces/{space}/redirects"
+      x-required-scope: "content:read"
+      parameters:
+        - {name: space, in: path, required: true, schema: {type: string}}
+      responses: {"200": {description: OK}, "4XX": {$ref: "#/components/responses/Problem"}}
+    post:
+      summary: "POST /spaces/{space}/redirects"
+      x-required-scope: "content:write"
+      parameters:
+        - {name: space, in: path, required: true, schema: {type: string}}
+      requestBody: {content: {application/json: {schema: {type: object}}}}
+      responses: {"200": {description: OK}, "4XX": {$ref: "#/components/responses/Problem"}}
+  /api/v1/spaces/{space}/redirects/{id}:
+    delete:
+      summary: "DELETE /spaces/{space}/redirects/{id}"
+      x-required-scope: "content:write"
+      parameters:
+        - {name: space, in: path, required: true, schema: {type: string}}
+        - {name: id, in: path, required: true, schema: {type: string}}
+      responses: {"200": {description: OK}, "4XX": {$ref: "#/components/responses/Problem"}}
+  /api/v1/spaces/{space}/export:
+    get:
+      summary: "GET /spaces/{space}/export"
+      x-required-scope: "export:read"
+      parameters:
+        - {name: space, in: path, required: true, schema: {type: string}}
+      responses: {"200": {description: OK}, "4XX": {$ref: "#/components/responses/Problem"}}
+  /api/v1/spaces/{space}/import:
+    post:
+      summary: "POST /spaces/{space}/import"
+      x-required-scope: "import:write"
+      parameters:
+        - {name: space, in: path, required: true, schema: {type: string}}
+      requestBody: {content: {application/json: {schema: {type: object}}}}
+      responses: {"200": {description: OK}, "4XX": {$ref: "#/components/responses/Problem"}}
+  /delivery/v1/{space}/content:
+    get:
+      summary: "Published content by slug (?slug, locale, fallback=none|chain, resolve=0..2). ETag/304."
+      security: [{bearer: []}]
+      parameters:
+        - {name: space, in: path, required: true, schema: {type: string}}
+      responses: {"200": {description: OK}, "304": {description: Not modified}, "4XX": {$ref: "#/components/responses/Problem"}}
+  /delivery/v1/{space}/contents:
+    get:
+      summary: "Published list (?type, locale, path, cursor, limit)."
+      security: [{bearer: []}]
+      parameters:
+        - {name: space, in: path, required: true, schema: {type: string}}
+      responses: {"200": {description: OK}, "304": {description: Not modified}, "4XX": {$ref: "#/components/responses/Problem"}}
+  /delivery/v1/{space}/contents/{id}:
+    get:
+      summary: "Published content by id."
+      security: [{bearer: []}]
+      parameters:
+        - {name: space, in: path, required: true, schema: {type: string}}
+        - {name: id, in: path, required: true, schema: {type: string}}
+      responses: {"200": {description: OK}, "304": {description: Not modified}, "4XX": {$ref: "#/components/responses/Problem"}}
+  /delivery/v1/{space}/sitemap:
+    get:
+      summary: "Sitemap data (paths, locales, alternates)."
+      security: [{bearer: []}]
+      parameters:
+        - {name: space, in: path, required: true, schema: {type: string}}
+      responses: {"200": {description: OK}, "304": {description: Not modified}, "4XX": {$ref: "#/components/responses/Problem"}}
+  /delivery/v1/{space}/redirects:
+    get:
+      summary: "Redirect rules."
+      security: [{bearer: []}]
+      parameters:
+        - {name: space, in: path, required: true, schema: {type: string}}
+      responses: {"200": {description: OK}, "304": {description: Not modified}, "4XX": {$ref: "#/components/responses/Problem"}}
+  /delivery/v1/{space}/assets/{id}:
+    get:
+      summary: "Asset bytes: public only if referenced by published content, or signed (?exp&sig)."
+      security: [{bearer: []}]
+      parameters:
+        - {name: space, in: path, required: true, schema: {type: string}}
+        - {name: id, in: path, required: true, schema: {type: string}}
+      responses: {"200": {description: OK}, "304": {description: Not modified}, "4XX": {$ref: "#/components/responses/Problem"}}
+  /delivery/v1/{space}/assets/{id}/{filename}:
+    get:
+      summary: "Same, with a readable file name."
+      security: [{bearer: []}]
+      parameters:
+        - {name: space, in: path, required: true, schema: {type: string}}
+        - {name: id, in: path, required: true, schema: {type: string}}
+        - {name: filename, in: path, required: true, schema: {type: string}}
+      responses: {"200": {description: OK}, "304": {description: Not modified}, "4XX": {$ref: "#/components/responses/Problem"}}
+  /preview/v1/{space}/contents/{id}:
+    get:
+      summary: "Draft of the preview session content (Bearer preview token, no-store, CORS limited to preview origins)."
+      security: [{bearer: []}]
+      parameters:
+        - {name: space, in: path, required: true, schema: {type: string}}
+        - {name: id, in: path, required: true, schema: {type: string}}
+      responses: {"200": {description: OK}, "304": {description: Not modified}, "4XX": {$ref: "#/components/responses/Problem"}}
+  /mcp:
+    post:
+      summary: "MCP Streamable HTTP endpoint (JSON-RPC). Bearer MCP token."
+      security: [{bearer: []}]
+      responses: {"200": {description: JSON-RPC response}, "401": {$ref: "#/components/responses/Problem"}}
+  /health/live:
+    get: {summary: Liveness, security: [], responses: {"200": {description: OK}}}
+  /health/ready:
+    get: {summary: "Readiness (database, storage, cache)", security: [], responses: {"200": {description: Ready}, "503": {description: Degraded}}}
+  /metrics:
+    get: {summary: "Prometheus metrics (optional bearer EPICCMS_METRICS_TOKEN)", responses: {"200": {description: OK}}}

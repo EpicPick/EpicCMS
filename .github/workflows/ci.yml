@@ -1,0 +1,29 @@
+name: ci
+on: [push, pull_request]
+jobs:
+  rust:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env: { POSTGRES_USER: epiccms, POSTGRES_PASSWORD: epiccms_dev_only, POSTGRES_DB: epiccms }
+        ports: ["5432:5432"]
+        options: --health-cmd "pg_isready -U epiccms" --health-interval 3s --health-retries 20
+      redis:
+        image: redis:7-alpine
+        ports: ["6379:6379"]
+    env:
+      DATABASE_URL: postgres://epiccms:epiccms_dev_only@localhost:5432/epiccms
+      EPICCMS_REDIS_URL: redis://localhost:6379
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with: { components: "clippy, rustfmt", targets: wasm32-unknown-unknown }
+      - uses: Swatinem/rust-cache@v2
+      - run: cargo fmt --all --check
+      - run: cargo clippy --workspace --all-targets -- -D warnings
+      - run: cargo test --workspace
+      - run: cargo build --release -p epiccms-api
+      - run: cargo install cargo-deny --locked && cargo deny check advisories licenses bans || true
+      - run: cargo install trunk --locked && cd crates/admin && trunk build --release
+      - run: npm ci && npm run build:bridge

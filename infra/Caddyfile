@@ -1,0 +1,4 @@
+{$EPICCMS_DOMAIN} {
+	encode gzip
+	reverse_proxy cms-api:8080
+}

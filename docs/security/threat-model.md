@@ -1,0 +1,17 @@
+# Modèle de menaces (synthèse)
+
+| Menace | Mesures | Tests |
+|---|---|---|
+| Fuite inter-espaces / IDOR | `space_id` dans toutes les requêtes, FK composites, 404 sans divulgation, jetons liés à un espace | `crates/api/tests/isolation.rs` |
+| Brouillon exposé | Delivery joint uniquement `published_revision_id` ; Preview = jeton court dédié | `content_lifecycle.rs`, `preview_webhooks.rs` |
+| Élévation de privilèges | RBAC, scopes ⊆ créateur, éditeur sans publication, agents sans approbation | `security.rs`, `mcp_e2e.rs` |
+| CSRF | Cookie HttpOnly SameSite=Strict + en-tête X-CSRF-Token | `security.rs` |
+| XSS | AST richtext à liste blanche, liens sûrs, aucun `innerHTML` de contenu, CSP stricte (hash), médias `nosniff`+`sandbox` | `security.rs`, Playwright |
+| Fichiers malveillants | Type réel par signature, SVG/HTML/exécutables refusés, taille/dimensions bornées, SHA-256 | `security.rs` |
+| SSRF webhooks | Schémas http(s), IP privées/metadata bloquées, DNS revérifié et épinglé, pas de redirection | `preview_webhooks.rs`, unitaires |
+| postMessage forgé | Vérif. origine, fenêtre source, session, version, type (des deux côtés) | Playwright `security.spec.ts` |
+| Injection via contenu (agents) | Contenu marqué donnée non fiable, aucun outil SQL/shell | instructions MCP |
+| Brute force / abus | Argon2id, limites de débit par jeton/IP, tailles max | — |
+| Répudiation | Audit append-only (trigger), acteur humain/API/MCP, request_id | tests d'audit |
+
+Limites : pas d'audit externe, pas de RLS PostgreSQL, pas d'OIDC/OAuth (phase 4).

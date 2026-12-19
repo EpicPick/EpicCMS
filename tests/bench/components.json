@@ -1,0 +1,377 @@
+[
+ {
+  "key": "hero",
+  "version": 1,
+  "kind": "nested",
+  "name": "Hero",
+  "previewField": "title",
+  "fields": [
+   {
+    "key": "eyebrow",
+    "label": "Sur-titre",
+    "required": false,
+    "translatable": true,
+    "type": "text",
+    "maxLength": 60
+   },
+   {
+    "key": "title",
+    "label": "Titre",
+    "required": true,
+    "translatable": true,
+    "type": "text",
+    "maxLength": 120
+   },
+   {
+    "key": "description",
+    "label": "Description",
+    "required": false,
+    "translatable": true,
+    "type": "richtext"
+   },
+   {
+    "key": "image",
+    "label": "Image",
+    "required": false,
+    "translatable": true,
+    "type": "asset",
+    "accept": [
+     "image/*"
+    ]
+   },
+   {
+    "key": "cta",
+    "label": "Appel à l'action",
+    "required": false,
+    "translatable": true,
+    "type": "link"
+   },
+   {
+    "key": "variant",
+    "label": "Variante",
+    "required": false,
+    "translatable": true,
+    "default": "dark",
+    "type": "select",
+    "options": [
+     "light",
+     "dark"
+    ]
+   }
+  ]
+ },
+ {
+  "key": "text",
+  "version": 1,
+  "kind": "nested",
+  "name": "Texte",
+  "previewField": "heading",
+  "fields": [
+   {
+    "key": "heading",
+    "label": "Intertitre",
+    "required": false,
+    "translatable": true,
+    "type": "text",
+    "maxLength": 120
+   },
+   {
+    "key": "body",
+    "label": "Contenu",
+    "required": true,
+    "translatable": true,
+    "type": "richtext"
+   }
+  ]
+ },
+ {
+  "key": "card",
+  "version": 1,
+  "kind": "nested",
+  "name": "Carte",
+  "previewField": "title",
+  "fields": [
+   {
+    "key": "title",
+    "label": "Titre",
+    "required": true,
+    "translatable": true,
+    "type": "text",
+    "maxLength": 80
+   },
+   {
+    "key": "body",
+    "label": "Texte",
+    "required": false,
+    "translatable": true,
+    "type": "textarea",
+    "maxLength": 400
+   },
+   {
+    "key": "image",
+    "label": "Image",
+    "required": false,
+    "translatable": true,
+    "type": "asset",
+    "accept": [
+     "image/*"
+    ]
+   },
+   {
+    "key": "link",
+    "label": "Lien",
+    "required": false,
+    "translatable": true,
+    "type": "link"
+   }
+  ]
+ },
+ {
+  "key": "cards",
+  "version": 1,
+  "kind": "nested",
+  "name": "Grille de cartes",
+  "previewField": "heading",
+  "fields": [
+   {
+    "key": "heading",
+    "label": "Titre de section",
+    "required": false,
+    "translatable": true,
+    "type": "text",
+    "maxLength": 120
+   },
+   {
+    "key": "columns",
+    "label": "Colonnes",
+    "required": false,
+    "translatable": true,
+    "default": "3",
+    "type": "select",
+    "options": [
+     "2",
+     "3"
+    ]
+   },
+   {
+    "key": "items",
+    "label": "Cartes",
+    "required": false,
+    "translatable": true,
+    "type": "blocks",
+    "allow": [
+     "card"
+    ],
+    "maxItems": 6
+   }
+  ]
+ },
+ {
+  "key": "faq_item",
+  "version": 1,
+  "kind": "nested",
+  "name": "Question",
+  "previewField": "question",
+  "fields": [
+   {
+    "key": "question",
+    "label": "Question",
+    "required": true,
+    "translatable": true,
+    "type": "text",
+    "maxLength": 200
+   },
+   {
+    "key": "answer",
+    "label": "Réponse",
+    "required": true,
+    "translatable": true,
+    "type": "richtext"
+   }
+  ]
+ },
+ {
+  "key": "faq",
+  "version": 1,
+  "kind": "nested",
+  "name": "FAQ",
+  "previewField": "heading",
+  "fields": [
+   {
+    "key": "heading",
+    "label": "Titre",
+    "required": false,
+    "translatable": true,
+    "type": "text",
+    "maxLength": 120
+   },
+   {
+    "key": "items",
+    "label": "Questions",
+    "required": false,
+    "translatable": true,
+    "type": "blocks",
+    "allow": [
+     "faq_item"
+    ]
+   }
+  ]
+ },
+ {
+  "key": "media",
+  "version": 1,
+  "kind": "nested",
+  "name": "Média",
+  "previewField": "caption",
+  "fields": [
+   {
+    "key": "image",
+    "label": "Image",
+    "required": true,
+    "translatable": true,
+    "type": "asset",
+    "accept": [
+     "image/*"
+    ]
+   },
+   {
+    "key": "caption",
+    "label": "Légende",
+    "required": false,
+    "translatable": true,
+    "type": "text",
+    "maxLength": 200
+   },
+   {
+    "key": "layout",
+    "label": "Disposition",
+    "required": false,
+    "translatable": true,
+    "default": "contained",
+    "type": "select",
+    "options": [
+     "wide",
+     "contained"
+    ]
+   }
+  ]
+ },
+ {
+  "key": "page",
+  "version": 1,
+  "kind": "root",
+  "name": "Page",
+  "previewField": "title",
+  "fields": [
+   {
+    "key": "title",
+    "label": "Titre",
+    "required": true,
+    "translatable": true,
+    "type": "text",
+    "maxLength": 120
+   },
+   {
+    "key": "body",
+    "label": "Sections",
+    "required": false,
+    "translatable": true,
+    "type": "blocks",
+    "allow": [
+     "hero",
+     "text",
+     "cards",
+     "faq",
+     "media"
+    ]
+   },
+   {
+    "key": "related",
+    "label": "Pages liées",
+    "required": false,
+    "translatable": true,
+    "type": "relations",
+    "to": [
+     "page"
+    ],
+    "maxItems": 3
+   }
+  ]
+ },
+ {
+  "key": "article",
+  "version": 1,
+  "kind": "root",
+  "name": "Article",
+  "previewField": "title",
+  "fields": [
+   {
+    "key": "title",
+    "label": "Titre",
+    "required": true,
+    "translatable": true,
+    "type": "text",
+    "maxLength": 160
+   },
+   {
+    "key": "excerpt",
+    "label": "Chapô",
+    "required": false,
+    "translatable": true,
+    "type": "textarea",
+    "maxLength": 300
+   },
+   {
+    "key": "date",
+    "label": "Date",
+    "required": false,
+    "translatable": true,
+    "type": "date"
+   },
+   {
+    "key": "author",
+    "label": "Auteur",
+    "required": false,
+    "translatable": true,
+    "type": "text"
+   },
+   {
+    "key": "body",
+    "label": "Contenu",
+    "required": false,
+    "translatable": true,
+    "type": "richtext"
+   }
+  ]
+ },
+ {
+  "key": "footer",
+  "version": 1,
+  "kind": "global",
+  "name": "Pied de page",
+  "fields": [
+   {
+    "key": "tagline",
+    "label": "Signature",
+    "required": false,
+    "translatable": true,
+    "type": "text",
+    "maxLength": 160
+   },
+   {
+    "key": "contact_email",
+    "label": "E-mail de contact",
+    "required": false,
+    "translatable": true,
+    "type": "text"
+   },
+   {
+    "key": "note",
+    "label": "Mentions",
+    "required": false,
+    "translatable": true,
+    "type": "richtext"
+   }
+  ]
+ }
+]

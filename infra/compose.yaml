@@ -1,0 +1,55 @@
+# Self-hosted deployment: Caddy (TLS) -> cms-api, cms-worker, PostgreSQL, S3 (RustFS), Redis.
+# Copy infra/.env.example to infra/.env and set real secrets. Only Caddy publishes ports.
+name: epiccms
+x-cms-env: &cms-env
+  DATABASE_URL: postgres://epiccms:${POSTGRES_PASSWORD}@postgres:5432/epiccms
+  EPICCMS_SECRET_KEY: ${EPICCMS_SECRET_KEY}
+  EPICCMS_PUBLIC_URL: https://${EPICCMS_DOMAIN}
+  EPICCMS_STORAGE: s3
+  EPICCMS_S3_ENDPOINT: http://s3:9000
+  EPICCMS_S3_BUCKET: epiccms
+  EPICCMS_S3_ACCESS_KEY: ${S3_ACCESS_KEY}
+  EPICCMS_S3_SECRET_KEY: ${S3_SECRET_KEY}
+  EPICCMS_S3_ALLOW_HTTP: "true"
+  EPICCMS_REDIS_URL: redis://redis:6379
+  EPICCMS_METRICS_TOKEN: ${EPICCMS_METRICS_TOKEN}
+services:
+  caddy:
+    image: caddy:2-alpine
+    ports: ["80:80", "443:443"]
+    environment: { EPICCMS_DOMAIN: "${EPICCMS_DOMAIN}" }
+    volumes: [./Caddyfile:/etc/caddy/Caddyfile:ro, caddy-data:/data]
+    depends_on: { cms-api: { condition: service_healthy } }
+  migrate:
+    build: { context: .., dockerfile: infra/Dockerfile }
+    command: ["migrate"]
+    environment: *cms-env
+    depends_on: { postgres: { condition: service_healthy } }
+  cms-api:
+    build: { context: .., dockerfile: infra/Dockerfile }
+    command: ["serve"]
+    environment: { <<: *cms-env, EPICCMS_EMBEDDED_WORKER: "false", EPICCMS_AUTO_MIGRATE: "false" }
+    depends_on: { migrate: { condition: service_completed_successfully }, s3-init: { condition: service_completed_successfully } }
+    healthcheck: { test: ["CMD", "curl", "-fsS", "http://127.0.0.1:8080/health/ready"], interval: 10s, retries: 10 }
+  cms-worker:
+    build: { context: .., dockerfile: infra/Dockerfile }
+    command: ["worker"]
+    environment: *cms-env
+    depends_on: { migrate: { condition: service_completed_successfully } }
+  postgres:
+    image: postgres:17-alpine
+    environment: { POSTGRES_USER: epiccms, POSTGRES_PASSWORD: "${POSTGRES_PASSWORD}", POSTGRES_DB: epiccms }
+    volumes: [pgdata:/var/lib/postgresql/data]
+    healthcheck: { test: ["CMD-SHELL", "pg_isready -U epiccms"], interval: 3s, retries: 30 }
+  s3:
+    image: rustfs/rustfs:latest
+    environment: { RUSTFS_ACCESS_KEY: "${S3_ACCESS_KEY}", RUSTFS_SECRET_KEY: "${S3_SECRET_KEY}" }
+    volumes: [s3data:/data]
+  s3-init:
+    image: curlimages/curl:latest
+    depends_on: [s3]
+    entrypoint: ["sh", "-c", "sleep 3; curl -s --aws-sigv4 aws:amz:us-east-1:s3 --user $$K:$$S -X PUT http://s3:9000/epiccms; true"]
+    environment: { K: "${S3_ACCESS_KEY}", S: "${S3_SECRET_KEY}" }
+  redis:
+    image: redis:7-alpine
+volumes: { pgdata: {}, s3data: {}, caddy-data: {} }
