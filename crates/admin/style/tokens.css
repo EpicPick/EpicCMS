@@ -1,0 +1,109 @@
+/* EpicCMS design tokens — "Ink & Iris" identity.
+ * Every UI colour, spacing and radius must come from these variables. */
+:root {
+  color-scheme: light;
+  /* Brand */
+  --ec-iris-50: #f1efff;
+  --ec-iris-100: #e2deff;
+  --ec-iris-300: #a99fff;
+  --ec-iris-500: #5b4bff;
+  --ec-iris-600: #4a39ec;
+  --ec-iris-700: #3a2bc4;
+  --ec-coral-500: #ff6b4a;
+  --ec-coral-100: #ffe5de;
+
+  /* Neutrals (warm paper) */
+  --ec-bg: #f6f5f1;
+  --ec-surface: #ffffff;
+  --ec-surface-2: #fbfaf7;
+  --ec-surface-sunken: #efede7;
+  --ec-border: #e3e0d8;
+  --ec-border-strong: #cbc7bc;
+  --ec-text: #1b1a22;
+  --ec-text-muted: #66636f;
+  --ec-text-faint: #918e99;
+  --ec-ink: #17151f;          /* rail / brand ink */
+  --ec-ink-text: #e9e7f2;
+
+  /* Semantic */
+  --ec-accent: var(--ec-iris-500);
+  --ec-accent-hover: var(--ec-iris-600);
+  --ec-accent-soft: var(--ec-iris-50);
+  --ec-accent-text: #ffffff;
+  --ec-focus: #5b4bff;
+  --ec-success: #18865a;
+  --ec-success-soft: #dcf3e8;
+  --ec-warning: #a76a00;
+  --ec-warning-soft: #fbefd5;
+  --ec-danger: #c8322f;
+  --ec-danger-soft: #fbe1df;
+  --ec-info: #2667c9;
+  --ec-info-soft: #dfeafb;
+
+  /* Typography */
+  --ec-font: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --ec-font-mono: ui-monospace, "Cascadia Code", "SF Mono", Menlo, Consolas, monospace;
+  --ec-fs-xs: 0.75rem;
+  --ec-fs-sm: 0.8125rem;
+  --ec-fs-md: 0.875rem;
+  --ec-fs-lg: 1rem;
+  --ec-fs-xl: 1.25rem;
+  --ec-fs-2xl: 1.625rem;
+  --ec-lh: 1.45;
+
+  /* Spacing (4px grid) */
+  --ec-sp-1: 4px;
+  --ec-sp-2: 8px;
+  --ec-sp-3: 12px;
+  --ec-sp-4: 16px;
+  --ec-sp-5: 20px;
+  --ec-sp-6: 24px;
+  --ec-sp-8: 32px;
+
+  /* Shape & depth */
+  --ec-radius-sm: 6px;
+  --ec-radius: 10px;
+  --ec-radius-lg: 14px;
+  --ec-shadow-1: 0 1px 2px rgba(23, 21, 31, 0.06), 0 1px 1px rgba(23, 21, 31, 0.04);
+  --ec-shadow-2: 0 6px 24px rgba(23, 21, 31, 0.10), 0 2px 6px rgba(23, 21, 31, 0.06);
+  --ec-shadow-pop: 0 18px 50px rgba(23, 21, 31, 0.22);
+
+  /* Layout */
+  --ec-rail-w: 232px;
+  --ec-topbar-h: 56px;
+  --ec-transition: 140ms cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+
+[data-theme="dark"] {
+  color-scheme: dark;
+  --ec-bg: #111017;
+  --ec-surface: #1a1922;
+  --ec-surface-2: #1f1e28;
+  --ec-surface-sunken: #15141b;
+  --ec-border: #2d2b38;
+  --ec-border-strong: #403d4f;
+  --ec-text: #ecebf3;
+  --ec-text-muted: #a7a4b3;
+  --ec-text-faint: #7c798a;
+  --ec-ink: #0b0a10;
+  --ec-accent: #8b7fff;
+  --ec-accent-hover: #a297ff;
+  --ec-accent-soft: #26224a;
+  --ec-accent-text: #0f0d1c;
+  --ec-focus: #a99fff;
+  --ec-success: #4cc98f;
+  --ec-success-soft: #173328;
+  --ec-warning: #e5b04a;
+  --ec-warning-soft: #352a12;
+  --ec-danger: #ff7a73;
+  --ec-danger-soft: #3a1918;
+  --ec-info: #74a7ff;
+  --ec-info-soft: #172640;
+  --ec-shadow-1: 0 1px 2px rgba(0, 0, 0, 0.4);
+  --ec-shadow-2: 0 6px 24px rgba(0, 0, 0, 0.45);
+  --ec-shadow-pop: 0 18px 50px rgba(0, 0, 0, 0.6);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root { --ec-transition: 0ms linear; }
+}

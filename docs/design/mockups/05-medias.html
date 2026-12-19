@@ -1,0 +1,26 @@
+<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="stylesheet" href="../../../crates/admin/style/tokens.css"><link rel="stylesheet" href="../../../crates/admin/style/app.css"><title>Maquette — Médiathèque</title></head><body>
+<div class="shell"><nav class="rail" data-active="media"></nav>
+<main class="main">
+ <header class="topbar"><div class="crumbs"><span>Atelier Lumen</span><span class="sep">/</span><strong>Médias</strong></div><span class="spacer"></span><button class="btn btn-primary">⇪ Téléverser</button></header>
+ <div class="page"><div class="media-layout">
+  <aside class="card"><div class="card-body" style="padding:8px">
+   <div class="tree-row active">🗀 Tous les médias<span class="spacer"></span><span class="xs">214</span></div><div class="tree-row">🗀 Réalisations</div><div class="tree-row">🗀 Équipe</div><div class="tree-row">🗀 Logos</div>
+   <div class="dropzone small" style="margin-top:12px">Déposez des fichiers ici<br><span class="xs">JPEG, PNG, WebP, GIF, PDF · 20 Mo max</span></div></div></aside>
+  <section class="card"><div class="toolbar"><div class="search grow"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg><input class="input" placeholder="Nom, texte alternatif…"></div><div class="segmented"><button aria-pressed="true">Grille</button><button>Liste</button></div></div>
+   <div class="media-grid">
+    <button class="media-card selected"><div class="media-thumb" style="background:linear-gradient(120deg,#2b2118,#6b4a2b)"></div><div class="media-meta"><div class="small truncate"><strong>atelier-hero.jpg</strong></div><div class="xs muted">2400×1350 · 412 Ko</div></div></button>
+    <button class="media-card"><div class="media-thumb" style="background:linear-gradient(160deg,#c9b79c,#efe6d6)"></div><div class="media-meta"><div class="small truncate"><strong>chene-massif.webp</strong></div><div class="xs muted">1800×1200 · 188 Ko</div></div></button>
+    <button class="media-card"><div class="media-thumb" style="background:linear-gradient(200deg,#3e5a4a,#9bb5a0)"></div><div class="media-meta"><div class="small truncate"><strong>cuisine-lyon.jpg</strong></div><div class="xs muted">2048×1536 · 530 Ko</div></div></button>
+    <button class="media-card"><div class="media-thumb" style="background:linear-gradient(90deg,#1b1a22,#5b4bff)"></div><div class="media-meta"><div class="small truncate"><strong>logo-lumen.png</strong></div><div class="xs muted">512×512 · 24 Ko</div></div></button>
+    <button class="media-card"><div class="media-thumb"><span class="tag">PDF</span></div><div class="media-meta"><div class="small truncate"><strong>catalogue-2026.pdf</strong></div><div class="xs muted">2,4 Mo</div></div></button>
+    <button class="media-card"><div class="media-thumb" style="background:linear-gradient(30deg,#7a5230,#d8b384)"></div><div class="media-meta"><div class="small truncate"><strong>restauration-buffet.jpg</strong></div><div class="xs muted">1600×1200 · 302 Ko</div></div></button>
+   </div></section>
+  <aside class="card"><div class="media-thumb" style="background:linear-gradient(120deg,#2b2118,#6b4a2b);border-radius:10px 10px 0 0"></div><div class="card-body">
+   <h3 class="truncate">atelier-hero.jpg</h3>
+   <dl class="kv" style="margin:12px 0"><dt>Type</dt><dd>image/jpeg (vérifié)</dd><dt>Dimensions</dt><dd>2400 × 1350</dd><dt>Taille</dt><dd>412 Ko</dd><dt>SHA-256</dt><dd class="mono xs">9f2c41…e41a</dd><dt>Références</dt><dd>3 contenus</dd></dl>
+   <div class="field"><label class="label">Texte alternatif · fr-FR</label><input class="input" value="Établi de l'atelier baigné de lumière"></div>
+   <div class="field"><label class="label">Attribution</label><input class="input" value="© Atelier Lumen"></div>
+   <div class="row" style="margin-top:16px"><button class="btn btn-primary">Enregistrer</button><span class="spacer"></span><button class="btn btn-danger" disabled title="Référencé par 3 contenus">Supprimer</button></div>
+   <p class="xs muted" style="margin-top:8px">Suppression impossible : média référencé par 3 contenus publiés.</p>
+  </div></aside>
+ </div></div></main></div><script src="shell.js"></script></body></html>

@@ -1,0 +1,15 @@
+{
+  "name": "epiccms-tooling",
+  "private": true,
+  "description": "Dev tooling only: preview bridge build and Playwright acceptance tests.",
+  "workspaces": ["packages/preview-bridge"],
+  "scripts": {
+    "build:bridge": "npm run build -w packages/preview-bridge",
+    "test:e2e": "playwright test -c tests/e2e/playwright.config.ts",
+    "mockups:shoot": "node tests/e2e/shoot-mockups.mjs"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1",
+    "typescript": "^5"
+  }
+}

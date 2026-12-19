@@ -1,0 +1,35 @@
+<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="stylesheet" href="../../../crates/admin/style/tokens.css"><link rel="stylesheet" href="../../../crates/admin/style/app.css"><title>Maquette — Accueil</title></head><body>
+<div class="shell"><nav class="rail" data-active="home"></nav>
+<main class="main">
+ <header class="topbar"><div class="crumbs"><span>Atelier Lumen</span><span class="sep">/</span><strong>Accueil</strong></div><span class="spacer"></span>
+  <div class="search" style="width:280px"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg><input class="input" placeholder="Rechercher un contenu…  Ctrl K"></div>
+  <button class="btn btn-primary">＋ Nouveau contenu</button></header>
+ <div class="page"><div class="page-narrow stack-6">
+  <div class="page-head"><div><h1>Bonjour Camille</h1><p class="desc">Voici l'état de l'espace <strong>Atelier Lumen</strong> aujourd'hui.</p></div></div>
+  <div class="grid-4">
+   <div class="card stat stat-accent"><div class="stat-label">Contenus</div><div class="stat-value">128</div><div class="stat-foot">3 locales · 12 dossiers</div></div>
+   <div class="card stat stat-warn"><div class="stat-label">Brouillons en cours</div><div class="stat-value">9</div><div class="stat-foot">dont 4 modifiés par un agent</div></div>
+   <div class="card stat stat-ok"><div class="stat-label">Publiés cette semaine</div><div class="stat-value">23</div><div class="stat-foot">dernier il y a 12 min</div></div>
+   <div class="card stat stat-bad"><div class="stat-label">Tâches en erreur</div><div class="stat-value">1</div><div class="stat-foot">webhook « Netlify build »</div></div>
+  </div>
+  <div class="grid-2">
+   <section class="card"><div class="card-head"><h3>Récemment modifiés</h3><span class="spacer"></span><a class="small" href="#">Tout voir</a></div>
+    <ul class="list">
+     <li class="list-item"><span class="type-icon">PG</span><div class="grow"><strong>Nos prestations</strong><div class="xs muted mono">/services · fr-FR</div></div><span class="badge badge-changed">Modifié</span><span class="xs faint">il y a 4 min</span></li>
+     <li class="list-item"><span class="type-icon">AR</span><div class="grow"><strong>Repenser l'éclairage d'un atelier</strong><div class="xs muted mono">/journal/eclairage · fr-FR</div></div><span class="badge badge-draft">Brouillon</span><span class="xs faint">il y a 1 h</span></li>
+     <li class="list-item"><span class="type-icon">PG</span><div class="grow"><strong>Accueil</strong><div class="xs muted mono">/ · en-GB</div></div><span class="badge badge-published">Publié</span><span class="xs faint">hier</span></li>
+     <li class="list-item"><span class="type-icon">GL</span><div class="grow"><strong>Pied de page</strong><div class="xs muted mono">global · fr-FR</div></div><span class="badge badge-published">Publié</span><span class="xs faint">lundi</span></li>
+    </ul></section>
+   <section class="card"><div class="card-head"><h3>Propositions des agents</h3><span class="badge badge-info plain">3 en attente</span></div>
+    <ul class="list">
+     <li class="list-item"><span class="avatar" style="background:var(--ec-coral-500)">AI</span><div class="grow"><strong>Traduction en-GB de « Nos prestations »</strong><div class="xs muted">agent « traducteur » · révision 7 · hash 9f2c…e41a</div></div><button class="btn btn-sm">Comparer</button><button class="btn btn-sm btn-success">Approuver</button></li>
+     <li class="list-item"><span class="avatar" style="background:var(--ec-coral-500)">AI</span><div class="grow"><strong>Audit SEO : 6 descriptions complétées</strong><div class="xs muted">agent « seo-bot » · 6 révisions</div></div><button class="btn btn-sm">Examiner</button></li>
+    </ul>
+    <div class="card-head" style="border-top:1px solid var(--ec-border)"><h3>Activité</h3></div>
+    <ul class="list small">
+     <li class="list-item"><span class="tag">MCP</span><span class="grow">seo-bot a créé la révision 12 de <strong>/journal/eclairage</strong></span><span class="xs faint">10:42</span></li>
+     <li class="list-item"><span class="tag">UI</span><span class="grow">Camille a publié <strong>/a-propos</strong> (rév. 5)</span><span class="xs faint">10:30</span></li>
+     <li class="list-item"><span class="tag">API</span><span class="grow">ci-deploy a téléversé 3 médias</span><span class="xs faint">09:58</span></li>
+    </ul></section>
+  </div>
+ </div></div></main></div><script src="shell.js"></script></body></html>

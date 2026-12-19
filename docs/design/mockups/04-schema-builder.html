@@ -1,0 +1,36 @@
+<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="stylesheet" href="../../../crates/admin/style/tokens.css"><link rel="stylesheet" href="../../../crates/admin/style/app.css"><title>Maquette — Composants</title></head><body>
+<div class="shell"><nav class="rail" data-active="schema"></nav>
+<main class="main">
+ <header class="topbar"><div class="crumbs"><span>Atelier Lumen</span><span class="sep">/</span><span>Composants</span><span class="sep">/</span><strong>Hero</strong></div><span class="spacer"></span>
+  <span class="badge badge-changed">Brouillon de version 3</span><button class="btn">Analyser la compatibilité</button><button class="btn btn-primary">Créer la version 3</button></header>
+ <div class="page"><div class="schema-layout">
+  <aside class="card"><div class="toolbar"><div class="search grow"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg><input class="input" placeholder="Composant"></div></div>
+   <div class="card-body" style="padding:8px">
+    <div class="block-field-label">Racines</div>
+    <div class="tree-row"><span class="type-icon">PG</span>Page<span class="spacer"></span><span class="tag">v4</span></div>
+    <div class="tree-row"><span class="type-icon">AR</span>Article<span class="spacer"></span><span class="tag">v2</span></div>
+    <div class="block-field-label">Imbriqués</div>
+    <div class="tree-row active"><span class="type-icon">HE</span>Hero<span class="spacer"></span><span class="tag">v2</span></div>
+    <div class="tree-row"><span class="type-icon">TX</span>Texte<span class="spacer"></span><span class="tag">v1</span></div>
+    <div class="tree-row"><span class="type-icon">GR</span>Grille de cartes<span class="spacer"></span><span class="tag">v1</span></div>
+    <div class="tree-row"><span class="type-icon">FQ</span>FAQ<span class="spacer"></span><span class="tag">v1</span></div>
+    <div class="block-field-label">Globaux</div>
+    <div class="tree-row"><span class="type-icon">GL</span>Pied de page<span class="spacer"></span><span class="tag">v1</span></div>
+   </div></aside>
+  <section class="card"><div class="card-head"><div><h3>Hero <span class="tag">hero</span></h3><div class="xs muted">Imbriqué · utilisé dans 37 contenus · clé immuable</div></div><span class="spacer"></span><button class="btn btn-sm">＋ Champ</button></div>
+   <div class="field-row"><span class="grip">⋮⋮</span><span class="ftype t-text">TXT</span><div><strong>Titre</strong> <span class="tag">title</span><div class="xs muted">requis · 120 car. max · traduisible</div></div><span class="badge plain">requis</span><button class="btn btn-sm btn-ghost">⋯</button></div>
+   <div class="field-row"><span class="grip">⋮⋮</span><span class="ftype t-rich">RTE</span><div><strong>Description</strong> <span class="tag">description</span><div class="xs muted">texte riche · traduisible</div></div><span></span><button class="btn btn-sm btn-ghost">⋯</button></div>
+   <div class="field-row selected"><span class="grip">⋮⋮</span><span class="ftype t-asset">IMG</span><div><strong>Image</strong> <span class="tag">image</span><div class="xs muted">asset · image/*</div></div><span class="badge badge-changed plain">modifié</span><button class="btn btn-sm btn-ghost">⋯</button></div>
+   <div class="field-row"><span class="grip">⋮⋮</span><span class="ftype">LNK</span><div><strong>Appel à l'action</strong> <span class="tag">cta</span><div class="xs muted">lien interne ou externe</div></div><span></span><button class="btn btn-sm btn-ghost">⋯</button></div>
+   <div class="field-row"><span class="grip">⋮⋮</span><span class="ftype">SEL</span><div><strong>Variante</strong> <span class="tag">variant</span><div class="xs muted">light · dark (défaut light)</div></div><span></span><button class="btn btn-sm btn-ghost">⋯</button></div>
+   <div class="field-row"><span class="grip">⋮⋮</span><span class="ftype t-text">TXT</span><div><strong>Sur-titre</strong> <span class="tag">eyebrow</span><div class="xs muted">nouveau · optionnel</div></div><span class="badge badge-published plain">ajouté</span><button class="btn btn-sm btn-ghost">⋯</button></div>
+  </section>
+  <aside class="card"><div class="card-head"><h3>Propriétés du champ</h3></div><div class="card-body">
+   <div class="field"><label class="label">Libellé</label><input class="input" value="Image"></div>
+   <div class="field"><label class="label">Clé technique</label><input class="input mono" value="image" disabled><span class="help">Immuable après la première version.</span></div>
+   <div class="field"><label class="label">Types acceptés</label><input class="input mono" value="image/*"></div>
+   <div class="field"><label class="check"><input type="checkbox" checked> Requis</label><label class="check"><input type="checkbox"> Traduisible</label></div>
+   <div class="field"><label class="label">Aide</label><textarea class="textarea" style="min-height:60px">Format paysage recommandé (16/9).</textarea></div>
+   <div class="banner banner-warn" style="margin-top:16px">⚠ Rendre ce champ requis est <strong>incompatible</strong> : 4 contenus n'ont pas d'image. Une migration explicite sera proposée.</div>
+  </div></aside>
+ </div></div></main></div><script src="shell.js"></script></body></html>

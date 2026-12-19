@@ -1,0 +1,11 @@
+{
+  "name": "@epiccms/preview-bridge",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Framework-agnostic preview bridge for the EpicCMS visual editor (protocol epiccms.preview v1).",
+  "type": "module",
+  "main": "dist/preview-bridge.js",
+  "types": "dist/preview-bridge.d.ts",
+  "files": ["dist"],
+  "scripts": { "build": "tsc -p tsconfig.json" }
+}

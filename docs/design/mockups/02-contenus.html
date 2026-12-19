@@ -1,0 +1,30 @@
+<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="stylesheet" href="../../../crates/admin/style/tokens.css"><link rel="stylesheet" href="../../../crates/admin/style/app.css"><title>Maquette — Contenus</title></head><body>
+<div class="shell"><nav class="rail" data-active="content"></nav>
+<main class="main">
+ <header class="topbar"><div class="crumbs"><span>Atelier Lumen</span><span class="sep">/</span><strong>Contenus</strong><span class="sep">/</span><span>journal</span></div><span class="spacer"></span>
+  <div class="segmented"><button aria-pressed="true">fr-FR</button><button>en-GB</button><button>de-DE</button></div>
+  <button class="btn">＋ Dossier</button><button class="btn btn-primary">＋ Nouveau contenu</button></header>
+ <div class="page"><div class="explorer">
+  <aside class="card"><div class="card-head"><h3>Arborescence</h3></div><div class="card-body" style="padding:10px">
+   <ul class="tree">
+    <li><div class="tree-row"><span class="tree-caret">▾</span>🗀 <span>Racine</span><span class="spacer"></span><span class="xs faint">128</span></div>
+     <ul class="tree">
+      <li><div class="tree-row"><span class="tree-caret">▸</span>🗀 pages</div></li>
+      <li><div class="tree-row active" aria-selected="true"><span class="tree-caret">▾</span>🗀 journal<span class="spacer"></span><span class="xs">42</span></div>
+        <ul class="tree"><li><div class="tree-row"><span class="tree-caret"></span>🗀 2026</div></li><li><div class="tree-row"><span class="tree-caret"></span>🗀 2025</div></li></ul></li>
+      <li><div class="tree-row"><span class="tree-caret">▸</span>🗀 réalisations</div></li>
+      <li><div class="tree-row"><span class="tree-caret"></span>🗀 globaux</div></li>
+     </ul></li></ul></div></aside>
+  <section class="card">
+   <div class="toolbar"><div class="search grow"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg><input class="input" placeholder="Filtrer par titre ou chemin"></div>
+    <select class="select" style="width:160px"><option>Tous les types</option><option>article</option><option>page</option></select>
+    <select class="select" style="width:150px"><option>Tous les états</option><option>Brouillon</option><option>Publié</option></select></div>
+   <table class="table"><thead><tr><th>Titre</th><th>Type</th><th>Chemin</th><th>État</th><th>Modifié</th><th></th></tr></thead><tbody>
+    <tr><td><strong>Repenser l'éclairage d'un atelier</strong></td><td><span class="tag">article</span></td><td class="mono small">/journal/eclairage</td><td><span class="badge badge-draft">Brouillon</span></td><td class="small muted">il y a 1 h · seo-bot</td><td><button class="btn btn-sm btn-ghost">Ouvrir</button></td></tr>
+    <tr class="selected"><td><strong>Bois brûlé : technique et entretien</strong></td><td><span class="tag">article</span></td><td class="mono small">/journal/bois-brule</td><td><span class="badge badge-changed">Publié · modifié</span></td><td class="small muted">il y a 3 h · Camille</td><td><button class="btn btn-sm btn-ghost">Ouvrir</button></td></tr>
+    <tr><td><strong>Visite de l'atelier de Lyon</strong></td><td><span class="tag">article</span></td><td class="mono small">/journal/lyon</td><td><span class="badge badge-published">Publié</span></td><td class="small muted">hier · Léo</td><td><button class="btn btn-sm btn-ghost">Ouvrir</button></td></tr>
+    <tr><td><strong>Les huiles naturelles</strong></td><td><span class="tag">article</span></td><td class="mono small">/journal/huiles</td><td><span class="badge badge-published">Publié</span></td><td class="small muted">12 déc. · Camille</td><td><button class="btn btn-sm btn-ghost">Ouvrir</button></td></tr>
+    <tr><td><strong>Archive : salon 2025</strong></td><td><span class="tag">article</span></td><td class="mono small">/journal/salon-2025</td><td><span class="badge">Archivé</span></td><td class="small muted">3 nov. · Léo</td><td><button class="btn btn-sm btn-ghost">Ouvrir</button></td></tr>
+   </tbody></table>
+   <div class="toolbar" style="border-top:1px solid var(--ec-border);border-bottom:none"><span class="small muted">5 sur 42</span><span class="spacer"></span><button class="btn btn-sm" disabled>Précédent</button><button class="btn btn-sm">Suivant</button></div>
+  </section></div></div></main></div><script src="shell.js"></script></body></html>

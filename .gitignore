@@ -1,0 +1,11 @@
+/target
+**/dist/
+node_modules/
+.env
+.env.local
+*.log
+test-results/
+playwright-report/
+/data/
+/var/
+packages/preview-bridge/dist/

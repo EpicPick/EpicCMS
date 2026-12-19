@@ -1,0 +1,138 @@
+# ADR-002 — Décisions d'implémentation et écarts vis-à-vis de l'ADR-001
+
+- Statut : accepté (décisions mineures prises de manière autonome, révisables)
+- Date : 2026-12-19
+- Contexte : initialisation du MVP (phases 0 à 3 de l'ADR-001)
+
+Ce document consigne les choix concrets et les écarts. Aucun écart ne modifie le périmètre
+fonctionnel ; ceux qui touchent l'architecture sont marqués **[écart]**.
+
+## 1. Environnement vérifié (2026-12-19)
+
+| Outil | Version |
+|---|---|
+| rustc / cargo | 1.99.1 (stable, MSVC sous Windows ; images Linux en conteneur) |
+| Node.js / npm | 24.18 / 11.16 (uniquement bridge, démos, Playwright) |
+| Docker | 29.6 (Docker Desktop) |
+| PostgreSQL | image `postgres:17-alpine` |
+| Stockage objet | image `rustfs/rustfs` (compatible S3) |
+| Redis | image `redis:7-alpine` (optionnel) |
+
+## 2. Écarts
+
+### 2.1 RustFS à la place de MinIO en local **[écart]**
+Les images officielles MinIO ne sont plus téléchargeables publiquement (`minio/minio` :
+« repository does not exist », `quay.io/minio/minio` : 401). L'ADR-001 exige un stockage
+*S3-compatible* : nous utilisons **RustFS** (S3-compatible, écrit en Rust) dans
+`infra/compose*.yaml`. Le code ne dépend que du protocole S3 (`object_store`), donc MinIO,
+Garage, SeaweedFS, AWS S3 ou Scaleway restent utilisables par configuration.
+
+### 2.2 Dépôt des médias via l'API plutôt qu'URL S3 présignée **[écart mineur]**
+`POST /assets/uploads` prépare un asset en quarantaine et renvoie un ticket de dépôt à usage
+unique ; le binaire est envoyé par `PUT /api/v1/spaces/{space}/assets/{id}/content`
+(taille bornée, flux vers S3), puis `POST /assets/{id}/complete` vérifie le type MIME réel
+(signatures binaires), la taille, les dimensions et le hash SHA-256. Raison : éviter de
+dépendre de la configuration CORS du stockage et garantir la vérification avant
+finalisation. Les URL présignées restent une évolution (le trait de stockage le permet).
+
+### 2.3 Application dépendant directement de la persistance
+Les services d'application utilisent concrètement `persistence` (PostgreSQL est la seule
+implémentation et les transactions traversent plusieurs agrégats). Le domaine reste pur.
+Un trait n'existe que pour le stockage objet (S3 / système de fichiers) et le cache
+(Redis / aucun), qui ont chacun deux implémentations réelles.
+
+### 2.4 OpenAPI écrite à la main, testée
+La spécification `docs/api/openapi.yaml` (OpenAPI 3.1) est rédigée à la main et servie à
+`/api/v1/openapi.yaml`. Un test vérifie que chaque route du routeur y figure. Raison :
+éviter d'annoter chaque handler avec une macro dont l'API évolue rapidement, tout en
+garantissant la synchronisation.
+
+### 2.5 Richtext : AST JSON + saisie structurée
+Le richtext est stocké sous forme d'AST (`docs/api/richtext.md`) : `doc` → blocs
+`paragraph | heading(level 2-4) | bullet_list | ordered_list | quote` → inlines
+`text` (marques `bold`, `italic`, `code`) et `link` (http(s), mailto, ou référence de
+contenu). L'éditeur MVP propose une saisie en syntaxe légère (titres `##`, listes `-`,
+`**gras**`, `_italique_`, `[lien](url)`) convertie en AST côté client et revalidée côté
+serveur. Aucune chaîne HTML n'est stockée ni injectée.
+
+### 2.6 Jetons
+Format `ecms_<kind>_<43 caractères base64url>` (256 bits). Stockage : SHA-256 (l'entropie
+rend Argon2 inutile pour des jetons machine). Types : `delivery` (lecture publiée d'un
+espace), `management` (scopes), `mcp` (scopes, interdit sur l'API REST et inversement),
+`preview` (session courte, 15 min, liée à un espace et un contenu). Les scopes d'un jeton
+doivent être inclus dans ceux de son créateur au moment de la création.
+
+### 2.7 RBAC
+| Rôle | Scopes |
+|---|---|
+| owner | tous |
+| admin | tous sauf transfert de propriété |
+| developer | lecture, `schemas:write`, `content:write`, `assets:write`, `settings:write`, `export:read`, `preview:read` |
+| publisher | lecture, `content:write`, `content:publish`, `assets:write`, `preview:read` |
+| editor | lecture, `content:write`, `assets:write`, `preview:read` |
+| viewer | lecture (`spaces:read`, `schemas:read`, `content:read`, `assets:read`) |
+
+Un éditeur ne publie pas. Un administrateur d'instance (`users.is_instance_admin`) peut
+créer organisations et espaces ; il devient propriétaire des espaces qu'il crée.
+
+### 2.8 Publication par agent
+Politique d'espace `agent_publish_policy` : `forbidden` (défaut), `approval_required`,
+`allowed`. `publish_content` (MCP) exige le scope `content:publish` **et** une politique
+autre que `forbidden` ; avec `approval_required`, une approbation humaine liée à la
+révision exacte et à son hash SHA-256, non expirée, est requise. Les outils destructifs
+(`remove_block`) sont désactivés pour les jetons MCP sans scope explicite
+`content:destructive`.
+
+### 2.9 Preview
+- Le jeton de preview n'apparaît jamais dans une URL : l'iframe est chargée avec
+  `?epic_preview=<session_id>` (identifiant non secret) ; le jeton est transmis par
+  `postMessage` (message `editor_init`) à l'origine configurée de l'espace uniquement.
+- La Preview API applique un CORS dynamique : seules les origines preview de l'espace sont
+  autorisées. `Cache-Control: no-store`.
+- Second client : `examples/demo-ssr` (Node.js natif, rendu serveur) démontre le fallback
+  « rechargement contrôlé » : sur `content_updated`, il re-rend la page via un `POST`
+  authentifié par le jeton (en-tête) vers son propre serveur, sans cookie tiers.
+
+### 2.10 Cache de distribution
+Cache Redis optionnel. Clé : `epiccms:d:{space}:{generation}:{route}:{locale}:{projection}`.
+La génération d'espace est incrémentée par le worker à chaque publication / dépublication
+/ changement de schéma (événement outbox) et directement dans la transaction en base
+(`spaces.delivery_generation`), ce qui garantit l'absence de contenu périmé même si Redis
+est indisponible (fallback base). ETag fort = hash des données renvoyées ; `304` géré.
+
+### 2.11 Authentification MCP
+Streamable HTTP en mode sans session (`legacy_session_mode = false`, réponses JSON),
+jeton `ecms_mcp_*` en `Authorization: Bearer`. OAuth 2.1 est documenté comme évolution
+(`docs/integration/mcp.md`) ; les clients testés (client rmcp officiel, Claude Code)
+acceptent un en-tête d'autorisation statique.
+
+### 2.12 Hors MVP (phase 4, conformément à l'ADR-001)
+Publication programmée, dérivés WebP/AVIF, import Storyblok, workflows personnalisés,
+RLS PostgreSQL (défense en profondeur à valider), OIDC.
+
+## 3. Dépendances et justification
+
+| Crate / paquet | Usage |
+|---|---|
+| axum, tokio, tower, tower-http | Serveur HTTP, middlewares (trace, request-id, limites, compression) |
+| serde, serde_json | Sérialisation DTO / JSONB |
+| sqlx (postgres, uuid, chrono, json, migrate) | Accès PostgreSQL, migrations versionnées |
+| uuid (v7), chrono | Identifiants et dates UTC |
+| thiserror, anyhow (binaires uniquement) | Erreurs |
+| argon2, rand, sha2, hmac, base64, subtle | Mots de passe, jetons, signatures webhook, comparaison constante |
+| object_store (aws) | Stockage S3-compatible et système de fichiers |
+| infer, imagesize | Détection MIME par signature, dimensions d'image sans décodage complet |
+| redis (tokio) | Cache optionnel |
+| reqwest (rustls) | Webhooks sortants (worker) et tests |
+| rmcp | SDK MCP officiel (serveur Streamable HTTP ; client pour les tests E2E) |
+| schemars | Schémas JSON des paramètres d'outils MCP |
+| zip | Export/import ZIP |
+| tracing, tracing-subscriber | Logs structurés JSON |
+| metrics, metrics-exporter-prometheus | Métriques Prometheus |
+| governor | Limitation de débit par jeton / IP |
+| clap | CLI du binaire (`serve`, `migrate`, `create-admin`, `seed-demo`, `worker`) |
+| leptos, leptos_router, gloo-net, web-sys, wasm-bindgen | Administration WASM |
+| typescript (dev) | Compilation du preview bridge |
+| @playwright/test (dev) | Recette navigateur |
+
+Les versions exactes sont verrouillées dans `Cargo.lock` et `package-lock.json`.

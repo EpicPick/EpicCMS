@@ -1,0 +1,53 @@
+<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="stylesheet" href="../../../crates/admin/style/tokens.css"><link rel="stylesheet" href="../../../crates/admin/style/app.css"><title>Maquette — Éditeur visuel</title>
+<style>
+.fake-site{font-family:Georgia,serif;color:#222;width:100%;overflow:auto;background:#fbf8f2}
+.fs-nav{display:flex;justify-content:space-between;padding:18px 40px;font-family:system-ui;font-size:14px}
+.fs-hero{position:relative;margin:0 24px;border-radius:14px;padding:70px 48px;background:linear-gradient(120deg,#2b2118,#6b4a2b);color:#fff}
+.fs-hero h1{font-size:44px;margin:0 0 12px;font-weight:600}.fs-hero p{font-family:system-ui;opacity:.85;max-width:460px}
+.fs-sel{outline:2px solid #5b4bff;outline-offset:4px;border-radius:14px}
+.fs-sel::before{content:"Hero";position:absolute;top:-28px;left:-4px;background:#5b4bff;color:#fff;font:600 11px system-ui;padding:3px 8px;border-radius:5px}
+.fs-cards{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;padding:36px 24px}.fs-card{background:#fff;border-radius:10px;padding:20px;font-family:system-ui;font-size:13px;box-shadow:0 1px 3px rgba(0,0,0,.08)}
+.fs-card h3{font-family:Georgia,serif;font-size:18px;margin:0 0 6px}.fs-hover{outline:1px dashed #5b4bff;outline-offset:3px}
+</style></head><body>
+<div class="editor">
+ <div class="editor-bar"><button class="btn btn-ghost btn-icon" aria-label="Retour">←</button>
+  <div class="editor-title"><strong>Nos prestations</strong><span class="xs muted mono">page · /services · révision 7</span></div>
+  <span class="badge badge-changed">Publié · brouillon modifié</span><span class="save-state">Enregistré il y a 3 s</span>
+  <span class="spacer"></span>
+  <div class="segmented" role="group" aria-label="Locale"><button aria-pressed="true">fr-FR</button><button>en-GB</button></div>
+  <div class="segmented" role="tablist"><button aria-pressed="true">Visuel</button><button>Formulaire</button><button>Historique</button></div>
+  <button class="btn">Aperçu ↗</button><button class="btn btn-success">Publier rév. 7</button></div>
+ <div class="editor-body">
+  <aside class="pane pane-left"><div class="pane-head"><h3>Structure</h3><span class="spacer"></span><button class="btn btn-sm btn-primary">＋ Bloc</button></div>
+   <div class="pane-body"><div class="search block-search"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg><input class="input" placeholder="Rechercher un bloc"></div>
+    <div class="block-field-label">body <span class="spacer"></span>4 blocs</div>
+    <ul class="blocks">
+     <li><div class="block-item selected"><span class="grip">⋮⋮</span><span class="ftype t-blocks">HE</span><span class="col" style="gap:0"><span class="b-name">Hero</span><span class="b-meta truncate">Des solutions sur mesure</span></span><span class="b-actions"><button class="btn btn-sm btn-ghost btn-icon" title="Dupliquer">⧉</button><button class="btn btn-sm btn-ghost btn-icon" title="Supprimer">✕</button></span></div></li>
+     <li><div class="block-item"><span class="grip">⋮⋮</span><span class="ftype t-blocks">GR</span><span class="col" style="gap:0"><span class="b-name">Grille de cartes</span><span class="b-meta">3 cartes</span></span></div>
+       <ul class="blocks"><li><div class="block-item"><span class="grip">⋮⋮</span><span class="ftype">CA</span><span class="b-name">Carte · Agencement</span></div></li><li><div class="block-item drop-after"><span class="grip">⋮⋮</span><span class="ftype">CA</span><span class="b-name">Carte · Mobilier</span></div></li><li><div class="block-item"><span class="grip">⋮⋮</span><span class="ftype">CA</span><span class="b-name">Carte · Restauration</span></div></li></ul></li>
+     <li><div class="block-item"><span class="grip">⋮⋮</span><span class="ftype t-rich">TX</span><span class="col" style="gap:0"><span class="b-name">Texte</span><span class="b-meta truncate">Chaque projet commence par…</span></span></div></li>
+     <li><div class="block-item"><span class="grip">⋮⋮</span><span class="ftype">FQ</span><span class="col" style="gap:0"><span class="b-name">FAQ</span><span class="b-meta">5 questions</span></span></div></li>
+    </ul></div>
+   <div class="pane-foot xs muted"><kbd>Alt</kbd>+<kbd>↑</kbd>/<kbd>↓</kbd> déplacer · <kbd>Suppr</kbd> supprimer · <kbd>Ctrl</kbd>+<kbd>D</kbd> dupliquer</div></aside>
+  <div class="resizer" role="separator" tabindex="0" aria-label="Redimensionner"></div>
+  <section class="stage"><div class="stage-bar"><div class="segmented"><button aria-pressed="true">🖥 Bureau</button><button>Tablette</button><button>Mobile</button></div>
+    <div class="url-pill">🔒 https://lumen-atelier.example/services <span class="spacer"></span><span class="badge badge-published plain">bridge v1 · incrémental</span></div><button class="btn btn-sm btn-ghost btn-icon" title="Recharger">⟳</button></div>
+   <div class="stage-canvas"><div class="device"><div class="fake-site">
+     <div class="fs-nav"><strong>Atelier Lumen</strong><span>Services · Réalisations · Journal · Contact</span></div>
+     <div class="fs-hero fs-sel"><h1>Des solutions sur mesure</h1><p>Agencement, mobilier et restauration : un atelier, un interlocuteur, des matériaux choisis.</p></div>
+     <div class="fs-cards"><div class="fs-card"><h3>Agencement</h3>Cuisines, bibliothèques et rangements dessinés pour votre lieu.</div><div class="fs-card fs-hover"><h3>Mobilier</h3>Tables, assises et pièces uniques en bois massif.</div><div class="fs-card"><h3>Restauration</h3>Redonner vie aux meubles anciens dans le respect des techniques.</div></div>
+   </div></div></div></section>
+  <div class="resizer" role="separator" tabindex="0" aria-label="Redimensionner"></div>
+  <aside class="pane pane-right"><div class="pane-head"><span class="ftype t-blocks">HE</span><h3>Hero</h3><span class="tag">v2</span><span class="spacer"></span><button class="btn btn-sm btn-ghost btn-icon" aria-label="Fermer l'inspecteur">✕</button></div>
+   <div class="pane-body" style="padding:0">
+    <div class="insp-section">
+     <div class="field"><label class="label">Titre <span class="req">*</span><span class="key">title</span></label><input class="input" value="Des solutions sur mesure"><span class="help">24 / 120 caractères</span></div>
+     <div class="field"><label class="label">Description<span class="key">description</span></label><textarea class="textarea">Agencement, mobilier et restauration : un atelier, un interlocuteur, des matériaux choisis.</textarea><span class="help">Texte riche · <code>**gras**</code> <code>_italique_</code> <code>[lien](url)</code></span></div>
+     <div class="field"><label class="label">Image<span class="key">image</span></label><div class="asset-pick"><span class="asset-thumb-sm" style="background:linear-gradient(120deg,#2b2118,#6b4a2b)"></span><span class="grow small">atelier-hero.jpg<br><span class="xs muted">2400×1350 · 412 Ko</span></span><button class="btn btn-sm">Changer</button></div></div>
+     <div class="field"><label class="label">Variante<span class="key">variant</span></label><div class="segmented"><button>light</button><button aria-pressed="true">dark</button></div></div>
+     <div class="field"><label class="label">Appel à l'action<span class="key">cta</span></label><div class="nested-box"><div class="form-grid"><input class="input" value="Demander un devis"><input class="input mono" value="/contact"></div></div></div>
+    </div>
+    <div class="insp-section"><div class="xs muted">ID stable <code>0193f6c2-7a1e-7c3b-…</code> · schéma hero v2</div></div>
+   </div></aside>
+ </div></div>
+<script src="shell.js"></script></body></html>

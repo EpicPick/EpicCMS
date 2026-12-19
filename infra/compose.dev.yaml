@@ -1,0 +1,29 @@
+# Development dependencies only (the API runs natively with `cargo run`).
+# Credentials below are local development values, never use them in production.
+name: epiccms-dev
+services:
+  postgres:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: epiccms
+      POSTGRES_PASSWORD: epiccms_dev_only
+      POSTGRES_DB: epiccms
+    ports: ["127.0.0.1:5432:5432"]
+    volumes: [pgdata:/var/lib/postgresql/data]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U epiccms"]
+      interval: 3s
+      retries: 20
+  s3:
+    image: rustfs/rustfs:latest
+    environment:
+      RUSTFS_ACCESS_KEY: epiccms-dev
+      RUSTFS_SECRET_KEY: epiccms-dev-secret
+    ports: ["127.0.0.1:9000:9000", "127.0.0.1:9001:9001"]
+    volumes: [s3data:/data]
+  redis:
+    image: redis:7-alpine
+    ports: ["127.0.0.1:6379:6379"]
+volumes:
+  pgdata:
+  s3data:
