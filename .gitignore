@@ -11,3 +11,4 @@ playwright-report/
 packages/preview-bridge/dist/
 examples/**/config.local.*
 **/target/
+docs/recette/playwright-results.json

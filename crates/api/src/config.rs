@@ -25,6 +25,7 @@ pub struct Config {
     pub rate_delivery_per_sec: u32,
     pub rate_management_per_sec: u32,
     pub rate_mcp_per_sec: u32,
+    pub rate_login_per_min: u32,
 }
 
 fn var(name: &str) -> Option<String> {
@@ -118,6 +119,7 @@ impl Config {
             rate_delivery_per_sec: num("EPICCMS_RATE_DELIVERY", 200),
             rate_management_per_sec: num("EPICCMS_RATE_MANAGEMENT", 50),
             rate_mcp_per_sec: num("EPICCMS_RATE_MCP", 10),
+            rate_login_per_min: num("EPICCMS_RATE_LOGIN", 10),
         })
     }
 
@@ -159,6 +161,7 @@ impl Config {
             rate_delivery_per_sec: 10_000,
             rate_management_per_sec: 10_000,
             rate_mcp_per_sec: 10_000,
+            rate_login_per_min: 10_000,
         }
     }
 }

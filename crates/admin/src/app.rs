@@ -12,6 +12,7 @@ use leptos_router::path;
 #[component]
 pub fn App() -> impl IntoView {
     let st = AppState::new();
+    crate::state::install(st);
     provide_context(st);
     view! {
         <Router>

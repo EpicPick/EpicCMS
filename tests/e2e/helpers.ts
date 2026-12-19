@@ -1,0 +1,31 @@
+import { expect, type Page, type APIRequestContext } from '@playwright/test';
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
+
+export const creds = JSON.parse(readFileSync(resolve(__dirname, '../../var/demo-credentials.json'), 'utf8'));
+export const SHOTS = resolve(__dirname, '../../docs/recette/captures');
+
+export async function login(page: Page, who: 'admin' | 'editor' | 'publisher' = 'admin') {
+  await page.goto('/login');
+  await page.fill('#email', creds.users[who].email);
+  await page.fill('#password', creds.users[who].password);
+  await page.click('button[type=submit]');
+  await page.waitForURL(/\/s\/[a-z]+/);
+}
+
+export async function shot(page: Page, name: string) {
+  await page.waitForTimeout(300);
+  await page.screenshot({ path: `${SHOTS}/${name}.png` });
+}
+
+export async function delivery(request: APIRequestContext, path: string, token = creds.tokens.atelierDelivery) {
+  return request.get(`http://localhost:8080/delivery/v1${path}`, { headers: { Authorization: `Bearer ${token}` } });
+}
+
+export async function waitSaved(page: Page) {
+  await expect(page.getByTestId('save-state')).toHaveText('Enregistré', { timeout: 15_000 });
+}
+
+export async function treeNames(page: Page) {
+  return page.locator('[data-testid=block-item] .b-name').allTextContents();
+}

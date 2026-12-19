@@ -75,8 +75,20 @@ impl AppState {
     }
 }
 
+thread_local! {
+    static APP_STATE: std::cell::OnceCell<AppState> = const { std::cell::OnceCell::new() };
+}
+
+/// Global UI state. Usable anywhere, including inside async tasks after an `.await`
+/// (where the reactive context is no longer available).
 pub fn state() -> AppState {
-    expect_context::<AppState>()
+    APP_STATE.with(|s| *s.get().expect("AppState initialised in App"))
+}
+
+pub fn install(st: AppState) {
+    APP_STATE.with(|s| {
+        let _ = s.set(st);
+    });
 }
 
 fn apply_theme(theme: &str) {

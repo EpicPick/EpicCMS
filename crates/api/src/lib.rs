@@ -54,7 +54,6 @@ pub struct HttpState {
     pub metrics: Option<PrometheusHandle>,
     limits: Arc<Limits>,
     csp: Arc<RwLock<(Instant, String)>>,
-    inline_hashes: Arc<Vec<String>>,
 }
 
 struct Limits {
@@ -83,7 +82,10 @@ impl Limits {
                 Quota::per_second(nz(cfg.rate_mcp_per_sec))
                     .allow_burst(nz(cfg.rate_mcp_per_sec * 3)),
             ),
-            login: DefaultKeyedRateLimiter::keyed(Quota::per_minute(nz(10)).allow_burst(nz(10))),
+            login: DefaultKeyedRateLimiter::keyed(
+                Quota::per_minute(nz(cfg.rate_login_per_min))
+                    .allow_burst(nz(cfg.rate_login_per_min)),
+            ),
         }
     }
 }
@@ -117,7 +119,6 @@ fn inline_script_hashes(index_html: &str) -> Vec<String> {
 }
 
 pub fn router(app: App, cfg: Arc<Config>, metrics: Option<PrometheusHandle>) -> Router {
-    let index_html = std::fs::read_to_string(cfg.admin_dir.join("index.html")).unwrap_or_default();
     let state = HttpState {
         app: app.clone(),
         cfg: cfg.clone(),
@@ -127,7 +128,6 @@ pub fn router(app: App, cfg: Arc<Config>, metrics: Option<PrometheusHandle>) -> 
             Instant::now() - Duration::from_secs(3600),
             String::new(),
         ))),
-        inline_hashes: Arc::new(inline_script_hashes(&index_html)),
     };
     let api_state = ApiState {
         app: app.clone(),
@@ -386,7 +386,9 @@ async fn admin_csp(s: &HttpState) -> String {
     };
     let scripts = std::iter::once("'self'".to_string())
         .chain(["'wasm-unsafe-eval'".to_string()])
-        .chain(s.inline_hashes.iter().cloned())
+        .chain(inline_script_hashes(
+            &std::fs::read_to_string(s.cfg.admin_dir.join("index.html")).unwrap_or_default(),
+        ))
         .collect::<Vec<_>>()
         .join(" ");
     let csp = format!(

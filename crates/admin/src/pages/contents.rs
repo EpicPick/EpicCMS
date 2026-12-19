@@ -209,7 +209,14 @@ fn NewContentDialog(
         .into_iter()
         .filter(|c| c.kind != "nested")
         .collect();
-    let ctype = RwSignal::new(types.first().map(|c| c.key.clone()).unwrap_or_default());
+    let ctype = RwSignal::new(
+        types
+            .iter()
+            .find(|c| c.key == "page")
+            .or(types.first())
+            .map(|c| c.key.clone())
+            .unwrap_or_default(),
+    );
     let name = RwSignal::new(String::new());
     let path = RwSignal::new(String::new());
     let folder_sel = RwSignal::new(folder.map(|f| f.to_string()).unwrap_or_default());
@@ -243,7 +250,7 @@ fn NewContentDialog(
                 <div class="dialog-body">
                     {move || error.get().map(|e| view! { <div class="banner banner-error" style="margin-bottom:12px">{e}</div> })}
                     <div class="field"><label class="label" for="nc-type">"Type de contenu"</label>
-                        <select id="nc-type" class="select" on:change=move |ev| ctype.set(event_target_value(&ev))>
+                        <select id="nc-type" class="select" prop:value=move || ctype.get() on:change=move |ev| ctype.set(event_target_value(&ev))>
                             {types.iter().map(|c| view! { <option value=c.key.clone()>{format!("{} ({})", c.name, c.kind)}</option> }).collect::<Vec<_>>()}
                         </select></div>
                     <div class="field"><label class="label" for="nc-name">"Nom"<span class="req">"*"</span></label>
