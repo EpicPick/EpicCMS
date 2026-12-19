@@ -87,7 +87,7 @@ pub fn PreviewStage(
         let allowed_origin = ev.origin() == origin
             && model
                 .space
-                .with_value(|s| s.preview_origins.iter().any(|o| *o == origin));
+                .with_value(|s| s.preview_origins.contains(&origin));
         let frame_window = model
             .iframe
             .get_untracked()

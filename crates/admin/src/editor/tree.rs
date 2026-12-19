@@ -8,12 +8,14 @@ use leptos::prelude::*;
 use serde_json::Value;
 use uuid::Uuid;
 
+type AddTarget = (Option<Uuid>, String, Option<usize>);
+
 #[derive(Clone, Copy)]
 pub struct TreeUi {
     pub dragged: RwSignal<Option<Uuid>>,
     pub drop: RwSignal<Option<(Uuid, bool)>>,
     pub confirm_delete: RwSignal<Option<Uuid>>,
-    pub add_target: RwSignal<Option<(Option<Uuid>, String, Option<usize>)>>,
+    pub add_target: RwSignal<Option<AddTarget>>,
     pub filter: RwSignal<String>,
 }
 
@@ -293,10 +295,9 @@ fn focus_block(id: Uuid) {
         if let Some(el) = web_sys::window()
             .and_then(|w| w.document())
             .and_then(|d| d.query_selector(&sel).ok().flatten())
+            && let Ok(h) = wasm_bindgen::JsCast::dyn_into::<web_sys::HtmlElement>(el)
         {
-            if let Ok(h) = wasm_bindgen::JsCast::dyn_into::<web_sys::HtmlElement>(el) {
-                let _ = h.focus();
-            }
+            let _ = h.focus();
         }
     })
     .forget();

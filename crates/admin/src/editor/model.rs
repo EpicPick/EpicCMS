@@ -141,16 +141,17 @@ impl Model {
                 }),
         );
         for (key, v) in used {
-            if !reg.all.contains_key(&(key.clone(), v)) {
-                if let Ok(versions) = api::get::<Vec<ComponentVersionDto>>(&format!(
-                    "spaces/{slug}/components/{}/versions",
-                    api::enc(&key)
-                ))
-                .await
-                {
-                    for ver in versions {
-                        reg.all.insert((key.clone(), ver.version), ver.schema);
-                    }
+            if reg.all.contains_key(&(key.clone(), v)) {
+                continue;
+            }
+            if let Ok(versions) = api::get::<Vec<ComponentVersionDto>>(&format!(
+                "spaces/{slug}/components/{}/versions",
+                api::enc(&key)
+            ))
+            .await
+            {
+                for ver in versions {
+                    reg.all.insert((key.clone(), ver.version), ver.schema);
                 }
             }
         }
