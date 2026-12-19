@@ -13,6 +13,7 @@ pub mod hash;
 pub mod ops;
 pub mod richtext;
 pub mod schema;
+pub mod storyblok;
 pub mod text;
 
 pub use document::{Block, Document, Seo, ValidationIssue};

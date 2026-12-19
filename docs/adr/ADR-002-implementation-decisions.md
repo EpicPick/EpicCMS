@@ -120,7 +120,14 @@ minutes identifiée par UUID évite de garder une transaction ouverte pendant
 l’encodage. Seul le détenteur de la réservation peut valider les métadonnées.
 Les fichiers sont nommés par empreinte et restent soumis aux droits de l’original.
 
-Restent à réaliser : import Storyblok, workflows personnalisés,
+L’[import Storyblok local](../api/storyblok.md) partage la lecture ZIP bornée et la
+réécriture des références avec l’import natif. La conversion du contenu et des
+schémas est pure. L’application simule les écritures et recalcule le rapport lors de
+la confirmation. Les contenus existants identifiés par `storyblok:<uuid>` sont ignorés.
+Les nouvelles pages sont créées avant la résolution des liens, pour traiter les
+références circulaires. Aucun accès réseau à la source ni publication implicite.
+
+Restent à réaliser : connexion Storyblok par API, workflows personnalisés,
 RLS PostgreSQL (défense en profondeur à valider), OIDC.
 
 ## 3. Dépendances et justification
@@ -140,7 +147,7 @@ RLS PostgreSQL (défense en profondeur à valider), OIDC.
 | reqwest (rustls) | Webhooks sortants (worker) et tests |
 | rmcp | SDK MCP officiel (serveur Streamable HTTP ; client pour les tests E2E) |
 | schemars | Schémas JSON des paramètres d'outils MCP |
-| zip | Export/import ZIP |
+| zip | Export/import ZIP et construction en mémoire des archives Storyblok de test dans `crates/api` |
 | tracing, tracing-subscriber | Logs structurés JSON |
 | metrics, metrics-exporter-prometheus | Métriques Prometheus |
 | governor | Limitation de débit par jeton / IP |

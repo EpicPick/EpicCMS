@@ -7,6 +7,8 @@ use epiccms_shared_contracts::*;
 use leptos::prelude::*;
 use leptos::task::spawn_local;
 
+mod storyblok;
+
 pub const SCOPES: [&str; 14] = [
     "spaces:read",
     "schemas:read",
@@ -31,7 +33,7 @@ pub fn Settings() -> impl IntoView {
         <TopBar title="Paramètres"/>
         <div class="page"><div class="page-narrow">
             <div class="tabs" role="tablist" style="margin-bottom:20px">
-                {[("general", "Général"), ("preview", "Aperçu"), ("tokens", "Jetons API"), ("webhooks", "Webhooks"), ("members", "Membres"), ("redirects", "Redirections")].into_iter().map(|(k, l)| view! {
+                {[("general", "Général"), ("preview", "Aperçu"), ("tokens", "Jetons API"), ("webhooks", "Webhooks"), ("members", "Membres"), ("redirects", "Redirections"), ("storyblok","Import Storyblok")].into_iter().map(|(k, l)| view! {
                     <button class="tab" role="tab" aria-selected=move || (tab.get() == k).to_string() on:click=move |_| tab.set(k.to_string()) data-tab=k>{l}</button>
                 }).collect::<Vec<_>>()}
             </div>
@@ -41,6 +43,7 @@ pub fn Settings() -> impl IntoView {
                 "webhooks" => view! { <Webhooks/> }.into_any(),
                 "members" => view! { <Members/> }.into_any(),
                 "redirects" => view! { <Redirects/> }.into_any(),
+                "storyblok" => view! { <storyblok::Import/> }.into_any(),
                 _ => view! { <General/> }.into_any(),
             }}
         </div></div>

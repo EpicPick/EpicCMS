@@ -181,6 +181,10 @@ pub fn router(state: ApiState) -> Router {
             "/spaces/{space}/import",
             post(import).layer(DefaultBodyLimit::max(200 * 1024 * 1024)),
         )
+        .route(
+            "/spaces/{space}/import/storyblok",
+            post(import_storyblok).layer(DefaultBodyLimit::max(200 * 1024 * 1024)),
+        )
         .with_state(state)
 }
 
@@ -1207,6 +1211,30 @@ async fn export(
 struct ImportQuery {
     #[serde(default)]
     dry_run: bool,
+}
+
+#[derive(Deserialize)]
+struct StoryblokQuery {
+    mapping: Option<String>,
+}
+
+async fn import_storyblok(
+    State(s): State<ApiState>,
+    auth: Auth,
+    Path(space): Path<String>,
+    Query(q): Query<StoryblokQuery>,
+    headers: HeaderMap,
+    body: Bytes,
+) -> R<Json<StoryblokReport>> {
+    let access = s.app.access(&auth.actor, &space).await?;
+    let mapping = serde_json::from_str(q.mapping.as_deref().unwrap_or("{}"))
+        .map_err(|_| AppError::bad("Correspondances invalides"))?;
+    let confirm = headers
+        .get("x-import-confirm")
+        .and_then(|v| v.to_str().ok());
+    Ok(Json(
+        exchange::storyblok::import(&s.app, &auth.actor, &access, body, mapping, confirm).await?,
+    ))
 }
 
 async fn import(

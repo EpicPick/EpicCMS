@@ -87,7 +87,9 @@ exécution réelle des tests correspondants.
 |---|---|---|
 | 4.1 | [Publication programmée par langue et révision](docs/api/publication.md) | ✅ |
 | 4.2 | [Dérivés médias WebP/AVIF](docs/api/images.md) | ✅ |
-| 4.3 | Import Storyblok | ⏭️ |
+| 4.3 | [Import Storyblok V1](docs/api/storyblok.md) : JSON/ZIP local, simulation et création de brouillons | ✅ |
+| 4.3a | Storyblok V2 : connexion API et récupération des médias | ⏭️ |
+| 4.3b | Storyblok V3 : synchronisation incrémentale et accompagnement frontend | ⏭️ |
 | 4.4 | Workflows personnalisés, OIDC, RLS PostgreSQL | ⏭️ |
 | 4.5 | OAuth 2.1 pour MCP | ⏭️ |
 

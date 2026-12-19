@@ -908,6 +908,23 @@ pub struct ImportReport {
     pub errors: Vec<String>,
 }
 
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct StoryblokReport {
+    pub applied: bool,
+    pub confirmation: Option<String>,
+    pub mapping: BTreeMap<String, String>,
+    pub new_components: Vec<String>,
+    pub stories: usize,
+    pub skipped: usize,
+    pub translations: usize,
+    pub folders: usize,
+    pub assets: usize,
+    pub links: usize,
+    pub warnings: Vec<String>,
+    pub errors: Vec<String>,
+}
+
 /// Serde helper distinguishing "absent" from "null" for PATCH semantics.
 pub mod double_option {
     use serde::{Deserialize, Deserializer, Serialize, Serializer};

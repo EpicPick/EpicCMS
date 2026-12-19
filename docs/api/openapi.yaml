@@ -707,6 +707,43 @@ paths:
       parameters:
         - {name: space, in: path, required: true, schema: {type: string}}
       responses: {"200": {description: OK}, "4XX": {$ref: "#/components/responses/Problem"}}
+  /api/v1/spaces/{space}/import/storyblok:
+    post:
+      summary: Simulate an offline Storyblok import, or apply the same file and mapping with X-Import-Confirm
+      x-required-scope: "import:write"
+      parameters:
+        - {name: space, in: path, required: true, schema: {type: string}}
+        - {name: mapping, in: query, description: JSON object mapping source component names to target keys, schema: {type: string}}
+        - {name: X-Import-Confirm, in: header, description: Confirmation returned by a successful simulation, schema: {type: string}}
+      requestBody:
+        required: true
+        content:
+          application/octet-stream: {schema: {type: string, format: binary}}
+          application/json: {schema: {type: object, required: [components, stories]}}
+          application/zip: {schema: {type: string, format: binary}}
+      responses:
+        "200":
+          description: Compatibility report. No writes without confirmation.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [applied, confirmation, errors, warnings, stories, skipped, mapping]
+                properties:
+                  applied: {type: boolean}
+                  confirmation: {type: [string, "null"]}
+                  mapping: {type: object, additionalProperties: {type: string}}
+                  newComponents: {type: array, items: {type: string}}
+                  errors: {type: array, items: {type: string}}
+                  warnings: {type: array, items: {type: string}}
+                  stories: {type: integer}
+                  skipped: {type: integer}
+                  translations: {type: integer}
+                  folders: {type: integer}
+                  assets: {type: integer}
+                  links: {type: integer}
+        "409": {description: Simulation no longer valid}
+        "4XX": {$ref: "#/components/responses/Problem"}
   /api/v1/spaces/{space}/import:
     post:
       summary: "POST /spaces/{space}/import"

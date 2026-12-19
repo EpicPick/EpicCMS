@@ -1,0 +1,26 @@
+{
+  "components": [
+    {"name":"landing","is_root":true,"schema":{
+      "title":{"type":"text","required":true,"pos":0},
+      "body":{"type":"bloks","pos":1},
+      "next":{"type":"multilink","pos":2},
+      "badge":{"type":"custom","field_type":"badge"}
+    }},
+    {"name":"intro_banner","is_root":false,"schema":{
+      "heading":{"type":"text"},
+      "copy":{"type":"richtext"},
+      "image":{"type":"asset"}
+    }}
+  ],
+  "stories": [
+    {"uuid":"01930301-0000-7000-8000-000000000001","name":"L’atelier","full_slug":"visite/atelier","content":{
+      "component":"landing","title":"L’atelier","body":[
+        {"component":"intro_banner","_uid":"01930301-0000-7000-8000-000000000003","heading":"Bienvenue",
+         "copy":{"type":"doc","content":[{"type":"paragraph","content":[{"type":"text","text":"Bois local","marks":[{"type":"bold"}]}]}]}}
+      ],"next":{"linktype":"story","id":"01930301-0000-7000-8000-000000000002"}}},
+    {"uuid":"01930301-0000-7000-8000-000000000002","name":"Contact","full_slug":"visite/contact","content":{
+      "component":"landing","title":"Contact","next":{"linktype":"story","id":"01930301-0000-7000-8000-000000000001"}}},
+    {"uuid":"01930301-0000-7000-8000-000000000001","name":"Workshop","lang":"en","full_slug":"visit/workshop","content":{
+      "component":"landing","title":"The workshop"}}
+  ]
+}

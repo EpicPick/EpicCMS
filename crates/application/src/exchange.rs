@@ -22,6 +22,7 @@ use uuid::Uuid;
 pub const FORMAT: &str = "epiccms-export";
 pub const FORMAT_VERSION: u32 = 1;
 const MAX_IMPORT_BYTES: usize = 200 * 1024 * 1024;
+pub mod storyblok;
 
 #[derive(Debug, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -324,7 +325,7 @@ pub async fn export_zip(
     Ok(buf.into_inner())
 }
 
-fn read_zip(data: &[u8]) -> AppResult<(Manifest, HashMap<String, Vec<u8>>)> {
+fn unpack(data: &[u8]) -> AppResult<HashMap<String, Vec<u8>>> {
     if data.len() > MAX_IMPORT_BYTES {
         return Err(AppError::PayloadTooLarge(
             "import archive is too large".into(),
@@ -333,6 +334,9 @@ fn read_zip(data: &[u8]) -> AppResult<(Manifest, HashMap<String, Vec<u8>>)> {
     let mut archive = zip::ZipArchive::new(IoCursor::new(data))
         .map_err(|_| AppError::bad("not a valid ZIP archive"))?;
     let mut files = HashMap::new();
+    if archive.len() > 10_000 {
+        return Err(AppError::bad("too many entries in archive"));
+    }
     let mut total = 0usize;
     for i in 0..archive.len() {
         let mut f = archive
@@ -356,8 +360,15 @@ fn read_zip(data: &[u8]) -> AppResult<(Manifest, HashMap<String, Vec<u8>>)> {
                 "uncompressed archive is too large".into(),
             ));
         }
-        files.insert(name, buf);
+        if files.insert(name, buf).is_some() {
+            return Err(AppError::bad("duplicate archive entry"));
+        }
     }
+    Ok(files)
+}
+
+fn read_zip(data: &[u8]) -> AppResult<(Manifest, HashMap<String, Vec<u8>>)> {
+    let files = unpack(data)?;
     let manifest: Manifest = serde_json::from_slice(
         files
             .get("manifest.json")

@@ -2,10 +2,11 @@
 
 ## Ce qui marche (vérifié)
 - Image Docker construite, test [Compose local](docs/runbooks/deployment.md) réussi via Caddy en HTTPS. Projet de test démonté après vérification.
-- `cargo test --workspace` : 55 tests réussis, dont OpenAPI, panne S3, publication programmée et conversion d’images. Formatage, Clippy, `cargo deny check`, bridge et admin release validés.
+- `cargo test --workspace` : 58 tests réussis, dont OpenAPI, panne S3, publication programmée, conversion d’images et import Storyblok. Formatage, Clippy, `cargo deny check`, bridge et admin release validés.
+- [Import Storyblok V1](docs/api/storyblok.md) : Paramètres → Import Storyblok. Tester avec `tests/fixtures/storyblok.json`. Import local uniquement, sans publication ni écrasement. Les écritures sont transactionnelles par opération, pas sur l’ensemble de l’archive.
 - [Images WebP et AVIF](docs/api/images.md) : migration 0003 et worker requis. Conversion des JPEG et PNG statiques existants et nouveaux, liens dans la médiathèque et sélection par taille sur le site de démo.
 - [Publication programmée](docs/api/publication.md) : migration 0002 et worker requis. Le nom public vient du titre publié ou, à défaut, du chemin. Purger les éventuels caches HTTP externes de l’ancienne version.
-- Playwright : 15/15 sur une base dédiée, avec texte riche, navigation clavier dans les composants, aperçu et contrat OpenAPI de sauvegarde. Exécuter `npm ci` avant Trunk. Les exemples de rendu du site sont décrits dans le [runbook](docs/runbooks/development.md).
+- Playwright : 16/16 sur une base dédiée, avec texte riche, navigation clavier dans les composants, aperçu, import Storyblok et contrat OpenAPI de sauvegarde. Exécuter `npm ci` avant Trunk. Les exemples de rendu du site sont décrits dans le [runbook](docs/runbooks/development.md).
 - Benchmark Delivery : 149 465 requêtes sans erreur ; restauration, indisponibilité S3 et redémarrage du worker vérifiés. Détail et protocole : [rapport de recette](docs/recette/RAPPORT.md).
 - Démarrage : voir README « Démarrage rapide ». Identifiants de démo : `var/demo-credentials.json` (git-ignoré, générés par `seed-demo`).
 
