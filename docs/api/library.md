@@ -61,8 +61,8 @@ site peut fournir un exemple de chaque bloc dans `/epic-components.html` (voir
 
 - `GET /api/v1/spaces/{space}/kits` : kits disponibles, nombre de composants et part
   déjà installée.
-- `POST /api/v1/spaces/{space}/kits/{kit}/install` : renvoie `created`, `skipped` et
-  `extended`.
+- `POST /api/v1/spaces/{space}/kits/{kit}/install` : renvoie `created`, `skipped`,
+  `extended` et `templates` (clés des [modèles de pages](templates.md) ajoutés).
 - `PATCH /api/v1/spaces/{space}/components/{key}` avec
   `{"category": "Conversion", "icon": "price", "tags": ["prix", "offres"]}`.
 - `GET /api/v1/spaces/{space}/components` : chaque composant porte `category`, `icon` et

@@ -16,6 +16,7 @@ pub mod ops;
 pub mod richtext;
 pub mod schema;
 pub mod storyblok;
+pub mod templates;
 pub mod text;
 pub mod workflow;
 

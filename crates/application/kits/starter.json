@@ -2221,5 +2221,824 @@
     ]
    }
   }
+ ],
+ "templates": [
+  {
+   "key": "accueil",
+   "name": "Page d'accueil",
+   "category": "Pages essentielles",
+   "description": "Accroche, atouts, présentation, témoignages et appel à l'action.",
+   "contentType": "page",
+   "fields": {
+    "title": "Accueil",
+    "body": [
+     {
+      "component": "hero",
+      "fields": {
+       "eyebrow": "Votre activité",
+       "title": "Votre promesse en une phrase",
+       "description": {
+        "type": "doc",
+        "content": [
+         {
+          "type": "paragraph",
+          "content": [
+           {
+            "type": "text",
+            "text": "Expliquez en deux lignes ce que vous faites et pour qui."
+           }
+          ]
+         }
+        ]
+       },
+       "cta": {
+        "kind": "url",
+        "url": "/services",
+        "label": "Découvrir nos services"
+       },
+       "variant": "dark"
+      }
+     },
+     {
+      "component": "features",
+      "fields": {
+       "heading": "Pourquoi nous choisir",
+       "intro": "Trois raisons concrètes de vous faire confiance.",
+       "items": [
+        {
+         "component": "feature_item",
+         "fields": {
+          "icon": "star",
+          "title": "Premier atout",
+          "body": "Une phrase qui le prouve."
+         }
+        },
+        {
+         "component": "feature_item",
+         "fields": {
+          "icon": "shield",
+          "title": "Deuxième atout",
+          "body": "Une phrase qui le prouve."
+         }
+        },
+        {
+         "component": "feature_item",
+         "fields": {
+          "icon": "clock",
+          "title": "Troisième atout",
+          "body": "Une phrase qui le prouve."
+         }
+        }
+       ]
+      }
+     },
+     {
+      "component": "text_image",
+      "fields": {
+       "heading": "Qui sommes-nous",
+       "body": {
+        "type": "doc",
+        "content": [
+         {
+          "type": "paragraph",
+          "content": [
+           {
+            "type": "text",
+            "text": "Présentez votre histoire, votre équipe et votre façon de travailler."
+           }
+          ]
+         }
+        ]
+       },
+       "image_side": "right"
+      }
+     },
+     {
+      "component": "testimonials",
+      "fields": {
+       "heading": "Ils nous font confiance",
+       "items": [
+        {
+         "component": "testimonial",
+         "fields": {
+          "quote": "Citation d'un client satisfait.",
+          "author": "Prénom N.",
+          "role": "Ville"
+         }
+        },
+        {
+         "component": "testimonial",
+         "fields": {
+          "quote": "Une deuxième citation, si possible sur un autre service.",
+          "author": "Prénom N.",
+          "role": "Ville"
+         }
+        }
+       ]
+      }
+     },
+     {
+      "component": "cta_banner",
+      "fields": {
+       "title": "Parlons de votre projet",
+       "text": "Une phrase pour inviter le visiteur à vous contacter.",
+       "primary": {
+        "kind": "url",
+        "url": "/contact",
+        "label": "Nous contacter"
+       },
+       "tone": "accent"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "key": "services",
+   "name": "Services",
+   "category": "Pages essentielles",
+   "description": "Bandeau, offre détaillée en cartes, méthode, FAQ et contact.",
+   "contentType": "page",
+   "fields": {
+    "title": "Services",
+    "body": [
+     {
+      "component": "page_header",
+      "fields": {
+       "eyebrow": "Services",
+       "title": "Ce que nous faisons pour vous",
+       "intro": "Résumez votre offre en une ou deux phrases.",
+       "tone": "tinted"
+      }
+     },
+     {
+      "component": "cards",
+      "fields": {
+       "heading": "Nos prestations",
+       "columns": "3",
+       "items": [
+        {
+         "component": "card",
+         "fields": {
+          "title": "Prestation 1",
+          "body": "Pour qui, quel résultat."
+         }
+        },
+        {
+         "component": "card",
+         "fields": {
+          "title": "Prestation 2",
+          "body": "Pour qui, quel résultat."
+         }
+        },
+        {
+         "component": "card",
+         "fields": {
+          "title": "Prestation 3",
+          "body": "Pour qui, quel résultat."
+         }
+        }
+       ]
+      }
+     },
+     {
+      "component": "steps",
+      "fields": {
+       "heading": "Comment ça se passe",
+       "items": [
+        {
+         "component": "step_item",
+         "fields": {
+          "title": "Premier contact",
+          "body": "Ce qui se passe au début."
+         }
+        },
+        {
+         "component": "step_item",
+         "fields": {
+          "title": "Proposition",
+          "body": "Ce que le client reçoit."
+         }
+        },
+        {
+         "component": "step_item",
+         "fields": {
+          "title": "Réalisation",
+          "body": "Comment vous livrez."
+         }
+        }
+       ]
+      }
+     },
+     {
+      "component": "faq",
+      "fields": {
+       "heading": "Questions fréquentes",
+       "items": [
+        {
+         "component": "faq_item",
+         "fields": {
+          "question": "Quelle est la première question de vos clients ?",
+          "answer": {
+           "type": "doc",
+           "content": [
+            {
+             "type": "paragraph",
+             "content": [
+              {
+               "type": "text",
+               "text": "Répondez-y en deux ou trois phrases."
+              }
+             ]
+            }
+           ]
+          }
+         }
+        },
+        {
+         "component": "faq_item",
+         "fields": {
+          "question": "Combien de temps faut-il ?",
+          "answer": {
+           "type": "doc",
+           "content": [
+            {
+             "type": "paragraph",
+             "content": [
+              {
+               "type": "text",
+               "text": "Indiquez un délai ou une fourchette réaliste."
+              }
+             ]
+            }
+           ]
+          }
+         }
+        }
+       ]
+      }
+     },
+     {
+      "component": "cta_banner",
+      "fields": {
+       "title": "Parlons de votre projet",
+       "text": "Une phrase pour inviter le visiteur à vous contacter.",
+       "primary": {
+        "kind": "url",
+        "url": "/contact",
+        "label": "Nous contacter"
+       },
+       "tone": "accent"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "key": "a-propos",
+   "name": "À propos",
+   "category": "Pages essentielles",
+   "description": "Histoire, dates clés, équipe et chiffres.",
+   "contentType": "page",
+   "fields": {
+    "title": "À propos",
+    "body": [
+     {
+      "component": "page_header",
+      "fields": {
+       "eyebrow": "À propos",
+       "title": "Notre histoire",
+       "intro": "D'où vous venez et ce qui vous anime.",
+       "tone": "plain"
+      }
+     },
+     {
+      "component": "text_image",
+      "fields": {
+       "heading": "Notre mission",
+       "body": {
+        "type": "doc",
+        "content": [
+         {
+          "type": "paragraph",
+          "content": [
+           {
+            "type": "text",
+            "text": "Ce qui vous distingue et ce que vous défendez."
+           }
+          ]
+         }
+        ]
+       },
+       "image_side": "left"
+      }
+     },
+     {
+      "component": "timeline",
+      "fields": {
+       "heading": "Les dates clés",
+       "items": [
+        {
+         "component": "timeline_item",
+         "fields": {
+          "date": "Année",
+          "title": "Création",
+          "body": "Le point de départ."
+         }
+        },
+        {
+         "component": "timeline_item",
+         "fields": {
+          "date": "Année",
+          "title": "Une étape importante",
+          "body": "Ce qui a changé."
+         }
+        },
+        {
+         "component": "timeline_item",
+         "fields": {
+          "date": "Aujourd'hui",
+          "title": "Où vous en êtes",
+          "body": "Votre situation actuelle."
+         }
+        }
+       ]
+      }
+     },
+     {
+      "component": "team",
+      "fields": {
+       "heading": "L'équipe",
+       "items": [
+        {
+         "component": "team_member",
+         "fields": {
+          "name": "Prénom Nom",
+          "role": "Fonction",
+          "bio": "Une phrase de présentation."
+         }
+        },
+        {
+         "component": "team_member",
+         "fields": {
+          "name": "Prénom Nom",
+          "role": "Fonction",
+          "bio": "Une phrase de présentation."
+         }
+        }
+       ]
+      }
+     },
+     {
+      "component": "stats",
+      "fields": {
+       "heading": "En quelques chiffres",
+       "items": [
+        {
+         "component": "stat_item",
+         "fields": {
+          "value": "00",
+          "label": "années d'expérience"
+         }
+        },
+        {
+         "component": "stat_item",
+         "fields": {
+          "value": "00",
+          "label": "clients"
+         }
+        },
+        {
+         "component": "stat_item",
+         "fields": {
+          "value": "00 %",
+          "label": "de clients satisfaits"
+         }
+        }
+       ]
+      }
+     }
+    ]
+   }
+  },
+  {
+   "key": "contact",
+   "name": "Contact",
+   "category": "Pages essentielles",
+   "description": "Coordonnées, plan d'accès et questions pratiques.",
+   "contentType": "page",
+   "fields": {
+    "title": "Contact",
+    "body": [
+     {
+      "component": "page_header",
+      "fields": {
+       "eyebrow": "Contact",
+       "title": "Nous contacter",
+       "intro": "Comment et quand vous joindre.",
+       "tone": "tinted"
+      }
+     },
+     {
+      "component": "contact",
+      "fields": {
+       "heading": "Coordonnées",
+       "text": "Précisez le meilleur moyen de vous joindre.",
+       "email": "contact@exemple.fr",
+       "phone": "00 00 00 00 00",
+       "address": "Adresse\nCode postal Ville",
+       "hours": "Jours et horaires d'ouverture"
+      }
+     },
+     {
+      "component": "map",
+      "fields": {
+       "title": "Venir nous voir",
+       "address": "Adresse\nCode postal Ville",
+       "directions": "Transports, parking, accès."
+      }
+     },
+     {
+      "component": "faq",
+      "fields": {
+       "heading": "Questions fréquentes",
+       "items": [
+        {
+         "component": "faq_item",
+         "fields": {
+          "question": "Quelle est la première question de vos clients ?",
+          "answer": {
+           "type": "doc",
+           "content": [
+            {
+             "type": "paragraph",
+             "content": [
+              {
+               "type": "text",
+               "text": "Répondez-y en deux ou trois phrases."
+              }
+             ]
+            }
+           ]
+          }
+         }
+        },
+        {
+         "component": "faq_item",
+         "fields": {
+          "question": "Combien de temps faut-il ?",
+          "answer": {
+           "type": "doc",
+           "content": [
+            {
+             "type": "paragraph",
+             "content": [
+              {
+               "type": "text",
+               "text": "Indiquez un délai ou une fourchette réaliste."
+              }
+             ]
+            }
+           ]
+          }
+         }
+        }
+       ]
+      }
+     }
+    ]
+   }
+  },
+  {
+   "key": "tarifs",
+   "name": "Tarifs",
+   "category": "Pages essentielles",
+   "description": "Offres, comparatif et questions sur les prix.",
+   "contentType": "page",
+   "fields": {
+    "title": "Tarifs",
+    "body": [
+     {
+      "component": "page_header",
+      "fields": {
+       "eyebrow": "Tarifs",
+       "title": "Des prix clairs",
+       "intro": "Ce qui est inclus et comment se passe un devis.",
+       "tone": "plain"
+      }
+     },
+     {
+      "component": "pricing",
+      "fields": {
+       "heading": "Nos offres",
+       "items": [
+        {
+         "component": "pricing_plan",
+         "fields": {
+          "name": "Essentiel",
+          "price": "00 €",
+          "period": "par mois",
+          "features": "Inclus 1\nInclus 2",
+          "cta": {
+           "kind": "url",
+           "url": "/contact",
+           "label": "Choisir"
+          }
+         }
+        },
+        {
+         "component": "pricing_plan",
+         "fields": {
+          "name": "Confort",
+          "price": "00 €",
+          "period": "par mois",
+          "features": "Inclus 1\nInclus 2\nInclus 3",
+          "cta": {
+           "kind": "url",
+           "url": "/contact",
+           "label": "Choisir"
+          },
+          "highlighted": true
+         }
+        },
+        {
+         "component": "pricing_plan",
+         "fields": {
+          "name": "Sur mesure",
+          "price": "Sur devis",
+          "features": "Tout l'offre Confort\nAccompagnement dédié",
+          "cta": {
+           "kind": "url",
+           "url": "/contact",
+           "label": "Demander un devis"
+          }
+         }
+        }
+       ]
+      }
+     },
+     {
+      "component": "comparison",
+      "fields": {
+       "heading": "Comparer les offres",
+       "label_a": "Essentiel",
+       "label_b": "Confort",
+       "items": [
+        {
+         "component": "comparison_row",
+         "fields": {
+          "feature": "Critère 1",
+          "a": "Oui",
+          "b": "Oui"
+         }
+        },
+        {
+         "component": "comparison_row",
+         "fields": {
+          "feature": "Critère 2",
+          "a": "Non",
+          "b": "Oui"
+         }
+        }
+       ]
+      }
+     },
+     {
+      "component": "faq",
+      "fields": {
+       "heading": "Questions fréquentes",
+       "items": [
+        {
+         "component": "faq_item",
+         "fields": {
+          "question": "Quelle est la première question de vos clients ?",
+          "answer": {
+           "type": "doc",
+           "content": [
+            {
+             "type": "paragraph",
+             "content": [
+              {
+               "type": "text",
+               "text": "Répondez-y en deux ou trois phrases."
+              }
+             ]
+            }
+           ]
+          }
+         }
+        },
+        {
+         "component": "faq_item",
+         "fields": {
+          "question": "Combien de temps faut-il ?",
+          "answer": {
+           "type": "doc",
+           "content": [
+            {
+             "type": "paragraph",
+             "content": [
+              {
+               "type": "text",
+               "text": "Indiquez un délai ou une fourchette réaliste."
+              }
+             ]
+            }
+           ]
+          }
+         }
+        }
+       ]
+      }
+     }
+    ]
+   }
+  },
+  {
+   "key": "campagne",
+   "name": "Page de campagne",
+   "category": "Marketing",
+   "description": "Page d'atterrissage : accroche visuelle, preuves, offre et inscription.",
+   "contentType": "page",
+   "fields": {
+    "title": "Campagne",
+    "body": [
+     {
+      "component": "hero_split",
+      "fields": {
+       "eyebrow": "Offre",
+       "title": "Le bénéfice principal de votre offre",
+       "text": {
+        "type": "doc",
+        "content": [
+         {
+          "type": "paragraph",
+          "content": [
+           {
+            "type": "text",
+            "text": "Une phrase qui donne envie d'aller plus loin."
+           }
+          ]
+         }
+        ]
+       },
+       "image_side": "right",
+       "cta": {
+        "kind": "url",
+        "url": "/contact",
+        "label": "J'en profite"
+       }
+      }
+     },
+     {
+      "component": "logos",
+      "fields": {
+       "heading": "Ils nous font confiance",
+       "items": [
+        {
+         "component": "logo_item",
+         "fields": {
+          "name": "Client 1"
+         }
+        },
+        {
+         "component": "logo_item",
+         "fields": {
+          "name": "Client 2"
+         }
+        },
+        {
+         "component": "logo_item",
+         "fields": {
+          "name": "Client 3"
+         }
+        }
+       ]
+      }
+     },
+     {
+      "component": "features",
+      "fields": {
+       "heading": "Ce que vous obtenez",
+       "items": [
+        {
+         "component": "feature_item",
+         "fields": {
+          "icon": "check",
+          "title": "Bénéfice 1",
+          "body": "En une phrase."
+         }
+        },
+        {
+         "component": "feature_item",
+         "fields": {
+          "icon": "check",
+          "title": "Bénéfice 2",
+          "body": "En une phrase."
+         }
+        },
+        {
+         "component": "feature_item",
+         "fields": {
+          "icon": "check",
+          "title": "Bénéfice 3",
+          "body": "En une phrase."
+         }
+        }
+       ]
+      }
+     },
+     {
+      "component": "testimonials",
+      "fields": {
+       "heading": "Avis",
+       "items": [
+        {
+         "component": "testimonial",
+         "fields": {
+          "quote": "Un avis qui rassure.",
+          "author": "Prénom N."
+         }
+        }
+       ]
+      }
+     },
+     {
+      "component": "cta_banner",
+      "fields": {
+       "title": "Parlons de votre projet",
+       "text": "Une phrase pour inviter le visiteur à vous contacter.",
+       "primary": {
+        "kind": "url",
+        "url": "/contact",
+        "label": "Nous contacter"
+       },
+       "tone": "accent"
+      }
+     },
+     {
+      "component": "newsletter",
+      "fields": {
+       "title": "Restez informé",
+       "text": "Recevez nos prochaines offres.",
+       "button_label": "S'inscrire",
+       "action": {
+        "kind": "url",
+        "url": "/newsletter",
+        "label": "S'inscrire"
+       },
+       "privacy": "Désinscription en un clic."
+      }
+     }
+    ]
+   }
+  },
+  {
+   "key": "article-blog",
+   "name": "Article de blog",
+   "category": "Éditorial",
+   "description": "Chapô, contenu, citation et appel à l'action.",
+   "contentType": "article",
+   "fields": {
+    "title": "Titre de l'article",
+    "excerpt": "Le chapô : ce que le lecteur va apprendre.",
+    "body": {
+     "type": "doc",
+     "content": [
+      {
+       "type": "paragraph",
+       "content": [
+        {
+         "type": "text",
+         "text": "Rédigez votre article ici. Utilisez des intertitres pour le structurer."
+        }
+       ]
+      }
+     ]
+    },
+    "sections": [
+     {
+      "component": "quote",
+      "fields": {
+       "quote": "Une phrase forte à mettre en avant.",
+       "author": "Auteur"
+      }
+     },
+     {
+      "component": "cta_banner",
+      "fields": {
+       "title": "Parlons de votre projet",
+       "text": "Une phrase pour inviter le visiteur à vous contacter.",
+       "primary": {
+        "kind": "url",
+        "url": "/contact",
+        "label": "Nous contacter"
+       },
+       "tone": "accent"
+      }
+     }
+    ]
+   }
+  }
  ]
 }

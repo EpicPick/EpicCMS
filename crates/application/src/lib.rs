@@ -25,9 +25,11 @@ pub mod kits;
 pub mod mappers;
 pub mod outbox;
 pub mod preview;
+pub mod projects;
 pub mod schemas;
 pub mod security;
 pub mod spaces;
+pub mod templates;
 pub mod webhooks;
 
 pub use actor::{Actor, SpaceAccess};

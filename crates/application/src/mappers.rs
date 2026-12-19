@@ -51,6 +51,7 @@ pub fn space(s: &spaces::SpaceRow, role: Option<String>, scopes: Vec<String>) ->
         role,
         scopes,
         created_at: s.created_at,
+        is_template: s.is_template,
     }
 }
 

@@ -57,7 +57,21 @@ impl Scripted {
                 .push((name.into(), r.0, r.1.clone()));
             r
         };
-        if text.starts_with("page") {
+        if text == "modèle" {
+            record(
+                "list_templates",
+                call(&c, "list_templates", json!({})).await,
+            );
+            record(
+                "propose_page",
+                call(
+                    &c,
+                    "propose_page",
+                    json!({"type":"page","name":"Nouvelle page","template":"modele"}),
+                )
+                .await,
+            );
+        } else if text.starts_with("page") {
             record(
                 "list_components",
                 call(&c, "list_components", json!({})).await,
@@ -166,6 +180,61 @@ async fn count(env: &Env, space: &str) -> usize {
         .as_array()
         .unwrap()
         .len()
+}
+
+#[sqlx::test(migrator = "epiccms_persistence::MIGRATOR")]
+async fn template_is_previewed_before_applying(pool: sqlx::PgPool) {
+    let scripted = Arc::new(Scripted::default());
+    let env = start_chat(pool, Arc::new(Shared(scripted.clone()))).await;
+    scripted.base.set(env.base.clone()).unwrap();
+    env.space("alpha", None).await;
+    let p = env.page("alpha", "Accueil", "/home").await;
+    let admin = &env.admin;
+    admin
+        .ok(
+            Method::POST,
+            "/api/v1/spaces/alpha/templates",
+            json!({"name":"Modele","from":{"contentId":p["id"]}}),
+        )
+        .await;
+    let chat = admin
+        .ok(
+            Method::POST,
+            "/api/v1/spaces/alpha/assistant/chat",
+            say("modèle"),
+        )
+        .await;
+    {
+        let log = scripted.log.lock().unwrap();
+        assert!(
+            log.iter().any(|(n, err, v)| n == "list_templates"
+                && !*err
+                && v.to_string().contains("modele")),
+            "{log:?}"
+        );
+    }
+    let plan = &chat["plan"];
+    assert_eq!(plan["actions"][0]["details"][1], "Bloc : Hero");
+    assert_eq!(count(&env, "alpha").await, 1);
+    let result = admin
+        .ok(
+            Method::POST,
+            &format!(
+                "/api/v1/spaces/alpha/assistant/plans/{}/apply",
+                plan["id"].as_str().unwrap()
+            ),
+            json!({}),
+        )
+        .await;
+    let id = result["applied"][0]["contentId"].as_str().unwrap();
+    let new = admin
+        .json(&format!("/api/v1/spaces/alpha/contents/{id}"))
+        .await;
+    assert_eq!(new["document"]["fields"]["title"], "Nouvelle page");
+    assert_eq!(
+        new["document"]["fields"]["body"][0]["fields"]["title"],
+        "Hero Accueil"
+    );
 }
 
 #[sqlx::test(migrator = "epiccms_persistence::MIGRATOR")]

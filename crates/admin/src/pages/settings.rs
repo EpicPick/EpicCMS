@@ -118,6 +118,7 @@ fn General() -> impl IntoView {
                 <span class="help">"Chaîne explicite et déterministe, puis locale par défaut (paramètre fallback=chain de la Delivery API)."</span></div>
             <div class="field"><label class="label">"Consignes éditoriales (exposées aux agents comme donnée)"</label><textarea class="textarea" prop:value=move || guidelines.get() on:input=move |ev| guidelines.set(event_target_value(&ev))></textarea></div>
             <button class="btn btn-primary" style="margin-top:16px" disabled=!writable on:click=save>"Enregistrer"</button>
+            <crate::projects::TemplateSwitch/>
         </div></section>
     }
 }

@@ -68,10 +68,11 @@ pub struct SpaceRow {
     pub delivery_generation: i64,
     pub created_at: DateTime<Utc>,
     pub archived_at: Option<DateTime<Utc>>,
+    pub is_template: bool,
 }
 
 const SPACE_COLS: &str = "s.id, s.organization_id, s.slug, s.name, s.locales, s.default_locale, s.locale_fallbacks, \
-    s.preview_url, s.preview_origins, s.agent_publish_policy, s.guidelines, s.delivery_generation, s.created_at, s.archived_at";
+    s.preview_url, s.preview_origins, s.agent_publish_policy, s.guidelines, s.delivery_generation, s.created_at, s.archived_at, s.is_template";
 
 pub struct NewSpace<'a> {
     pub id: Uuid,

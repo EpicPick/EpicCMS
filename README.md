@@ -64,6 +64,7 @@ npx playwright test -c tests/e2e/playwright.config.ts    # recette navigateur (s
 | Configurer un agent MCP | [docs/integration/mcp.md](docs/integration/mcp.md) |
 | API (OpenAPI 3.1) | [docs/api/openapi.yaml](docs/api/openapi.yaml), servie sur `/api/v1/openapi.yaml` |
 | Richtext (AST) | [docs/api/richtext.md](docs/api/richtext.md) |
+| Modèles de pages et duplication d’espaces | [docs/api/templates.md](docs/api/templates.md) |
 | Modèle de menaces | [docs/security/threat-model.md](docs/security/threat-model.md) |
 | Design system et maquettes | [docs/design/design-system.md](docs/design/design-system.md) |
 | Client HTTP indépendant | [examples/integration/fetch-content.sh](examples/integration/fetch-content.sh) |

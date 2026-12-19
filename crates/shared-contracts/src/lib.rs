@@ -123,6 +123,74 @@ pub struct SpaceDto {
     /// Effective scopes of the caller in this space.
     pub scopes: Vec<String>,
     pub created_at: DateTime<Utc>,
+    /// The space can be duplicated to start a new project.
+    #[serde(default)]
+    pub is_template: bool,
+}
+
+/// Starts a new space from an existing one (instance administrators).
+/// Copies components, page templates, settings and optionally contents and media;
+/// never members, tokens, webhooks or publication state.
+#[derive(Debug, Clone, Serialize, Deserialize, Default)]
+#[serde(rename_all = "camelCase")]
+pub struct DuplicateSpaceRequest {
+    pub name: String,
+    #[serde(default)]
+    pub slug: Option<String>,
+    /// Copy draft contents and their media too (default: structure only).
+    #[serde(default)]
+    pub include_contents: bool,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct DuplicateSpaceResult {
+    pub space: SpaceDto,
+    pub components: usize,
+    pub templates: usize,
+    pub contents: usize,
+    pub assets: usize,
+}
+
+/// A pre-filled document to start a content from.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct TemplateDto {
+    pub id: Uuid,
+    pub key: String,
+    pub name: String,
+    pub description: Option<String>,
+    pub category: Option<String>,
+    pub content_type: String,
+    /// Names of the top-level sections, in order (for previews).
+    pub sections: Vec<String>,
+    pub document: Document,
+    pub updated_at: DateTime<Utc>,
+}
+
+/// Saves a template from an existing content (`from`) or from a document.
+#[derive(Debug, Clone, Serialize, Deserialize, Default)]
+#[serde(rename_all = "camelCase")]
+pub struct CreateTemplateRequest {
+    pub name: String,
+    #[serde(default)]
+    pub key: Option<String>,
+    #[serde(default)]
+    pub description: Option<String>,
+    #[serde(default)]
+    pub category: Option<String>,
+    #[serde(default)]
+    pub from: Option<TemplateSource>,
+    #[serde(default)]
+    pub document: Option<Document>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, Default)]
+#[serde(rename_all = "camelCase")]
+pub struct TemplateSource {
+    pub content_id: Uuid,
+    #[serde(default)]
+    pub locale: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, Default)]
@@ -272,6 +340,8 @@ pub struct KitDto {
     pub name: String,
     pub description: String,
     pub components: usize,
+    #[serde(default)]
+    pub templates: usize,
     /// Components of the kit whose key already exists in the space.
     pub installed: usize,
     pub categories: Vec<String>,
@@ -284,6 +354,9 @@ pub struct KitInstallResult {
     pub skipped: Vec<String>,
     /// Content types whose sections field now accepts the new blocks.
     pub extended: Vec<String>,
+    /// Page templates added.
+    #[serde(default)]
+    pub templates: Vec<String>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -449,6 +522,9 @@ pub struct CreateContentRequest {
     pub seo: Option<Seo>,
     #[serde(default)]
     pub external_id: Option<String>,
+    /// Start from a page template (key or id); `fields` override the template's.
+    #[serde(default)]
+    pub template: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, Default)]

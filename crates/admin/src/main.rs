@@ -5,7 +5,9 @@ mod editor;
 mod epic;
 mod library;
 mod pages;
+mod projects;
 mod state;
+mod templates;
 mod ui;
 
 fn main() {

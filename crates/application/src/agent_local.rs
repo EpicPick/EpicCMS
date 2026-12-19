@@ -162,6 +162,7 @@ impl SimulatedChat {
                 path: None,
                 locale: None,
                 fields,
+                template: None,
             };
             return Ok(match agent::stage_page(app, run.session, input).await {
                 Ok(_) => format!(

@@ -49,6 +49,13 @@ pub fn router(state: ApiState) -> Router {
         .route("/users", post(create_user))
         .route("/spaces", get(list_spaces).post(create_space))
         .route("/spaces/{space}", get(get_space).patch(update_space))
+        .route(
+            "/spaces/{space}/templates",
+            get(list_templates).post(create_template),
+        )
+        .route("/spaces/{space}/templates/{key}", delete(delete_template))
+        .route("/spaces/{space}/template", put(mark_template))
+        .route("/spaces/{space}/duplicate", post(duplicate_space))
         .route("/spaces/{space}/dashboard", get(dashboard))
         .route(
             "/spaces/{space}/members",
@@ -452,6 +459,62 @@ async fn organize_component(
     let access = s.app.access(&auth.actor, &space).await?;
     Ok(Json(
         schemas::organize(&s.app, &auth.actor, &access, &key, req).await?,
+    ))
+}
+
+async fn list_templates(
+    State(s): State<ApiState>,
+    auth: Auth,
+    Path(space): Path<String>,
+) -> R<Json<Vec<TemplateDto>>> {
+    let access = s.app.access(&auth.actor, &space).await?;
+    Ok(Json(appl::templates::list(&s.app, &access).await?))
+}
+async fn create_template(
+    State(s): State<ApiState>,
+    auth: Auth,
+    Path(space): Path<String>,
+    Json(req): Json<CreateTemplateRequest>,
+) -> R<Json<TemplateDto>> {
+    let access = s.app.access(&auth.actor, &space).await?;
+    Ok(Json(
+        appl::templates::create(&s.app, &auth.actor, &access, req).await?,
+    ))
+}
+async fn delete_template(
+    State(s): State<ApiState>,
+    auth: Auth,
+    Path((space, key)): Path<(String, String)>,
+) -> R<StatusCode> {
+    let access = s.app.access(&auth.actor, &space).await?;
+    appl::templates::delete(&s.app, &auth.actor, &access, &key).await?;
+    Ok(StatusCode::NO_CONTENT)
+}
+#[derive(serde::Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct MarkTemplate {
+    is_template: bool,
+}
+async fn mark_template(
+    State(s): State<ApiState>,
+    auth: Auth,
+    Path(space): Path<String>,
+    Json(req): Json<MarkTemplate>,
+) -> R<Json<SpaceDto>> {
+    let access = s.app.access(&auth.actor, &space).await?;
+    Ok(Json(
+        appl::projects::mark(&s.app, &auth.actor, &access, req.is_template).await?,
+    ))
+}
+async fn duplicate_space(
+    State(s): State<ApiState>,
+    auth: Auth,
+    Path(space): Path<String>,
+    Json(req): Json<DuplicateSpaceRequest>,
+) -> R<Json<DuplicateSpaceResult>> {
+    let access = s.app.access(&auth.actor, &space).await?;
+    Ok(Json(
+        appl::projects::duplicate(&s.app, &auth.actor, &access, req).await?,
     ))
 }
 

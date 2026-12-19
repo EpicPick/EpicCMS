@@ -4,6 +4,10 @@ EpicCMS propose deux assistants. **Epic** est une conversation disponible sur to
 écrans d'un espace : il crée des pages, des blocs, des traductions et des composants.
 La **réécriture de bloc** se trouve dans l'inspecteur. Les deux ne font que proposer.
 
+Pour créer une page depuis un [modèle](templates.md), Epic peut lire les clés,
+types et sections via `list_templates`, puis passer `template` à `propose_page`.
+Le plan présente les sections du brouillon proposé avant son application.
+
 ## Epic, l'assistant conversationnel
 
 Le bouton **Demander à Epic** apparaît en bas à droite quand l'assistant est activé et

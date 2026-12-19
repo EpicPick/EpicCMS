@@ -15,6 +15,7 @@ pub mod folders;
 pub mod identity;
 pub mod outbox;
 pub mod spaces;
+pub mod templates;
 pub mod workflow;
 
 use sqlx::postgres::PgPoolOptions;

@@ -113,16 +113,16 @@ Le [serveur MCP](docs/adr/ADR-001-EpicCMS.md#7-serveur-mcp-natif) permet déjà 
 | ID | Travail à réaliser | Statut |
 |---|---|---|
 | C3a | [Bibliothèque de composants](docs/api/library.md) : kit de 55 composants (35 sections) en 8 dossiers, installation idempotente, rangement (dossier, icône, mots-clés), sélecteur de blocs avec aperçu, moteur de rendu commun aux sites de démo ([ADR-005](docs/adr/ADR-005-component-library.md)) | ✅ |
-| C3b | Modèles de pages réutilisables (sections pré-remplies), insérables depuis l’éditeur et par Epic | ⬜ |
-| E1 | Dupliquer un espace en remappant les références, sans recopier de secrets, de comptes ou d’accès client | ⬜ |
-| E2 | Créer un projet depuis un modèle d’espace et personnaliser ses contenus avec l’assistant IA | ⬜ |
+| C3b | [Modèles de pages](docs/api/templates.md) : galerie, enregistrement depuis l’éditeur et propositions par Epic | ✅ |
+| E1 | [Dupliquer un espace](docs/api/templates.md) en remappant les références, sans recopier de secrets, de comptes ou d’accès client | ✅ |
+| E2 | [Créer un projet depuis un modèle d’espace](docs/api/templates.md) et personnaliser ses contenus avec l’assistant IA | ✅ |
 
 ## P2 — Intégration frontend
 
 | ID | Travail à réaliser | Statut |
 |---|---|---|
 | F5 | Générer des types TypeScript à partir des schémas de composants | ⬜ |
-| F6 | Exemples Next.js, Nuxt et Astro : Delivery, aperçu et rendu des blocs, sans framework obligatoire | ⬜ |
+| F6 | Exemples Next.js, Nuxt, Astro et Symfony/Twig : Delivery, aperçu et rendu des blocs, sans framework obligatoire | ⬜ |
 | F7 | Explorateur API interactif intégré à l’administration | ⬜ |
 
 ## Fonctionnalités reportées

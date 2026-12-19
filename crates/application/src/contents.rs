@@ -424,6 +424,33 @@ pub async fn create(
         .latest(&def.key)
         .ok_or_else(|| AppError::not_found("component version"))?;
     let mut fields = default_fields(schema);
+    let mut seo = req.seo;
+    if let Some(t) = &req.template {
+        access.require(Scope::ContentRead)?;
+        let row = epiccms_persistence::templates::find(&app.db, access.id(), t)
+            .await?
+            .ok_or_else(|| {
+                AppError::invalid("/template", "unknown_template", "template does not exist")
+            })?;
+        if row.content_type != def.key {
+            return Err(AppError::invalid(
+                "/template",
+                "template_type_mismatch",
+                format!("template `{}` is for `{}`", row.key, row.content_type),
+            ));
+        }
+        let doc = epiccms_domain::templates::instantiate(
+            &Document::from_value(row.document).map_err(AppError::Internal)?,
+        );
+        fields.extend(doc.fields);
+        seo = seo.or(doc.seo);
+        // the new page carries its own name, not the template's
+        if let Some(f) = schema.field("title")
+            && matches!(f.kind, FieldKind::Text { .. } | FieldKind::Textarea { .. })
+        {
+            fields.insert("title".into(), json!(name));
+        }
+    }
     if let Some(given) = req.fields {
         fields.extend(given);
     }
@@ -437,7 +464,7 @@ pub async fn create(
         component: def.key.clone(),
         schema_version: schema.version,
         fields,
-        seo: req.seo,
+        seo,
     };
     let id = Uuid::now_v7();
     let mut tx = app.db.begin().await?;

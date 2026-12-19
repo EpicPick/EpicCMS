@@ -50,6 +50,7 @@ components:
         path: {type: [string, "null"]}
         folderId: {type: [string, "null"], format: uuid}
         externalId: {type: [string, "null"]}
+        template: {type: [string, "null"], description: "Clé ou UUID du modèle de même type"}
         fields: {type: [object, "null"]}
         seo: {type: [object, "null"]}
     Workflow:
@@ -295,6 +296,57 @@ paths:
         - {name: key, in: path, required: true, schema: {type: string}}
       requestBody: {content: {application/json: {schema: {type: object}}}}
       responses: {"200": {description: OK}, "4XX": {$ref: "#/components/responses/Problem"}}
+  /api/v1/spaces/{space}/templates:
+    get:
+      summary: "Modèles de pages de l’espace"
+      x-required-scope: "content:read"
+      parameters:
+        - {name: space, in: path, required: true, schema: {type: string}}
+      responses: {"200": {description: OK}, "4XX": {$ref: "#/components/responses/Problem"}}
+    post:
+      summary: "Créer un modèle depuis un brouillon (from) ou un document"
+      x-required-scope: "content:write"
+      parameters:
+        - {name: space, in: path, required: true, schema: {type: string}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name]
+              properties:
+                name: {type: string, maxLength: 120}
+                key: {type: string}
+                description: {type: string}
+                category: {type: string}
+                from: {type: object, required: [contentId], properties: {contentId: {type: string, format: uuid}, locale: {type: string}}}
+                document: {type: object}
+              oneOf: [{required: [from]}, {required: [document]}]
+      responses: {"200": {description: OK}, "4XX": {$ref: "#/components/responses/Problem"}}
+  /api/v1/spaces/{space}/templates/{key}:
+    delete:
+      summary: "Supprimer un modèle de page"
+      x-required-scope: "content:write"
+      parameters:
+        - {name: space, in: path, required: true, schema: {type: string}}
+        - {name: key, in: path, required: true, schema: {type: string}}
+      responses: {"204": {description: Supprimé}, "4XX": {$ref: "#/components/responses/Problem"}}
+  /api/v1/spaces/{space}/template:
+    put:
+      summary: "Marquer un espace modèle (propriétaire ou administrateur)"
+      x-required-scope: "settings:write"
+      parameters:
+        - {name: space, in: path, required: true, schema: {type: string}}
+      requestBody: {required: true, content: {application/json: {schema: {type: object, required: [isTemplate], properties: {isTemplate: {type: boolean}}}}}}
+      responses: {"200": {description: OK}, "4XX": {$ref: "#/components/responses/Problem"}}
+  /api/v1/spaces/{space}/duplicate:
+    post:
+      summary: "Dupliquer un espace (administrateur d’instance)"
+      parameters:
+        - {name: space, in: path, required: true, schema: {type: string}}
+      requestBody: {required: true, content: {application/json: {schema: {type: object, required: [name], properties: {name: {type: string}, slug: {type: string}, includeContents: {type: boolean, default: false}}}}}}
+      responses: {"200": {description: Espace et compteurs de copie}, "4XX": {$ref: "#/components/responses/Problem"}}
   /api/v1/spaces/{space}/kits:
     get:
       summary: "GET /spaces/{space}/kits — component kits and how much of each is installed"

@@ -221,6 +221,7 @@ fn NewContentDialog(
     let name = RwSignal::new(String::new());
     let path = RwSignal::new(String::new());
     let folder_sel = RwSignal::new(folder.map(|f| f.to_string()).unwrap_or_default());
+    let template = RwSignal::new(None::<String>);
     let error = RwSignal::new(None::<String>);
     let busy = RwSignal::new(false);
     let submit = move |ev: leptos::ev::SubmitEvent| {
@@ -228,6 +229,7 @@ fn NewContentDialog(
         busy.set(true);
         let req = CreateContentRequest {
             content_type: ctype.get_untracked(),
+            template: template.get_untracked(),
             name: name.get_untracked(),
             locale: Some(locale.clone()),
             path: Some(path.get_untracked()).filter(|p| !p.trim().is_empty()),
@@ -247,13 +249,14 @@ fn NewContentDialog(
     };
     view! {
         <Modal title="Nouveau contenu" on_close=on_close>
-            <form on:submit=submit>
+            <form class="template-form" on:submit=submit>
                 <div class="dialog-body">
                     {move || error.get().map(|e| view! { <div class="banner banner-error" style="margin-bottom:12px">{e}</div> })}
                     <div class="field"><label class="label" for="nc-type">"Type de contenu"</label>
-                        <select id="nc-type" class="select" prop:value=move || ctype.get() on:change=move |ev| ctype.set(event_target_value(&ev))>
+                        <select id="nc-type" class="select" prop:value=move || ctype.get() on:change=move |ev| {template.set(None);ctype.set(event_target_value(&ev))}>
                             {types.iter().map(|c| view! { <option value=c.key.clone()>{format!("{} ({})", c.name, c.kind)}</option> }).collect::<Vec<_>>()}
                         </select></div>
+                    <crate::templates::Gallery ctype=ctype selected=template/>
                     <div class="field"><label class="label" for="nc-name">"Nom"<span class="req">"*"</span></label>
                         <input id="nc-name" class="input" required maxlength="200" prop:value=move || name.get() on:input=move |ev| name.set(event_target_value(&ev))/></div>
                     <div class="form-grid" style="margin-top:16px">

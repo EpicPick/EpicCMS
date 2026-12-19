@@ -96,9 +96,9 @@ pub fn Components() -> impl IntoView {
             {
                 Ok(r) => {
                     st.toast(format!(
-                        "{} composant(s) ajouté(s), {} déjà présent(s)",
+                        "{} composant(s) et {} modèle(s) ajouté(s)",
                         r.created.len(),
-                        r.skipped.len()
+                        r.templates.len()
                     ));
                     reload.update(|n| *n += 1);
                 }
@@ -203,6 +203,7 @@ pub fn Components() -> impl IntoView {
     };
     view! {
         <TopBar title="Composants">
+            <crate::templates::ManageTemplates/>
             {move || current().map(|c| view! { <span class="badge badge-info plain">{format!("{} · v{}", c.kind, c.latest_version)}</span> })}
             <button class="btn" disabled=move || !writable() || draft.get().is_none() on:click=move |_| submit_version(true) data-testid="analyze">"Analyser la compatibilité"</button>
             <button class="btn btn-primary" disabled=move || !writable() || draft.get().is_none() on:click=move |_| submit_version(false) data-testid="create-version">
@@ -210,12 +211,12 @@ pub fn Components() -> impl IntoView {
         </TopBar>
         <div class="page"><div class="schema-layout">
             <aside class="card" aria-label="Liste des composants">
-                {move || kits.get().and_then(|r| r.ok()).unwrap_or_default().into_iter().filter(|k| k.installed < k.components).map(|k| { let key = k.key.clone(); view! {
+                {move || kits.get().and_then(|r| r.ok()).unwrap_or_default().into_iter().map(|k| { let key = k.key.clone(); let complete=k.installed==k.components; view! {
                     <div class="kit-banner" data-testid="kit-banner">
                         <strong>{k.name.clone()}</strong>
                         <span class="xs muted">{format!("{} blocs prêts à l'emploi, rangés par dossier ({} déjà présents)", k.components, k.installed)}</span>
                         <button class="btn btn-sm btn-primary" data-testid="install-kit" disabled=move || !writable() || installing.get() on:click=move |_| install_kit(key.clone())>
-                            {move || if installing.get() { "Installation…" } else { "Installer le kit" }}</button>
+                            {move || if installing.get() { "Installation…" } else if complete { "Réinstaller les modèles manquants" } else { "Installer le kit" }}</button>
                     </div>
                 }}).collect::<Vec<_>>()}
                 <div class="toolbar"><input class="input" placeholder="Rechercher : tarifs, équipe…" aria-label="Filtrer les composants" prop:value=move || filter.get() on:input=move |ev| filter.set(event_target_value(&ev))/>

@@ -83,7 +83,7 @@ pub struct ExportedAsset {
 /// Full export as structured JSON (also used by the MCP `export_space` tool).
 pub async fn export_json(app: &App, actor: &Actor, access: &SpaceAccess) -> AppResult<Value> {
     access.require(Scope::ExportRead)?;
-    let (comps, flds, conts, assets, redirects) = collect(app, access, false).await?;
+    let (comps, flds, conts, assets, redirects) = collect(app, access, false, true).await?;
     audit::record(
         &app.db,
         actor,
@@ -114,7 +114,12 @@ type Collected = (
     Vec<RedirectDto>,
 );
 
-async fn collect(app: &App, access: &SpaceAccess, include_assets: bool) -> AppResult<Collected> {
+async fn collect(
+    app: &App,
+    access: &SpaceAccess,
+    include_assets: bool,
+    include_contents: bool,
+) -> AppResult<Collected> {
     let sid = access.id();
     let mut comps = Vec::new();
     for d in components::list_definitions(&app.db, sid).await? {
@@ -134,6 +139,9 @@ async fn collect(app: &App, access: &SpaceAccess, include_assets: bool) -> AppRe
                 tags: d.tags,
             },
         });
+    }
+    if !include_contents {
+        return Ok((comps, vec![], vec![], vec![], vec![]));
     }
     let folder_rows = folder_repo::list(&app.db, sid).await?;
     let folder_path: HashMap<Uuid, String> =
@@ -254,8 +262,20 @@ pub async fn export_zip(
     access: &SpaceAccess,
     include_assets: bool,
 ) -> AppResult<Vec<u8>> {
+    export_zip_with(app, actor, access, include_assets, true).await
+}
+
+/// Export archive; without contents it holds the structure only (components).
+pub async fn export_zip_with(
+    app: &App,
+    actor: &Actor,
+    access: &SpaceAccess,
+    include_assets: bool,
+    include_contents: bool,
+) -> AppResult<Vec<u8>> {
     access.require(Scope::ExportRead)?;
-    let (comps, flds, conts, assets, redirects) = collect(app, access, include_assets).await?;
+    let (comps, flds, conts, assets, redirects) =
+        collect(app, access, include_assets, include_contents).await?;
     let mut files: Vec<(String, Vec<u8>)> = vec![
         (
             "components.json".into(),
@@ -400,7 +420,7 @@ fn read_zip(data: &[u8]) -> AppResult<(Manifest, HashMap<String, Vec<u8>>)> {
     Ok((manifest, files))
 }
 
-fn rewrite_ids(v: &mut Value, map: &BTreeMap<Uuid, Uuid>) {
+pub(crate) fn rewrite_ids(v: &mut Value, map: &BTreeMap<Uuid, Uuid>) {
     match v {
         Value::Object(o) => {
             for key in ["contentId", "assetId"] {
@@ -426,6 +446,19 @@ pub async fn import_zip(
     access: &SpaceAccess,
     data: &[u8],
     dry_run: bool,
+) -> AppResult<ImportReport> {
+    import_archive(app, actor, access, data, dry_run, false).await
+}
+
+/// A fresh space needs the original schema version numbers and a complete
+/// content id map before any document (including forward links) is validated.
+pub(crate) async fn import_archive(
+    app: &App,
+    actor: &Actor,
+    access: &SpaceAccess,
+    data: &[u8],
+    dry_run: bool,
+    fresh: bool,
 ) -> AppResult<ImportReport> {
     access.require(Scope::ImportWrite)?;
     access.require(Scope::SchemasWrite)?;
@@ -464,11 +497,13 @@ pub async fn import_zip(
     while !pending.is_empty() {
         let before = pending.len();
         pending.retain(|c| {
-            let deps = c
-                .versions
-                .last()
-                .map(|s| s.referenced_components())
-                .unwrap_or_default();
+            let deps = (if fresh {
+                c.versions.first()
+            } else {
+                c.versions.last()
+            })
+            .map(|s| s.referenced_components())
+            .unwrap_or_default();
             if deps.iter().all(|d| d == &c.key || known.contains(d)) {
                 known.insert(c.key.clone());
                 ordered.push(c);
@@ -509,7 +544,11 @@ pub async fn import_zip(
                         actor,
                         access,
                         CreateComponentRequest {
-                            schema: latest.clone(),
+                            schema: if fresh {
+                                c.versions[0].clone()
+                            } else {
+                                latest.clone()
+                            },
                             organization: c.organization.clone(),
                         },
                     )
@@ -541,6 +580,23 @@ pub async fn import_zip(
                     continue;
                 }
                 report.components_versioned.push(c.key.clone());
+            }
+        }
+    }
+    if fresh {
+        for component in &ordered {
+            for schema in component.versions.iter().skip(1) {
+                schemas::new_version(
+                    app,
+                    actor,
+                    access,
+                    &component.key,
+                    NewVersionRequest {
+                        schema: schema.clone(),
+                        dry_run: false,
+                    },
+                )
+                .await?;
             }
         }
     }
@@ -624,6 +680,21 @@ pub async fn import_zip(
         .await?;
         match crate::assets::complete(app, actor, access, ticket.asset.id).await {
             Ok(dto) => {
+                if fresh {
+                    crate::assets::update(
+                        app,
+                        actor,
+                        access,
+                        dto.id,
+                        UpdateAssetRequest {
+                            alt: serde_json::from_value(a.alt.clone()).ok(),
+                            attribution: Some(a.attribution.clone()),
+                            folder_id: None,
+                            filename: None,
+                        },
+                    )
+                    .await?;
+                }
                 report.id_map.insert(a.id, dto.id);
             }
             Err(e) => report.errors.push(format!("asset {}: {e}", a.filename)),
@@ -633,6 +704,44 @@ pub async fn import_zip(
     // 4. contents: map ids first (existing by external id), then write documents
     let mut targets: Vec<(ExportedContent, Option<Uuid>, String)> = Vec::new();
     for c in &conts {
+        if fresh {
+            let Some(first) = c.locales.first() else {
+                continue;
+            };
+            let dto = contents::create(
+                app,
+                actor,
+                access,
+                CreateContentRequest {
+                    content_type: c.content_type.clone(),
+                    name: c.name.clone(),
+                    locale: Some(first.locale.clone()),
+                    path: Some(first.path.clone()),
+                    folder_id: c.folder.as_ref().and_then(|p| folder_ids.get(p).copied()),
+                    external_id: c.external_id.clone(),
+                    ..Default::default()
+                },
+            )
+            .await?;
+            for other in c.locales.iter().skip(1) {
+                contents::create_translation(
+                    app,
+                    actor,
+                    access,
+                    dto.id,
+                    CreateTranslationRequest {
+                        source_locale: first.locale.clone(),
+                        target_locale: other.locale.clone(),
+                        path: Some(other.path.clone()),
+                    },
+                )
+                .await?;
+            }
+            report.id_map.insert(c.id, dto.id);
+            report.contents_created += 1;
+            targets.push((c.clone(), Some(dto.id), String::new()));
+            continue;
+        }
         let ext = c
             .external_id
             .clone()
@@ -697,6 +806,7 @@ pub async fn import_zip(
                             fields: None,
                             seo: None,
                             external_id: Some(ext.clone()),
+                            template: None,
                         },
                     )
                     .await;

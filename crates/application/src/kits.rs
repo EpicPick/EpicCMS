@@ -36,6 +36,9 @@ pub struct Kit {
     pub sections: Vec<String>,
     /// In dependency order (nested items before the blocks that contain them).
     pub components: Vec<KitComponent>,
+    /// Page templates built from the kit's components.
+    #[serde(default)]
+    pub templates: Vec<crate::templates::KitTemplate>,
 }
 
 /// Kits shipped with EpicCMS.
@@ -61,6 +64,7 @@ pub async fn list(app: &App, access: &SpaceAccess) -> AppResult<Vec<KitDto>> {
             name: k.name.clone(),
             description: k.description.clone(),
             components: k.components.len(),
+            templates: k.templates.len(),
             installed: k
                 .components
                 .iter()
@@ -90,6 +94,7 @@ pub async fn install(
         created: vec![],
         skipped: vec![],
         extended: vec![],
+        templates: vec![],
     };
     for c in &kit.components {
         match existing.iter().find(|d| d.key == c.schema.key) {
@@ -170,6 +175,21 @@ pub async fn install(
             result.extended.push(d.key.clone());
         }
     }
+    // Page templates whose content type exists and whose key is free.
+    let existing_templates: Vec<String> =
+        epiccms_persistence::templates::list(&app.db, access.id())
+            .await?
+            .into_iter()
+            .map(|t| t.key)
+            .collect();
+    let reg = registry(&app.db, access.id()).await?;
+    for t in &kit.templates {
+        if existing_templates.contains(&t.key) || !reg.latest.contains_key(&t.content_type) {
+            continue;
+        }
+        crate::templates::insert_described(app, actor, access, t).await?;
+        result.templates.push(t.key.clone());
+    }
     audit::record(
         &app.db,
         actor,
@@ -215,6 +235,37 @@ mod tests {
         }
         for k in &kit.sections {
             assert!(seen.contains(k.as_str()), "unknown section {k}");
+        }
+    }
+
+    #[test]
+    fn starter_templates_build_and_validate() {
+        let kit = &all()[0];
+        let mut reg = crate::schemas::Registry::default();
+        for c in &kit.components {
+            let mut s = c.schema.clone();
+            s.version = 1;
+            reg.latest.insert(s.key.clone(), 1);
+            reg.all.insert((s.key.clone(), 1), s);
+        }
+        assert!(kit.templates.len() >= 6);
+        for t in &kit.templates {
+            let schema = reg.all.get(&(t.content_type.clone(), 1)).unwrap().clone();
+            let (doc, sections) =
+                crate::agent::build_document(&reg, &schema, &t.name, t.fields.clone(), None)
+                    .unwrap_or_else(|e| panic!("{}: {e:?}", t.key));
+            assert!(
+                !sections.is_empty() || t.content_type == "article",
+                "{} has no sections",
+                t.key
+            );
+            let (issues, _) = epiccms_domain::document::validate_document(&doc, &reg);
+            let blocking: Vec<_> = issues
+                .iter()
+                .filter(|i| i.code != "required" && i.code != "too_few_items")
+                .collect();
+            assert!(blocking.is_empty(), "{}: {blocking:?}", t.key);
+            assert!(epiccms_domain::templates::valid_key(&t.key), "{}", t.key);
         }
     }
 }

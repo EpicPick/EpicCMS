@@ -214,6 +214,7 @@ pub fn Editor() -> impl IntoView {
                     {move || match model.status.get() { SaveStatus::Saved => "Enregistré".to_string(), SaveStatus::Dirty => "Modifications non enregistrées".into(), SaveStatus::Saving => "Enregistrement…".into(), SaveStatus::Error(_) => "Erreur d'enregistrement".into(), SaveStatus::Conflict(_) => "Conflit de version".into() }}
                 </span>
                 <span class="spacer"></span>
+                <crate::templates::SaveTemplate model=model/>
                 <div class="segmented" role="group" aria-label="Locale">
                     {model.space.with_value(|s| s.locales.clone()).into_iter().map(|l| { let l2 = l.clone(); let l3 = l.clone(); let sw = switch_locale.clone(); view! {
                         <button aria-pressed=move || (model.locale.get() == l2).to_string() on:click=move |_| sw(l3.clone())>{l.clone()}</button>

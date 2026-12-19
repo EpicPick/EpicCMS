@@ -55,6 +55,8 @@ code, .mono { font-family: var(--ec-font-mono); font-size: 0.92em; }
 .space-switch:hover { background: rgba(255,255,255,0.1); }
 .space-switch select { all: unset; flex: 1; cursor: pointer; }
 .space-switch select option { color: #111; }
+button.nav-link { background:transparent; border:0; cursor:pointer; font:inherit; }
+.rail .dialog { color:var(--ec-text); }
 .space-dot { width: 10px; height: 10px; border-radius: 3px; background: var(--ec-coral-500); flex: none; }
 .rail-label { font-size: var(--ec-fs-xs); text-transform: uppercase; letter-spacing: .08em; color: rgba(233,231,242,.45); padding: var(--ec-sp-3) var(--ec-sp-2) var(--ec-sp-1); }
 .nav-link {
@@ -222,6 +224,11 @@ kbd { font-family: var(--ec-font-mono); font-size: 11px; padding: 1px 5px; borde
 .dialog-wide { width: min(780px, 100%); }
 .dialog-head { padding: var(--ec-sp-5) var(--ec-sp-6) var(--ec-sp-2); }
 .dialog-body { padding: var(--ec-sp-3) var(--ec-sp-6); overflow: auto; }
+.template-form { display:flex; flex-direction:column; min-height:0; }
+.template-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(170px,1fr)); gap:var(--ec-sp-2); max-height:220px; overflow:auto; }
+.template-grid button { display:grid; align-content:start; gap:var(--ec-sp-1); text-align:left; color:inherit; background:var(--ec-surface); border:1px solid var(--ec-border); border-radius:var(--ec-radius-md); padding:var(--ec-sp-3); cursor:pointer; overflow-wrap:anywhere; }
+.template-grid button:hover, .template-grid button[aria-pressed=true] { border-color:var(--ec-accent); background:var(--ec-accent-soft); color:var(--ec-accent); }
+.template-row { display:flex; align-items:center; gap:var(--ec-sp-3); padding:var(--ec-sp-3) 0; border-bottom:1px solid var(--ec-border); overflow-wrap:anywhere; }
 .schedule-body {
   display: grid;
   gap: var(--ec-sp-3);

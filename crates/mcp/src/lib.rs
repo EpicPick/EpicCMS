@@ -492,6 +492,7 @@ impl EpicMcp {
                             fields: a.fields,
                             seo: a.seo,
                             external_id: None,
+                            template: None,
                         },
                     )
                     .await?,

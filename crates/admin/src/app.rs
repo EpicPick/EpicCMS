@@ -122,6 +122,7 @@ fn Home() -> impl IntoView {
     view! {
         <div class="page page-narrow">
             <crate::ui::Empty title="Aucun espace" text="Votre compte n'est membre d'aucun espace. Un administrateur peut vous y inviter."/>
+            <crate::projects::NewSpace/>
         </div>
     }
 }
@@ -249,6 +250,7 @@ fn Shell() -> impl IntoView {
                         {move || st.session.with(|s| s.as_ref().map(|s| s.spaces.iter().map(|sp| view! { <option value=sp.slug.clone()>{sp.name.clone()}</option> }).collect::<Vec<_>>()))}
                     </select>
                 </label>
+                <crate::projects::NewSpace/>
                 <NavLink href=Signal::derive(base) icon="home" label="Accueil" exact=true/>
                 <NavLink href=Signal::derive(move || format!("{}/contents", base())) icon="content" label="Contenus"/>
                 <NavLink href=Signal::derive(move || format!("{}/components", base())) icon="schema" label="Composants"/>
