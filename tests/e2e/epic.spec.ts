@@ -20,8 +20,12 @@ test('Epic : prévisualiser, télécharger et refuser le remplacement des brouil
   const html=require('node:fs').readFileSync(await file.path(),'utf8');
   expect(html).not.toContain('about:srcdoc');
   expect(html).not.toContain('<script');
+  expect(html).toContain('t-fx-orbits');
+  expect(html).toContain('class="marquee');
   const standalone=await page.context().newPage();
   await standalone.setContent(html);
+  await expect(standalone.locator('html')).toHaveClass(/epic-theme/);
+  expect(await standalone.locator('h1:visible').evaluate(e => getComputedStyle(e).fontStyle)).toBe('italic');
   await standalone.getByText('Explorer nos services').click();
   await expect(standalone.locator('h1:visible')).toHaveText('Nos services');
   await standalone.close();
@@ -48,7 +52,7 @@ test('Epic : valider un site dans un espace vide', async ({page}) => {
   await page.getByTestId('epic-apply').click();
   await expect(page.getByTestId('epic-applied')).toContainText('Appliqué en brouillon');
   const {data}=await (await page.request.get(`/api/v1/spaces/${project}/contents`)).json();
-  expect(data.map((p:{path:string})=>p.path).sort()).toEqual(['/','/contact','/globals/footer','/globals/header','/services']);
+  expect(data.map((p:{path:string})=>p.path).sort()).toEqual(['/','/contact','/globals/footer','/globals/header','/globals/theme','/services']);
 });
 
 // Requires the server to run with EPICCMS_ASSISTANT=simulated (see docs/runbooks/development.md).

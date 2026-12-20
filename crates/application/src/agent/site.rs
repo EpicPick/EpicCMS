@@ -1,6 +1,13 @@
 //! Compile a compact editorial proposal to ordinary, validated kit documents.
+//!
+//! The model writes copy and picks an art direction (the `site_theme` global) and a
+//! section kind per section; this module maps them to kit blocks. Every value is then
+//! validated by the domain exactly like an editor's save: the model never writes
+//! markup, styles or scripts, only enumerated choices, hex colours and plain text.
 use super::*;
 use epiccms_domain::document::Seo;
+
+const THEME_PATH: &str = "/globals/theme";
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -10,6 +17,7 @@ struct Site {
     email: Option<String>,
     phone: Option<String>,
     address: Option<String>,
+    theme: Option<Map<String, Value>>,
     pages: Vec<Page>,
 }
 
@@ -18,6 +26,7 @@ struct Site {
 struct Page {
     path: String,
     label: String,
+    eyebrow: Option<String>,
     title: String,
     intro: String,
     seo_title: String,
@@ -38,12 +47,18 @@ struct Link {
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct Section {
-    heading: String,
+    heading: Option<String>,
     text: Option<String>,
-    #[serde(default)]
-    cards: Vec<Entry>,
-    #[serde(default)]
-    faq: Vec<Entry>,
+    cards: Option<Vec<Entry>>,
+    columns: Option<u8>,
+    faq: Option<Vec<Entry>>,
+    features: Option<Vec<Feature>>,
+    stats: Option<Vec<Stat>>,
+    steps: Option<Vec<Entry>>,
+    timeline: Option<Vec<Dated>>,
+    quote: Option<Quote>,
+    marquee: Option<Vec<String>>,
+    banner: Option<Banner>,
 }
 
 #[derive(Deserialize)]
@@ -52,6 +67,49 @@ struct Entry {
     title: String,
     body: String,
 }
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Feature {
+    icon: Option<String>,
+    title: String,
+    body: String,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Stat {
+    value: String,
+    label: String,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Dated {
+    date: String,
+    title: String,
+    body: String,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Quote {
+    text: String,
+    author: Option<String>,
+    role: Option<String>,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Banner {
+    text: Option<String>,
+    primary: Link,
+    secondary: Option<Link>,
+    tone: Option<String>,
+}
+
+/// Section kinds, in the order the tool schema documents them.
+const KINDS: &str = "text, cards, faq, features, stats, steps, timeline, quote, marquee or banner";
 
 fn rich(text: &str) -> Value {
     json!({"type":"doc","content":text.lines().filter(|l|!l.trim().is_empty()).map(|l|json!({"type":"paragraph","content":[{"type":"text","text":l}]})).collect::<Vec<_>>()})
@@ -63,37 +121,185 @@ fn block(component: &str, fields: Value) -> Value {
 fn link(label: &str, path: &str) -> Value {
     json!({"kind":"url","label":label,"url":path})
 }
+fn items<T>(list: &[T], child: &str, f: impl Fn(&T) -> Value) -> Value {
+    json!(list.iter().map(|x| block(child, f(x))).collect::<Vec<_>>())
+}
+
+/// JSON Schema of the `theme` argument, derived from the kit's `site_theme` so the
+/// tool and the validation can never disagree.
+pub fn theme_schema() -> Value {
+    let theme = crate::kits::all()[0]
+        .components
+        .iter()
+        .find(|c| c.schema.key == "site_theme")
+        .expect("the starter kit has site_theme");
+    let mut props = Map::new();
+    for f in &theme.schema.fields {
+        let p = match &f.kind {
+            FieldKind::Select { options, .. } => {
+                json!({"type":"string","enum":options,"description":f.label})
+            }
+            _ => {
+                json!({"type":"string","pattern":"^#[0-9a-fA-F]{6}$","description":f.label})
+            }
+        };
+        props.insert(f.key.clone(), p);
+    }
+    json!({"type":"object","additionalProperties":false,"properties":props,
+        "description":"Art direction of the whole site: pick values that express this brand, not the defaults."})
+}
 
 impl Site {
-    fn body(&self, p: &Page) -> AppResult<Vec<Value>> {
-        let mut hero = json!({"eyebrow":self.name,"title":p.title,"description":rich(&p.intro),"variant":if p.path=="/"{"dark"}else{"light"}});
+    fn known(&self, path: &str) -> AppResult<()> {
+        if self.pages.iter().any(|other| other.path == path) {
+            Ok(())
+        } else {
+            Err(AppError::bad(format!(
+                "link {path} must target a proposed page"
+            )))
+        }
+    }
+
+    fn header(&self, p: &Page) -> AppResult<Value> {
+        let eyebrow = p.eyebrow.as_deref().unwrap_or(&self.name);
+        // Home and pages with a call to action open with a hero; the others with a
+        // lighter page header, which gives the site a rhythm.
+        if p.path != "/" && p.cta.is_none() {
+            return Ok(block(
+                "page_header",
+                json!({"eyebrow":eyebrow,"title":p.title,"intro":p.intro,"tone":"tinted"}),
+            ));
+        }
+        let mut hero = json!({"eyebrow":eyebrow,"title":p.title,"description":rich(&p.intro),"variant":if p.path=="/"{"dark"}else{"light"}});
         if let Some(cta) = &p.cta {
-            if !self.pages.iter().any(|other| other.path == cta.path) {
-                return Err(AppError::bad("CTA must link to a proposed page"));
-            }
+            self.known(&cta.path)?;
             hero["cta"] = link(&cta.label, &cta.path);
         }
-        let mut body = vec![block("hero", hero)];
-        for s in &p.sections {
-            let fields = match (&s.text, s.cards.is_empty(), s.faq.is_empty()) {
-                (Some(t), true, true) if !t.trim().is_empty() => {
-                    block("text", json!({"heading":s.heading,"body":rich(t)}))
-                }
-                (None, false, true) => block(
-                    "cards",
-                    json!({"heading":s.heading,"items":s.cards.iter().map(|c|block("card",json!({"title":c.title,"body":c.body}))).collect::<Vec<_>>()}),
-                ),
-                (None, true, false) => block(
-                    "faq",
-                    json!({"heading":s.heading,"items":s.faq.iter().map(|c|block("faq_item",json!({"question":c.title,"answer":rich(&c.body)}))).collect::<Vec<_>>()}),
-                ),
-                _ => {
-                    return Err(AppError::bad(
-                        "each section needs exactly one of text, cards or faq",
-                    ));
-                }
+        Ok(block("hero", hero))
+    }
+
+    fn section(&self, s: &Section) -> AppResult<Value> {
+        let given = [
+            s.text.is_some(),
+            s.cards.is_some(),
+            s.faq.is_some(),
+            s.features.is_some(),
+            s.stats.is_some(),
+            s.steps.is_some(),
+            s.timeline.is_some(),
+            s.quote.is_some(),
+            s.marquee.is_some(),
+            s.banner.is_some(),
+        ];
+        if given.iter().filter(|g| **g).count() != 1 {
+            return Err(AppError::bad(format!(
+                "each section needs exactly one of {KINDS}"
+            )));
+        }
+        let heading = || {
+            s.heading
+                .as_deref()
+                .filter(|h| !h.trim().is_empty())
+                .ok_or_else(|| AppError::bad("this section kind needs a heading"))
+        };
+        let nonempty = |n: usize| {
+            if n == 0 {
+                Err(AppError::bad("a section list cannot be empty"))
+            } else {
+                Ok(())
+            }
+        };
+        Ok(if let Some(t) = &s.text {
+            if t.trim().is_empty() {
+                return Err(AppError::bad("text cannot be empty"));
+            }
+            block("text", json!({"heading":heading()?,"body":rich(t)}))
+        } else if let Some(list) = &s.cards {
+            nonempty(list.len())?;
+            let columns = match s.columns {
+                Some(2) => "2",
+                Some(3) | None => "3",
+                _ => return Err(AppError::bad("columns must be 2 or 3")),
             };
-            body.push(fields);
+            block(
+                "cards",
+                json!({"heading":heading()?,"columns":columns,"items":items(list,"card",|c|json!({"title":c.title,"body":c.body}))}),
+            )
+        } else if let Some(list) = &s.faq {
+            nonempty(list.len())?;
+            block(
+                "faq",
+                json!({"heading":heading()?,"items":items(list,"faq_item",|c|json!({"question":c.title,"answer":rich(&c.body)}))}),
+            )
+        } else if let Some(list) = &s.features {
+            nonempty(list.len())?;
+            block(
+                "features",
+                json!({"heading":heading()?,"items":items(list,"feature_item",|c|{
+                    let mut f = json!({"title":c.title,"body":c.body});
+                    if let Some(icon) = &c.icon { f["icon"] = json!(icon); }
+                    f
+                })}),
+            )
+        } else if let Some(list) = &s.stats {
+            nonempty(list.len())?;
+            block(
+                "stats",
+                json!({"heading":heading()?,"items":items(list,"stat_item",|c|json!({"value":c.value,"label":c.label}))}),
+            )
+        } else if let Some(list) = &s.steps {
+            nonempty(list.len())?;
+            block(
+                "steps",
+                json!({"heading":heading()?,"items":items(list,"step_item",|c|json!({"title":c.title,"body":c.body}))}),
+            )
+        } else if let Some(list) = &s.timeline {
+            nonempty(list.len())?;
+            block(
+                "timeline",
+                json!({"heading":heading()?,"items":items(list,"timeline_item",|c|json!({"date":c.date,"title":c.title,"body":c.body}))}),
+            )
+        } else if let Some(q) = &s.quote {
+            let mut f = json!({"quote":q.text});
+            if let Some(a) = &q.author {
+                f["author"] = json!(a);
+            }
+            if let Some(r) = &q.role {
+                f["role"] = json!(r);
+            }
+            block("quote", f)
+        } else if let Some(list) = &s.marquee {
+            let words: Vec<&str> = list
+                .iter()
+                .map(|w| w.trim())
+                .filter(|w| !w.is_empty())
+                .collect();
+            nonempty(words.len())?;
+            block("marquee", json!({"items":words.join("\n")}))
+        } else if let Some(b) = &s.banner {
+            self.known(&b.primary.path)?;
+            let mut f =
+                json!({"title":heading()?,"primary":link(&b.primary.label,&b.primary.path)});
+            if let Some(t) = &b.text {
+                f["text"] = json!(t);
+            }
+            if let Some(second) = &b.secondary {
+                self.known(&second.path)?;
+                f["secondary"] = link(&second.label, &second.path);
+            }
+            if let Some(tone) = &b.tone {
+                f["tone"] = json!(tone);
+            }
+            block("cta_banner", f)
+        } else {
+            unreachable!("exactly one kind is set")
+        })
+    }
+
+    fn body(&self, p: &Page) -> AppResult<Vec<Value>> {
+        let mut body = vec![self.header(p)?];
+        for s in &p.sections {
+            body.push(self.section(s)?);
         }
         if p.contact == Some(true) {
             let mut fields = json!({"heading":p.label});
@@ -114,6 +320,55 @@ impl Site {
     }
 }
 
+/// Adds to `reg`, in memory, what installing the starter kit would add: missing
+/// components at version 1 and, for content types whose sections field accepts kit
+/// sections, one new version accepting the missing ones (as `kits::install` does).
+/// Returns whether installing would change anything.
+fn simulate_kit(reg: &mut Registry) -> bool {
+    let kit = &crate::kits::all()[0];
+    let mut changed = false;
+    for c in &kit.components {
+        if !reg.latest.contains_key(&c.schema.key) {
+            let mut schema = c.schema.clone();
+            schema.version = 1;
+            reg.latest.insert(schema.key.clone(), 1);
+            reg.all.insert((schema.key.clone(), 1), schema);
+            changed = true;
+        }
+    }
+    let types: Vec<(String, i32)> = reg.latest.iter().map(|(k, v)| (k.clone(), *v)).collect();
+    for (key, version) in types {
+        let Some(schema) = reg.all.get(&(key.clone(), version)) else {
+            continue;
+        };
+        if !schema.kind.is_content_type() {
+            continue;
+        }
+        let mut next = schema.clone();
+        let mut extended = false;
+        for f in &mut next.fields {
+            if let FieldKind::Blocks { allow, .. } = &mut f.kind
+                && !allow.is_empty()
+                && allow.iter().any(|a| kit.sections.contains(a))
+            {
+                for k in &kit.sections {
+                    if !allow.contains(k) {
+                        allow.push(k.clone());
+                        extended = true;
+                    }
+                }
+            }
+        }
+        if extended {
+            next.version = version + 1;
+            reg.latest.insert(key.clone(), version + 1);
+            reg.all.insert((key, version + 1), next);
+            changed = true;
+        }
+    }
+    changed
+}
+
 pub fn get(app: &App, session: Uuid) -> AppResult<Value> {
     let map = app.agent.lock();
     let s = map
@@ -129,7 +384,7 @@ pub async fn stage(app: &App, session: Uuid, input: Value) -> AppResult<Value> {
     if input.to_string().len() > 64000 {
         return Err(AppError::bad("site exceeds 64 KB"));
     }
-    let site: Site =
+    let mut site: Site =
         serde_json::from_value(input.clone()).map_err(|e| AppError::bad(e.to_string()))?;
     if !(2..=8).contains(&site.pages.len())
         || site.pages[0].path != "/"
@@ -141,15 +396,34 @@ pub async fn stage(app: &App, session: Uuid, input: Value) -> AppResult<Value> {
     }
     let mut reg = registry(&app.db, access.id()).await?;
     let mut actions = vec![];
-    if reg.latest.is_empty() {
-        access.require(Scope::SchemasWrite)?;
-        for c in &crate::kits::all()[0].components {
-            let mut schema = c.schema.clone();
-            schema.version = 1;
-            reg.latest.insert(schema.key.clone(), 1);
-            reg.all.insert((schema.key.clone(), 1), schema);
+    let mut notes = vec![];
+    // The kit is (re)installed when the site needs a block or the theme it lacks.
+    let uses_marquee = site
+        .pages
+        .iter()
+        .any(|p| p.sections.iter().any(|s| s.marquee.is_some()));
+    let page_allows = |reg: &Registry, key: &str| {
+        reg.latest("page")
+            .and_then(|s| s.field("body"))
+            .is_some_and(|f| matches!(&f.kind, FieldKind::Blocks { allow, .. } if allow.is_empty() || allow.iter().any(|a| a == key)))
+            && reg.latest.contains_key(key)
+    };
+    let needs_kit = reg.latest.is_empty()
+        || (uses_marquee && !page_allows(&reg, "marquee"))
+        || (site.theme.is_some() && reg.latest("site_theme").is_none());
+    if needs_kit {
+        if access.can(Scope::SchemasWrite) {
+            if simulate_kit(&mut reg) {
+                actions.push(Staged::InstallKit);
+            }
+        } else if reg.latest.is_empty() {
+            access.require(Scope::SchemasWrite)?;
+        } else if site.theme.is_some() && reg.latest("site_theme").is_none() {
+            site.theme = None;
+            notes.push(
+                "theme skipped: installing the theme component needs the schemas:write right",
+            );
         }
-        actions.push(Staged::InstallKit);
     }
     let locale = access.space.default_locale.clone();
     let mut pages = vec![];
@@ -200,6 +474,16 @@ pub async fn stage(app: &App, session: Uuid, input: Value) -> AppResult<Value> {
         footer["contact_email"] = json!(email);
     }
     docs.push(("footer", "Pied de page", "/globals/footer", footer, None));
+    if let Some(theme) = &site.theme {
+        docs.push((
+            "site_theme",
+            "Thème du site",
+            THEME_PATH,
+            Value::Object(theme.clone()),
+            None,
+        ));
+    }
+    let mut theme_fields = None;
     for (kind, name, path, fields, seo) in docs {
         let schema = reg
             .latest(kind)
@@ -222,6 +506,9 @@ pub async fn stage(app: &App, session: Uuid, input: Value) -> AppResult<Value> {
                 name: name.into(),
                 fields: json!(doc.fields),
             });
+        }
+        if kind == "site_theme" {
+            theme_fields = Some(json!(doc.fields));
         }
         let action = if let Some((id, version)) =
             repo::active_path(&app.db, access.id(), &locale, path).await?
@@ -258,6 +545,7 @@ pub async fn stage(app: &App, session: Uuid, input: Value) -> AppResult<Value> {
         email: site.email,
         locale,
         pages,
+        theme: theme_fields,
     };
     let mut map = app.agent.lock();
     let s = map
@@ -272,6 +560,51 @@ pub async fn stage(app: &App, session: Uuid, input: Value) -> AppResult<Value> {
     s.site = Some(preview);
     s.plan = actions;
     Ok(
-        json!({"staged":true,"actions":s.plan.iter().map(|a|a.describe().title).collect::<Vec<_>>()}),
+        json!({"staged":true,"actions":s.plan.iter().map(|a|a.describe().title).collect::<Vec<_>>(),"notes":notes}),
     )
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn kit_registry() -> Registry {
+        let mut reg = Registry::default();
+        for c in &crate::kits::all()[0].components {
+            let mut s = c.schema.clone();
+            s.version = 1;
+            reg.latest.insert(s.key.clone(), 1);
+            reg.all.insert((s.key.clone(), 1), s);
+        }
+        reg
+    }
+
+    #[test]
+    fn simulated_install_matches_an_older_kit() {
+        let mut reg = kit_registry();
+        assert!(!simulate_kit(&mut reg), "a current kit needs nothing");
+        // A space installed before the marquee and the theme existed.
+        let mut reg = kit_registry();
+        reg.latest.remove("marquee");
+        reg.latest.remove("site_theme");
+        let page = reg.all.get_mut(&("page".into(), 1)).unwrap();
+        if let FieldKind::Blocks { allow, .. } = &mut page.fields[1].kind {
+            allow.retain(|k| k != "marquee");
+        }
+        assert!(simulate_kit(&mut reg));
+        assert_eq!(reg.latest["page"], 2);
+        assert_eq!(reg.latest["site_theme"], 1);
+        let FieldKind::Blocks { allow, .. } = &reg.all[&("page".into(), 2)].fields[1].kind else {
+            panic!("page body is a blocks field")
+        };
+        assert!(allow.iter().any(|k| k == "marquee"));
+    }
+
+    #[test]
+    fn theme_schema_follows_the_kit() {
+        let schema = theme_schema();
+        assert_eq!(schema["properties"]["motion"]["enum"][0], "subtle");
+        assert!(schema["properties"]["accent"]["pattern"].is_string());
+        assert_eq!(schema["properties"].as_object().unwrap().len(), 14);
+    }
 }

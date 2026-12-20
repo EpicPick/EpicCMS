@@ -1,18 +1,18 @@
 # Bibliothèque de composants
 
-EpicCMS fournit un **kit de démarrage** de 55 composants rangés par dossier. Chaque
+EpicCMS fournit un **kit de démarrage** de 57 composants rangés par dossier. Chaque
 espace l'installe en un clic et reçoit sa propre copie, qu'il peut ensuite modifier.
 Les choix d'architecture sont décrits dans l'[ADR-005](../adr/ADR-005-component-library.md).
 
 | Dossier | Sections |
 |---|---|
 | En-têtes | Hero, Hero image à côté, Bandeau de page, Hero vidéo |
-| Contenu | Texte, Texte et image, Citation, Chiffres clés, Étapes, Frise chronologique, Colonnes de texte, Encadré |
+| Contenu | Texte, Texte et image, Citation, Bandeau défilant, Chiffres clés, Étapes, Frise chronologique, Colonnes de texte, Encadré |
 | Grilles | Grille de cartes, Avantages, Équipe, Témoignages, Logos clients |
 | Conversion | Appel à l'action, Tarifs, Comparatif, Coordonnées, Lettre d'information |
 | Médias | Média, Galerie, Vidéo, Plan d'accès, Contenu externe |
 | Structure | FAQ, Onglets, Accordéon, Tableau, Séparateur |
-| Navigation | Fil d'Ariane, Sommaire, Liste de liens, En-tête du site, Pied de page |
+| Navigation | Fil d'Ariane, Sommaire, Liste de liens, En-tête du site, Pied de page, Thème du site |
 | Types de contenu | Page, Article |
 
 Les éléments des sections (carte, question, offre, membre, etc.) sont rangés avec la

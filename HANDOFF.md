@@ -1,22 +1,31 @@
-# Passation — état au 2026-12-19
+# Passation — état au 2026-12-20
 
 ## Ce qui marche (vérifié)
+- **F3 terminé : sites vitrines originaux et animés.** Epic choisit une direction artistique par site
+  (global `site_theme` à `/globals/theme` : ambiance, 4 couleurs, typographies, formes, hero, effet,
+  texture, cartes, animations, titres) et compose les pages avec 10 types de sections, dont le nouveau
+  bloc `marquee`. Rendu partagé : `examples/demo-site/theme.js` (valide puis produit variables et
+  classes) et `theme.css` (règles et animations CSS pur, `prefers-reduced-motion` respecté). Aperçu et
+  export HTML de l'admin : `crates/admin/template-preview.js`. Compilateur : `crates/application/src/agent/site.rs`
+  (dont `simulate_kit` pour les espaces au kit ancien). Décision : [ADR-008](docs/adr/ADR-008-site-art-direction.md).
+- Essai réel Claude Code (20 décembre) : trois briefs (club de jazz, paysagistes, boulangerie), sites
+  générés en moins d'une minute chacun, thèmes distincts, aucun chiffre ni témoignage inventé.
+  Rendus locaux dans `var/epic-sites/` (git-ignoré).
 - Démo : migration 0007 appliquée, sept modèles installés dans `atelier`, serveur relancé en `EPICCMS_ASSISTANT=claude-code`, `/health/ready` vérifié. Le parcours Epic avec modèle a été testé via le client MCP scénarisé.
 - Image Docker construite, test [Compose local](docs/runbooks/deployment.md) réussi via Caddy en HTTPS. Projet de test démonté après vérification.
-- `cargo test --workspace` : 87 tests réussis. Formatage, Clippy workspace et WASM, `cargo deny check` et admin release validés.
-- F3 : `crates/application/src/agent/site.rs` compile `propose_site` en brouillons. Retouche via `previousSite` et `get_site`, aperçu et téléchargement HTML dans `crates/admin/template-preview.js`. Le test MCP scénarisé couvre la retouche, l’isolation et les conflits. Claude Code a rejoint le serveur MCP mais son quota a empêché la génération réelle le 19 décembre.
-- [4.4 — Circuits de validation](docs/api/workflow.md) terminée. Migration 0005 appliquée sur la démo, serveur relancé et `/health/ready` vérifié. Paramètres → Validation : circuit facultatif par espace, de 2 à 8 étapes. Une nouvelle révision réinitialise la validation de la langue concernée.
-- [Import Storyblok V3](docs/api/storyblok.md) : migration 0004 requise. Paramètres → Import Storyblok. Fichier local ou connexion Management API, synchronisation facultative par traduction. Tester avec `tests/fixtures/storyblok.json`. Connexion vérifiée sur serveur simulé ; à valider sur un espace réel. Les écritures sont transactionnelles par opération, pas sur l’ensemble de l’import. Adaptateur JS : `node --test examples/storyblok-migration/adapter.test.mjs` (2 tests réussis).
-- [Images WebP et AVIF](docs/api/images.md) : migration 0003 et worker requis. Conversion des JPEG et PNG statiques existants et nouveaux, liens dans la médiathèque et sélection par taille sur le site de démo.
-- [Publication programmée](docs/api/publication.md) : migration 0002 et worker requis. Le nom public vient du titre publié ou, à défaut, du chemin. Purger les éventuels caches HTTP externes de l’ancienne version.
-- Playwright : six tests (`epic.spec.ts`, `templates.spec.ts`, `openapi.spec.ts`) vérifiés sur une copie de la base de démo en `EPICCMS_ASSISTANT=simulated`. Exécuter `npm ci` avant Trunk. Voir le [runbook](docs/runbooks/development.md).
-- Benchmark Delivery : 149 465 requêtes sans erreur ; restauration, indisponibilité S3 et redémarrage du worker vérifiés. Détail et protocole : [rapport de recette](docs/recette/RAPPORT.md).
+- F2, F4, F5, F6, F7 et F8 terminés (voir la [roadmap](ROADMAP.md)).
+- [4.4 — Circuits de validation](docs/api/workflow.md) terminée.
+- [Import Storyblok V3](docs/api/storyblok.md) : tester avec `tests/fixtures/storyblok.json` ; à valider sur un espace réel.
+- [Images WebP et AVIF](docs/api/images.md), [publication programmée](docs/api/publication.md) : migrations 0002–0003 et worker requis.
+- Benchmark Delivery : 149 465 requêtes sans erreur. Détail : [rapport de recette](docs/recette/RAPPORT.md).
 - Démarrage : voir README « Démarrage rapide ». Identifiants de démo : `var/demo-credentials.json` (git-ignoré, générés par `seed-demo`).
+  Le binaire ne lit pas `.env` : `set -a; . ./.env; set +a` avant `epiccms serve`.
 
 ## Reprendre ici
 
-**Suite proposée : F3, évaluer la qualité d’un site et de ses retouches avec Claude Code**, puis F2 et F4. Voir la
-[roadmap](ROADMAP.md). F6 inclut désormais l’exemple Symfony/Twig demandé.
+**Suite proposée :** faire lire `/globals/theme` aux exemples Next.js, Nuxt, Astro et Symfony (ils
+gardent aujourd'hui leur design) ; laisser Epic retoucher seulement le thème (« plus sombre », « moins
+d'animations ») ; CI GitHub Actions (0.9) à confirmer.
 
 **C3b, E1 et E2** : [modèles de pages et d’espaces](docs/api/templates.md),
 [ADR-006](docs/adr/ADR-006-templates.md). Tests : `crates/api/tests/templates.rs`,

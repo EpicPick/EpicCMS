@@ -43,6 +43,17 @@
 .callout { margin: 16px auto; max-width: calc(1100px - 12vw); padding: 16px 20px; border-radius: 12px; border-left: 4px solid; font-family: system-ui, sans-serif; }
 .callout strong { display: block; margin-bottom: 4px; } .callout p { margin: 0; }
 .callout-info { background: #e8f1fd; border-color: #2f80ed; } .callout-success { background: #e6f6ee; border-color: #1f8a57; } .callout-warning { background: #fdf3e1; border-color: #b7791f; }
+/* marquee */
+.marquee { overflow: hidden; padding: 20px 0; margin: 32px 0; white-space: nowrap; font: 700 clamp(26px, 4.6vw, 60px)/1.1 var(--display, inherit); letter-spacing: -0.02em; }
+.marquee-track { display: inline-flex; animation: epic-marquee 32s linear infinite; }
+.marquee-slow .marquee-track { animation-duration: 52s; } .marquee-fast .marquee-track { animation-duration: 18s; }
+.marquee:hover .marquee-track { animation-play-state: paused; }
+.marquee-item { padding-right: .6em; } .marquee-item::after { content: '✦'; padding-left: .6em; color: var(--accent, #2f80ed); }
+.marquee-accent { background: var(--accent, #2f80ed); color: var(--on-accent, #fff); } .marquee-accent .marquee-item::after { color: inherit; opacity: .6; }
+.marquee-solid { background: var(--ink, #1d2733); color: var(--paper, #fff); }
+.marquee-outline { border-block: 1.5px solid currentColor; } .marquee-outline .marquee-item { color: transparent; -webkit-text-stroke: 1.5px var(--ink, #1d2733); }
+@keyframes epic-marquee { to { transform: translateX(-50%); } }
+@media (prefers-reduced-motion: reduce) { .marquee-track { animation: none; white-space: normal; flex-wrap: wrap; } .marquee-item[aria-hidden] { display: none; } }
 /* grids */
 .feature { font-family: system-ui, sans-serif; }
 .ico { width: 32px; height: 32px; fill: none; stroke: var(--accent, #2f80ed); stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; margin-bottom: 8px; }

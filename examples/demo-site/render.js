@@ -3,6 +3,7 @@
 // turns their trees into DOM nodes. Each block carries data-epic-block-id so the visual
 // editor can select it.
 import { blocks as coreBlocks, richtext as coreRichtext, link } from './render-core.js';
+import { themeCss, themeClasses } from './theme.js';
 
 export function el(tag, attrs = {}, ...children) {
   const node = document.createElement(tag);
@@ -61,6 +62,19 @@ export function renderHeader(root, data) {
   root.querySelector('.logo').textContent = f.site_name;
   const links = f.items.map(item => link(item.fields?.link, data.references || {}, '')).filter(Boolean);
   root.querySelector('nav').replaceChildren(...links.map(toDom));
+}
+
+/** Applies a published `site_theme` global: validated custom properties and root classes. */
+export function applyTheme(data) {
+  const f = data?.content;
+  if (!f) return;
+  let style = document.getElementById('epic-theme');
+  if (!style) {
+    style = el('style', { id: 'epic-theme' });
+    document.head.append(style);
+  }
+  style.textContent = themeCss(f);
+  document.documentElement.classList.add(...themeClasses(f));
 }
 
 export function renderFooter(root, data) {

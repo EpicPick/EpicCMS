@@ -1,0 +1,200 @@
+/* Art direction for sites that publish a `site_theme` global (see theme.js).
+   Everything is scoped under .epic-theme: without a theme, styles.css alone applies.
+   Pure CSS: animations need no script, so the standalone HTML export keeps them.
+   Scroll reveals use scroll-driven animations where supported, a one-shot entrance
+   elsewhere, and nothing at all with prefers-reduced-motion. */
+
+.epic-theme {
+  --paper: var(--t-bg); --ink: var(--t-ink); --accent: var(--t-accent);
+  --muted: color-mix(in srgb, var(--t-ink) 64%, var(--t-bg));
+  --line: color-mix(in srgb, var(--t-ink) 14%, transparent);
+  --surface: color-mix(in srgb, var(--t-ink) 4%, var(--t-bg));
+  --raised: color-mix(in srgb, #fff 55%, var(--t-bg));
+  --r: 16px; --r-btn: 999px;
+  background: var(--t-bg); color: var(--t-ink); font-family: var(--t-body);
+  accent-color: var(--t-accent);
+}
+.epic-theme.t-mood-dark { --raised: color-mix(in srgb, #fff 7%, var(--t-bg)); color-scheme: dark; }
+.epic-theme body { background: transparent; color: var(--t-ink); font-family: var(--t-body); }
+.epic-theme a { color: var(--t-accent); }
+.epic-theme ::selection { background: var(--t-accent); color: var(--on-accent); }
+
+/* ---------------------------------------------------------------- typography */
+.epic-theme :is(h1, h2, h3, .logo, blockquote, .stat strong, .price strong, .marquee) { font-family: var(--t-display); }
+.epic-theme :is(.rt, .card, .feature, .step, .stat, .plan, .faq-item, .tl-item, .lead, .eyebrow, .btn, .site-header,
+  .site-footer, .contact dl, .cta p, .quote-block figcaption, .testimonial figcaption, .text-link, .table, .person) { font-family: var(--t-body); }
+.epic-theme .card p, .epic-theme .feature p, .epic-theme .step p, .epic-theme .tl-item p { color: var(--muted); line-height: 1.55; }
+.epic-theme h1 { letter-spacing: -0.025em; }
+.epic-theme h2 { letter-spacing: -0.015em; }
+.epic-theme.t-display-condensed :is(h1, h2, h3, .logo, .marquee) { font-stretch: condensed; font-weight: 700; letter-spacing: -0.01em; }
+.epic-theme.t-display-mono :is(h1, h2) { letter-spacing: -0.04em; }
+.epic-theme.t-display-didone :is(h1, h2) { font-weight: 400; }
+.epic-theme.t-head-uppercase :is(h1, h2, .logo) { text-transform: uppercase; letter-spacing: 0.01em; }
+.epic-theme.t-head-italic :is(h1, h2) { font-style: italic; }
+.epic-theme .eyebrow { color: var(--t-accent); opacity: 1; }
+.epic-theme .hero-dark .eyebrow { color: var(--t-accent-2); }
+
+/* ---------------------------------------------------------------- shapes */
+.epic-theme.t-shape-sharp { --r: 0px; --r-btn: 0px; }
+.epic-theme.t-shape-round { --r: 30px; }
+.epic-theme :is(.hero, .card, .step, .plan, .testimonial, .cta, .page-header, .feature, .quote-block, .faq) { border-radius: var(--r); }
+.epic-theme .btn { border-radius: var(--r-btn); background: var(--t-accent); color: var(--on-accent); position: relative; overflow: hidden; isolation: isolate; transition: transform .25s, box-shadow .25s; }
+.epic-theme .btn::after { content: ''; position: absolute; inset: 0; z-index: -1; background: linear-gradient(110deg, transparent 30%, rgb(255 255 255 / .35) 50%, transparent 70%); transform: translateX(-120%); transition: transform .6s; }
+.epic-theme .btn:hover::after { transform: translateX(120%); }
+.epic-theme .btn:hover { transform: translateY(-2px); box-shadow: 0 10px 24px -10px var(--t-accent); }
+
+/* ---------------------------------------------------------------- header & footer */
+.epic-theme .site-header { position: sticky; top: 0; z-index: 10; background: color-mix(in srgb, var(--t-bg) 78%, transparent);
+  backdrop-filter: blur(14px) saturate(1.4); border-bottom: 1px solid var(--line); }
+.epic-theme .site-header nav a, .epic-theme .logo { color: var(--t-ink); }
+.epic-theme .site-header nav a { position: relative; }
+.epic-theme .site-header nav a::after { content: ''; position: absolute; left: 0; right: 0; bottom: -4px; height: 2px; background: var(--t-accent); transform: scaleX(0); transform-origin: left; transition: transform .3s; }
+.epic-theme .site-header nav a:hover { text-decoration: none; }
+.epic-theme .site-header nav a:hover::after { transform: scaleX(1); }
+.epic-theme .site-footer { border-top: 1px solid var(--line); color: var(--muted); }
+
+/* ---------------------------------------------------------------- texture */
+.epic-theme.t-tex-dots { background-image: radial-gradient(color-mix(in srgb, var(--t-ink) 16%, transparent) 1px, transparent 1.4px); background-size: 22px 22px; }
+.epic-theme.t-tex-grid { --grid: color-mix(in srgb, var(--t-ink) 7%, transparent); background-image: linear-gradient(var(--grid) 1px, transparent 1px), linear-gradient(90deg, var(--grid) 1px, transparent 1px); background-size: 56px 56px; }
+.epic-theme.t-tex-lines { background-image: repeating-linear-gradient(0deg, color-mix(in srgb, var(--t-ink) 6%, transparent) 0 1px, transparent 1px 34px); }
+.epic-theme.t-tex-grain { background-image: repeating-radial-gradient(circle at 13% 27%, color-mix(in srgb, var(--t-ink) 9%, transparent) 0 .6px, transparent .6px 3px),
+  repeating-radial-gradient(circle at 71% 63%, color-mix(in srgb, var(--t-ink) 7%, transparent) 0 .5px, transparent .5px 2.6px); }
+
+/* ---------------------------------------------------------------- hero */
+.epic-theme .hero { position: relative; overflow: hidden; isolation: isolate; background: var(--hero-bg); color: var(--hero-ink); grid-template-columns: 1fr; min-height: 56vh; align-content: center; }
+.epic-theme .hero-dark { --hero-bg: var(--t-ink); --hero-ink: var(--t-bg); }
+.epic-theme.t-mood-dark .hero-dark { --hero-bg: color-mix(in srgb, var(--t-accent) 20%, var(--t-bg)); --hero-ink: var(--t-ink); }
+.epic-theme .hero-light { --hero-bg: var(--surface); --hero-ink: var(--t-ink); min-height: 40vh; }
+.epic-theme .hero .rt { font-family: var(--t-body); opacity: .86; }
+.epic-theme .hero a.btn { background: var(--t-accent); color: var(--on-accent); }
+.epic-theme .hero h1 { font-size: clamp(40px, 6.4vw, 88px); line-height: .98; }
+.epic-theme.t-hero-split .hero-text { max-width: min(640px, 60%); }
+.epic-theme.t-hero-centered .hero { text-align: center; justify-items: center; }
+.epic-theme.t-hero-centered .hero .rt { margin-inline: auto; }
+.epic-theme.t-hero-centered .hero-text { max-width: 900px; margin: auto; }
+.epic-theme.t-hero-oversized .hero { min-height: 82vh; align-content: end; padding-bottom: 7vh; }
+.epic-theme.t-hero-oversized .hero-dark h1 { font-size: clamp(56px, 11vw, 168px); line-height: .86; letter-spacing: -0.05em; }
+.epic-theme.t-hero-oversized .hero .rt { font-size: 20px; max-width: 560px; }
+.epic-theme.t-hero-editorial .hero { --hero-bg: transparent; --hero-ink: var(--t-ink); border-radius: 0; border-block: 2px solid var(--t-ink); margin-inline: 6vw; padding-inline: 0; }
+.epic-theme.t-hero-editorial .hero-dark h1 { font-size: clamp(48px, 8.5vw, 128px); }
+.epic-theme.t-hero-editorial .hero .rt { max-width: 620px; font-size: 19px; border-left: 3px solid var(--t-accent); padding-left: 20px; }
+.epic-theme .page-header.tone-tinted { background: color-mix(in srgb, var(--t-accent) 10%, transparent); position: relative; overflow: hidden; isolation: isolate; }
+.epic-theme .page-header h1 { font-size: clamp(36px, 5vw, 64px); }
+.epic-theme .page-header .lead { color: var(--muted); }
+
+/* hero effects: two decorative layers behind the text */
+.epic-theme .hero::before, .epic-theme .hero::after { content: ''; position: absolute; z-index: -1; pointer-events: none; }
+.epic-theme.t-fx-aurora .hero::before { inset: -30%; filter: blur(60px); opacity: .7;
+  background: radial-gradient(closest-side at 30% 35%, var(--t-accent), transparent), radial-gradient(closest-side at 70% 60%, var(--t-accent-2), transparent),
+  radial-gradient(closest-side at 55% 20%, color-mix(in srgb, var(--t-accent) 50%, var(--t-accent-2)), transparent); }
+.epic-theme.t-fx-aurora .hero::after { inset: 0; background: linear-gradient(180deg, transparent 40%, var(--hero-bg)); }
+.epic-theme.t-fx-grid .hero::before { inset: 0; background-image: linear-gradient(color-mix(in srgb, var(--hero-ink) 14%, transparent) 1px, transparent 1px),
+  linear-gradient(90deg, color-mix(in srgb, var(--hero-ink) 14%, transparent) 1px, transparent 1px); background-size: 48px 48px;
+  mask-image: radial-gradient(ellipse at 70% 40%, #000, transparent 70%); }
+.epic-theme.t-fx-grid .hero::after { width: 320px; height: 320px; right: 8%; top: 18%; border-radius: 50%; background: var(--t-accent); filter: blur(90px); opacity: .45; }
+.epic-theme.t-fx-orbits .hero::before { width: 760px; height: 760px; right: -220px; top: 50%; translate: 0 -50%; border-radius: 50%;
+  background: repeating-radial-gradient(circle, transparent 0 58px, color-mix(in srgb, var(--hero-ink) 18%, transparent) 58px 59.5px); }
+.epic-theme.t-fx-orbits .hero::after { width: 18px; height: 18px; right: 391px; top: calc(50% - 9px); border-radius: 50%; background: var(--t-accent-2);
+  box-shadow: 0 0 24px var(--t-accent-2); transform-origin: 249px 9px; }
+.epic-theme.t-fx-stripes .hero::before { inset: -50% -10%; opacity: .22; background: repeating-linear-gradient(-55deg, var(--t-accent) 0 18px, transparent 18px 46px, var(--t-accent-2) 46px 52px, transparent 52px 80px);
+  mask-image: linear-gradient(90deg, transparent 30%, #000); }
+.epic-theme.t-fx-spotlight .hero::before { width: 160%; aspect-ratio: 1; left: -30%; top: -110%; opacity: .5;
+  background: conic-gradient(from 180deg, transparent 0 40%, var(--t-accent) 45%, transparent 50%, var(--t-accent-2) 55%, transparent 60%); filter: blur(30px); }
+
+/* ---------------------------------------------------------------- cards */
+.epic-theme :is(.card, .step, .plan, .testimonial) { background: var(--raised); color: inherit; transition: transform .35s cubic-bezier(.2,.7,.2,1), box-shadow .35s, border-color .35s; }
+.epic-theme.t-cards-elevated :is(.card, .step, .plan, .testimonial) { box-shadow: 0 1px 2px rgb(0 0 0 / .06), 0 12px 32px -18px rgb(0 0 0 / .35); }
+.epic-theme.t-cards-outline :is(.card, .step, .plan, .testimonial) { background: transparent; box-shadow: none; border: 1.5px solid var(--line); }
+.epic-theme.t-cards-outline :is(.card, .step):hover { border-color: var(--t-accent); }
+.epic-theme.t-cards-filled :is(.card, .step, .plan, .testimonial) { background: color-mix(in srgb, var(--t-accent) 11%, var(--t-bg)); box-shadow: none; }
+.epic-theme.t-cards-filled .cards > :nth-child(3n+2) { background: color-mix(in srgb, var(--t-accent-2) 14%, var(--t-bg)); }
+.epic-theme.t-cards-brutal :is(.card, .step, .plan, .testimonial) { background: var(--t-bg); border: 2px solid var(--t-ink); box-shadow: 6px 6px 0 var(--t-ink); }
+.epic-theme.t-cards-brutal :is(.card, .step):hover { transform: translate(-3px, -3px); box-shadow: 9px 9px 0 var(--t-accent); }
+.epic-theme.t-cards-brutal .btn { border: 2px solid var(--t-ink); box-shadow: 4px 4px 0 var(--t-ink); }
+.epic-theme.t-cards-glass :is(.card, .step, .plan, .testimonial) { background: color-mix(in srgb, var(--t-ink) 6%, transparent); border: 1px solid var(--line); backdrop-filter: blur(12px); box-shadow: none; }
+.epic-theme .card h3 { font-family: var(--t-display); }
+.epic-theme .step::before, .epic-theme .tl-item::before { background: var(--t-accent); color: var(--on-accent); }
+.epic-theme .timeline { border-color: var(--t-accent); }
+.epic-theme :is(.stat strong, .tl-item time) { color: var(--t-accent); }
+.epic-theme .stat strong { font-size: clamp(40px, 5.6vw, 72px); }
+.epic-theme .ico { stroke: var(--t-accent); width: 40px; height: 40px; padding: 8px; border-radius: calc(var(--r) / 2 + 4px); background: color-mix(in srgb, var(--t-accent) 13%, transparent); box-sizing: border-box; }
+.epic-theme .feature { padding: 4px; }
+.epic-theme .faq-item { border-color: var(--line); }
+.epic-theme .faq-item summary { list-style: none; display: flex; justify-content: space-between; gap: 16px; }
+.epic-theme .faq-item summary::after { content: '+'; color: var(--t-accent); font-size: 22px; line-height: 1; transition: rotate .3s; }
+.epic-theme .faq-item[open] summary::after { rotate: 45deg; }
+.epic-theme .table :is(th, td) { border-color: var(--line); }
+.epic-theme .quote-block blockquote { font-size: clamp(26px, 3.6vw, 44px); line-height: 1.2; font-style: normal; }
+.epic-theme .quote-block blockquote::before { content: '“'; display: block; font-size: 2.4em; line-height: .6; color: var(--t-accent); }
+.epic-theme .cta-accent { background: var(--t-accent); color: var(--on-accent); }
+.epic-theme .cta-accent .btn { background: var(--t-ink); color: var(--t-bg); }
+.epic-theme .cta-dark { background: var(--t-ink); color: var(--t-bg); }
+.epic-theme .cta-light { background: color-mix(in srgb, var(--t-accent-2) 16%, var(--t-bg)); }
+.epic-theme .cta { padding: 48px 5vw; position: relative; overflow: hidden; isolation: isolate; }
+.epic-theme .cta::before { content: ''; position: absolute; z-index: -1; width: 340px; height: 340px; right: -80px; top: -120px; border-radius: 50%; background: var(--t-accent-2); opacity: .35; filter: blur(40px); }
+.epic-theme .marquee-accent { background: var(--t-accent); color: var(--on-accent); }
+.epic-theme .marquee-solid { background: var(--t-ink); color: var(--t-bg); }
+.epic-theme .marquee-item::after { color: var(--t-accent-2); }
+
+/* ---------------------------------------------------------------- motion */
+@keyframes epic-rise { from { opacity: 0; transform: translateY(var(--rise)) scale(var(--zoom)); filter: blur(var(--blur)); } }
+@keyframes epic-clip { from { clip-path: inset(0 0 100% 0); transform: translateY(35%); } to { clip-path: inset(0 0 -10% 0); } }
+@keyframes epic-shimmer { to { background-position: 300% 50%; } }
+@keyframes epic-drift { 50% { transform: translate(4%, -3%) rotate(8deg) scale(1.08); } }
+@keyframes epic-pan { to { background-position: 48px 48px, 48px 48px; } }
+@keyframes epic-spin { to { rotate: 360deg; } }
+@keyframes epic-slide { to { background-position: 400px 0; } }
+@keyframes epic-progress { from { transform: scaleX(0); } }
+@keyframes epic-pop { from { opacity: 0; transform: scale(.6); } }
+
+.epic-theme.t-motion-subtle { --rise: 18px; --zoom: 1; --blur: 0px; --dur: .8s; --step: 70ms; }
+.epic-theme.t-motion-lively { --rise: 40px; --zoom: .98; --blur: 6px; --dur: 1s; --step: 110ms; }
+.epic-theme.t-motion-bold { --rise: 80px; --zoom: .92; --blur: 12px; --dur: 1.2s; --step: 140ms; }
+
+@media (prefers-reduced-motion: no-preference) {
+  /* entrance of top-level blocks and of the items of grids */
+  .epic-theme:not(.t-motion-none) :is(:is(main, .site-page > div) > :not(.site-header, .site-footer), .cards > *, .grid > *, .steps > *, .stats > *, .timeline > *, .plans > *, .faq > details) {
+    animation: epic-rise var(--dur) cubic-bezier(.2,.7,.2,1) both;
+  }
+  .epic-theme:not(.t-motion-none) :is(.cards, .grid, .steps, .stats, .timeline, .plans, .faq) > :nth-child(2) { animation-delay: calc(var(--step) * 1); }
+  .epic-theme:not(.t-motion-none) :is(.cards, .grid, .steps, .stats, .timeline, .plans, .faq) > :nth-child(3) { animation-delay: calc(var(--step) * 2); }
+  .epic-theme:not(.t-motion-none) :is(.cards, .grid, .steps, .stats, .timeline, .plans, .faq) > :nth-child(4) { animation-delay: calc(var(--step) * 3); }
+  .epic-theme:not(.t-motion-none) :is(.cards, .grid, .steps, .stats, .timeline, .plans, .faq) > :nth-child(5) { animation-delay: calc(var(--step) * 4); }
+  .epic-theme:not(.t-motion-none) :is(.cards, .grid, .steps, .stats, .timeline, .plans, .faq) > :nth-child(n+6) { animation-delay: calc(var(--step) * 5); }
+  @supports (animation-timeline: view()) {
+    .epic-theme:not(.t-motion-none) :is(:is(main, .site-page > div) > :not(.site-header, .site-footer), .cards > *, .grid > *, .steps > *, .stats > *, .timeline > *, .plans > *, .faq > details) {
+      animation-duration: auto; animation-timing-function: linear; animation-delay: 0s;
+      animation-timeline: view(); animation-range: entry 0% entry 90%;
+    }
+    .epic-theme:not(.t-motion-none) :is(.cards, .grid, .steps, .stats, .timeline, .plans) > :nth-child(2n) { animation-range: entry 10% entry 100%; }
+    .epic-theme:not(.t-motion-none) :is(.cards, .grid, .steps, .stats, .timeline, .plans) > :nth-child(3n) { animation-range: entry 20% cover 30%; }
+    .epic-theme:is(.t-motion-lively, .t-motion-bold) body::before { content: ''; position: fixed; inset: 0 0 auto; height: 3px; z-index: 20; transform-origin: left;
+      background: linear-gradient(90deg, var(--t-accent), var(--t-accent-2)); animation: epic-progress linear both; animation-timeline: scroll(root); }
+  }
+  /* the hero always plays on load */
+  .epic-theme:not(.t-motion-none) .hero, .epic-theme:not(.t-motion-none) .page-header { animation: epic-rise var(--dur) cubic-bezier(.2,.7,.2,1) both !important; animation-timeline: auto !important; }
+  .epic-theme:not(.t-motion-none) :is(.hero, .page-header) h1 { animation: epic-clip calc(var(--dur) * 1.1) cubic-bezier(.2,.8,.2,1) .15s both; }
+  .epic-theme:not(.t-motion-none) :is(.hero, .page-header) :is(.rt, .lead, .btn, .eyebrow) { animation: epic-rise var(--dur) cubic-bezier(.2,.7,.2,1) .4s both; }
+  .epic-theme:not(.t-motion-none) .stat strong { animation: epic-pop .9s cubic-bezier(.3,1.6,.5,1) .2s both; }
+  .epic-theme.t-motion-bold .hero-dark h1 { background: linear-gradient(90deg, var(--hero-ink) 0 30%, var(--t-accent) 45%, var(--t-accent-2) 55%, var(--hero-ink) 70%);
+    background-size: 300% 100%; -webkit-background-clip: text; background-clip: text; color: transparent;
+    animation: epic-clip 1.3s cubic-bezier(.2,.8,.2,1) .15s both, epic-shimmer 9s linear 1.5s infinite; }
+  /* living hero backgrounds */
+  .epic-theme:is(.t-motion-subtle, .t-motion-lively, .t-motion-bold).t-fx-aurora .hero::before { animation: epic-drift 16s ease-in-out infinite; }
+  .epic-theme:is(.t-motion-subtle, .t-motion-lively, .t-motion-bold).t-fx-grid .hero::before { animation: epic-pan 6s linear infinite; }
+  .epic-theme:is(.t-motion-subtle, .t-motion-lively, .t-motion-bold).t-fx-orbits .hero::after { animation: epic-spin 14s linear infinite; }
+  .epic-theme:is(.t-motion-subtle, .t-motion-lively, .t-motion-bold).t-fx-stripes .hero::before { animation: epic-slide 12s linear infinite; }
+  .epic-theme:is(.t-motion-subtle, .t-motion-lively, .t-motion-bold).t-fx-spotlight .hero::before { animation: epic-spin 22s linear infinite; }
+  .epic-theme.t-motion-bold.t-fx-aurora .hero::before { animation-duration: 9s; }
+  /* hover */
+  .epic-theme:is(.t-motion-lively, .t-motion-bold):not(.t-cards-brutal) :is(.card, .step, .feature):hover { transform: translateY(-6px); }
+  .epic-theme.t-motion-bold:not(.t-cards-brutal) .card:hover { transform: translateY(-8px) rotate(-1deg); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .marquee-track { animation: none !important; flex-wrap: wrap; }
+}
+@media (max-width: 760px) {
+  .epic-theme.t-hero-split .hero-text { max-width: none; }
+  .epic-theme .hero { min-height: 0; }
+  .epic-theme.t-fx-orbits .hero::before { opacity: .4; }
+}

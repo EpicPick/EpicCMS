@@ -58,9 +58,17 @@ impl Scripted {
             r
         };
         if text.starts_with("site:") {
-            let mut input = if text == "site:initial" {
-                json!({"name":"Atelier","tagline":"Sur mesure","email":"contact@example.org","pages":[
-                    {"path":"/","label":"Accueil","title":"Bonjour","intro":"Notre atelier","seo_title":"Atelier","description":"Menuiserie","cta":{"label":"Écrire","path":"/contact"},"sections":[{"heading":"Services","cards":[{"title":"Bois","body":"Sur mesure"}]}]},
+            let input = if text == "site:initial" {
+                json!({"name":"Atelier","tagline":"Sur mesure","email":"contact@example.org",
+                "theme":{"mood":"dark","background":"#101014","ink":"#f4efe6","accent":"#ff5a36","accent_2":"#ffd23f","display_font":"condensed","hero":"oversized","effect":"aurora","cards":"brutal","motion":"bold"},
+                "pages":[
+                    {"path":"/","label":"Accueil","title":"Bonjour","intro":"Notre atelier","seo_title":"Atelier","description":"Menuiserie","cta":{"label":"Écrire","path":"/contact"},"sections":[
+                        {"heading":"Services","cards":[{"title":"Bois","body":"Sur mesure"}],"columns":2},
+                        {"marquee":["Chêne","Noyer","Frêne"]},
+                        {"heading":"Atouts","features":[{"icon":"leaf","title":"Local","body":"Bois français"}]},
+                        {"heading":"Méthode","steps":[{"title":"Visite","body":"Chez vous"}]},
+                        {"heading":"Un projet ?","banner":{"primary":{"label":"Écrire","path":"/contact"},"tone":"dark"}}
+                    ]},
                     {"path":"/contact","label":"Contact","title":"Contact","intro":"Appelez-nous","contact":true,"seo_title":"Contact","description":"Nous joindre","sections":[]}
                 ]})
             } else {
@@ -70,8 +78,25 @@ impl Scripted {
             };
             let result = call(&c, "propose_site", input.clone()).await;
             assert!(!result.0, "{:?}", result.1);
-            input["pages"][0]["cta"]["path"] = json!("/absent");
-            assert!(call(&c, "propose_site", input).await.0);
+            let mut bad = input.clone();
+            bad["pages"][0]["cta"]["path"] = json!("/absent");
+            assert!(call(&c, "propose_site", bad).await.0);
+            if text == "site:initial" {
+                for (pointer, value) in [
+                    ("/theme/effect", json!("laser")),
+                    ("/theme/accent", json!("red")),
+                    ("/pages/0/sections/1/text", json!("deux types")),
+                    ("/pages/0/sections/4/banner/primary/path", json!("/absent")),
+                    ("/pages/0/sections/2/heading", Value::Null),
+                ] {
+                    let mut bad = input.clone();
+                    let (parent, key) = pointer.rsplit_once('/').unwrap();
+                    bad.pointer_mut(parent).unwrap()[key] = value;
+                    assert!(call(&c, "propose_site", bad).await.0, "{pointer}");
+                }
+                // the valid proposal stays staged after rejected attempts
+                assert!(!call(&c, "propose_site", input).await.0);
+            }
         } else if text == "modèle" {
             record(
                 "list_templates",
@@ -205,6 +230,35 @@ async fn whole_site_revision_and_approval(pool: sqlx::PgPool) {
     let chat = format!("{root}/assistant/chat");
     let first = admin.ok(Method::POST, &chat, say("site:initial")).await;
     assert_eq!(first["plan"]["actions"][0]["kind"], "install_kit");
+    let theme = &first["plan"]["site"]["theme"];
+    assert_eq!(theme["effect"], "aurora");
+    assert_eq!(
+        theme["shape"], "soft",
+        "defaults complete the theme: {theme}"
+    );
+    let home = &first["plan"]["site"]["pages"][0]["fields"]["body"];
+    let kinds: Vec<&str> = home
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|b| b["component"].as_str().unwrap())
+        .collect();
+    assert_eq!(
+        kinds,
+        [
+            "hero",
+            "cards",
+            "marquee",
+            "features",
+            "steps",
+            "cta_banner"
+        ]
+    );
+    assert_eq!(home[2]["fields"]["items"], "Chêne\nNoyer\nFrêne");
+    assert_eq!(
+        first["plan"]["site"]["pages"][1]["fields"]["body"][0]["component"],
+        "page_header"
+    );
     let mut refine = say("site:edit");
     refine["previousSite"] = first["plan"]["id"].clone();
     let other = env.user("other@example.org", "studio", "owner").await;
@@ -234,7 +288,7 @@ async fn whole_site_revision_and_approval(pool: sqlx::PgPool) {
     };
     let result = admin.ok(Method::POST, &apply(&next), json!({})).await;
     assert!(result["failed"].is_null(), "{result}");
-    assert_eq!(count(&env, "studio").await, 4);
+    assert_eq!(count(&env, "studio").await, 5);
     let home = admin
         .json(&format!(
             "{root}/contents/{}",
@@ -254,6 +308,14 @@ async fn whole_site_revision_and_approval(pool: sqlx::PgPool) {
         header["document"]["fields"]["items"][1]["fields"]["link"]["url"],
         "/contact"
     );
+    let theme = admin
+        .json(&format!(
+            "{root}/contents/{}",
+            result["applied"][5]["contentId"].as_str().unwrap()
+        ))
+        .await;
+    assert_eq!(theme["path"], "/globals/theme");
+    assert_eq!(theme["document"]["fields"]["mood"], "dark");
     let old = admin.ok(Method::POST, &chat, say("site:initial")).await;
     let newer = admin.ok(Method::POST, &chat, say("site:initial")).await;
     assert_eq!(old["plan"]["actions"][0]["destructive"], true);

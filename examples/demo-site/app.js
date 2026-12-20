@@ -1,5 +1,5 @@
 // Demo site entry: public mode (Delivery API) or preview mode (Preview Bridge).
-import { renderFooter, renderPage, renderHeader, el } from '/render.js';
+import { renderFooter, renderPage, renderHeader, applyTheme, el } from '/render.js';
 import { renderers } from '/render-core.js';
 
 async function loadConfig() {
@@ -30,11 +30,13 @@ function notFound() {
 
 async function publicMode() {
   try {
-    const [page, foot, head] = await Promise.all([
+    const [page, foot, head, theme] = await Promise.all([
       delivery(`/content?slug=${encodeURIComponent(location.pathname)}&locale=${locale}`),
       delivery(`/content?slug=/globals/footer&locale=${locale}`),
       delivery(`/content?slug=/globals/header&locale=${locale}`),
+      delivery(`/content?slug=/globals/theme&locale=${locale}`),
     ]);
+    applyTheme(theme);
     if (!page) return notFound();
     renderPage(app, page);
     renderHeader(document.querySelector('.site-header'), head);

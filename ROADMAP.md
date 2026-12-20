@@ -102,7 +102,7 @@ Premier scénario proposé : sélectionner une section, demander « Adapte cette
 |---|---|---|
 | F1 | [Assistant dans l’éditeur](docs/api/assistant.md) : contexte limité au bloc sélectionné, consignes du projet, réécriture, comparaison et confirmation. Fournisseurs simulé, Claude Code ou opencode ([ADR-003](docs/adr/ADR-003-editor-assistant.md)) ; tests d’intégration et Playwright verts | ✅ |
 | F0 | [Epic, assistant conversationnel](docs/api/assistant.md) sur tout le CMS : plans de pages, blocs, traductions et composants, appliqués par la personne ; Claude Code ou opencode installés sur l’hôte ([ADR-004](docs/adr/ADR-004-epic-chat-cli.md)). Tests d’intégration et Playwright verts ; essai réel réussi avec Claude Code ; connecteur opencode expérimental | ✅ |
-| F3 | [Créer un site vitrine avec Epic](docs/api/assistant.md) : brief, retouches, aperçu navigable, HTML autonome, 2 à 8 pages, navigation, pied de page, SEO et validation des brouillons. Qualité éditoriale avec un modèle réel à évaluer | 🟡 |
+| F3 | [Créer un site vitrine avec Epic](docs/api/assistant.md) : brief, retouches, aperçu navigable, HTML autonome, 2 à 8 pages, navigation, pied de page, SEO et validation des brouillons. Direction artistique propre à chaque site (thème `/globals/theme`, 10 types de sections, bandeau défilant, animations CSS sans script, [ADR-008](docs/adr/ADR-008-site-art-direction.md)) ; trois sites réels générés avec Claude Code le 20 décembre | ✅ |
 | F2 | [Proposer une traduction](docs/api/assistant.md#traduire-une-page) qui conserve la structure, les médias et les liens par construction ; textes déjà traduits protégés ; création à la version source attendue. Tests d’intégration et Playwright verts | ✅ |
 | F4 | [Suggérer le titre SEO et la métadescription](docs/api/assistant.md#suggérer-le-titre-seo-et-la-métadescription) depuis le texte de la page, comparaison et acceptation explicite (`set_seo`, autres réglages SEO conservés). Tests d’intégration et Playwright verts | ✅ |
 
@@ -112,7 +112,7 @@ Le [serveur MCP](docs/adr/ADR-001-EpicCMS.md#7-serveur-mcp-natif) permet déjà 
 
 | ID | Travail à réaliser | Statut |
 |---|---|---|
-| C3a | [Bibliothèque de composants](docs/api/library.md) : kit de 55 composants (35 sections) en 8 dossiers, installation idempotente, rangement (dossier, icône, mots-clés), sélecteur de blocs avec aperçu, moteur de rendu commun aux sites de démo ([ADR-005](docs/adr/ADR-005-component-library.md)) | ✅ |
+| C3a | [Bibliothèque de composants](docs/api/library.md) : kit de 57 composants (36 sections) en 8 dossiers, installation idempotente, rangement (dossier, icône, mots-clés), sélecteur de blocs avec aperçu, moteur de rendu commun aux sites de démo ([ADR-005](docs/adr/ADR-005-component-library.md)) | ✅ |
 | C3b | [Modèles de pages](docs/api/templates.md) : galerie, enregistrement depuis l’éditeur et propositions par Epic | ✅ |
 | E1 | [Dupliquer un espace](docs/api/templates.md) en remappant les références, sans recopier de secrets, de comptes ou d’accès client | ✅ |
 | E2 | [Créer un projet depuis un modèle d’espace](docs/api/templates.md) : site vitrine, offre commerciale, blog ou espace existant, aperçu des pages et personnalisation avec Epic | ✅ |

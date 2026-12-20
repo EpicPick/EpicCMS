@@ -95,18 +95,40 @@ struct Def {
 
 fn site_schema() -> Value {
     let text = json!({"type":"string"});
-    let entries = json!({"type":"array","maxItems":6,"items":obj(json!({"title":{"type":"string","maxLength":80},"body":{"type":"string","maxLength":400}}),&["title","body"])});
+    let list =
+        |item: Value, max: u32| json!({"type":"array","minItems":1,"maxItems":max,"items":item});
+    let entry = obj(
+        json!({"title":{"type":"string","maxLength":80},"body":{"type":"string","maxLength":400}}),
+        &["title", "body"],
+    );
+    let link = obj(json!({"path":text,"label":text}), &["path", "label"]);
+    let icons = [
+        "star", "heart", "leaf", "shield", "clock", "map", "users", "tool", "chat", "check",
+    ];
     let section = obj(
-        json!({"heading":{"type":"string","maxLength":120},"text":text,"cards":entries,"faq":entries}),
-        &["heading"],
+        json!({
+            "heading":{"type":"string","maxLength":120,"description":"Required except for quote and marquee"},
+            "text":{"type":"string","description":"Paragraphs separated by new lines"},
+            "cards":list(entry.clone(),6),
+            "columns":{"type":"integer","enum":[2,3],"description":"Cards per row"},
+            "faq":list(entry.clone(),8),
+            "features":list(obj(json!({"icon":{"type":"string","enum":icons},"title":{"type":"string","maxLength":80},"body":{"type":"string","maxLength":400}}),&["title","body"]),6),
+            "stats":list(obj(json!({"value":{"type":"string","maxLength":20},"label":{"type":"string","maxLength":60}}),&["value","label"]),4),
+            "steps":list(entry.clone(),6),
+            "timeline":list(obj(json!({"date":{"type":"string","maxLength":20},"title":{"type":"string","maxLength":80},"body":{"type":"string","maxLength":400}}),&["date","title","body"]),8),
+            "quote":obj(json!({"text":{"type":"string","maxLength":300},"author":text,"role":text}),&["text"]),
+            "marquee":list(json!({"type":"string","maxLength":40}),10),
+            "banner":obj(json!({"text":{"type":"string","maxLength":300},"primary":link.clone(),"secondary":link.clone(),"tone":{"type":"string","enum":["accent","dark","light"]}}),&["primary"])
+        }),
+        &[],
     );
     let page = obj(
         json!({
-            "path":text,"label":text,"title":{"type":"string","maxLength":120},"intro":text,
+            "path":text,"label":text,"eyebrow":{"type":"string","maxLength":60},"title":{"type":"string","maxLength":120},"intro":text,
             "seo_title":{"type":"string","maxLength":200},"description":{"type":"string","maxLength":400},
-            "cta":obj(json!({"path":text,"label":text}),&["path","label"]),
+            "cta":link,
             "contact":{"type":"boolean","description":"Show supplied contact details on this page"},
-            "sections":{"type":"array","items":section,"description":"Each section has a heading and exactly one of text, cards or faq (title = question, body = answer)."}
+            "sections":{"type":"array","items":section,"description":"Each section sets exactly one of text, cards, faq (title = question, body = answer), features, stats, steps, timeline, quote, marquee or banner (title = heading)."}
         }),
         &[
             "path",
@@ -120,8 +142,9 @@ fn site_schema() -> Value {
     );
     obj(
         json!({"name":{"type":"string","maxLength":60},"tagline":{"type":"string","maxLength":160},"email":text,"phone":text,"address":text,
+        "theme":agent::site::theme_schema(),
         "pages":{"type":"array","minItems":2,"maxItems":8,"items":page}}),
-        &["name", "tagline", "pages"],
+        &["name", "tagline", "theme", "pages"],
     )
 }
 
@@ -134,7 +157,7 @@ const TOOLS: &[Def] = &[
     },
     Def {
         name: "propose_site",
-        description: "Stage a complete site in the default locale, with menu, footer and SEO. First path / then unique lowercase paths e.g. /services. CTA paths must be in this site. Use plain text. Replaces matching drafts on approval. Use alone. Works in empty spaces.",
+        description: "Stage a complete site in the default locale, with its own visual theme, menu, footer and SEO. First path / then unique lowercase paths e.g. /services. CTA paths must be in this site. Use plain text. Replaces matching drafts on approval. Use alone. Works in empty spaces.",
         read_only: false,
         schema: site_schema,
     },

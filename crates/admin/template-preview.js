@@ -3,6 +3,8 @@
 import { blocks, richtext, h } from '../../examples/demo-site/render-core.js';
 import theme from '../../examples/demo-site/styles.css';
 import components from '../../examples/demo-site/blocks.css';
+import themeRules from '../../examples/demo-site/theme.css';
+import { themeCss, themeClasses } from '../../examples/demo-site/theme.js';
 
 const sheet = new CSSStyleSheet();
 sheet.replaceSync(theme.replace(':root', '.paper') + components + `
@@ -25,7 +27,7 @@ function dom(node, space, routes) {
     ? document.createElementNS('http://www.w3.org/2000/svg', node.tag)
     : document.createElement(node.tag);
   const attrs = node.attrs || {};
-  for (const key of ['class', 'viewBox', 'fill', 'stroke', 'stroke-width', 'd', 'open']) {
+  for (const key of ['class', 'viewBox', 'fill', 'stroke', 'stroke-width', 'd', 'open', 'aria-hidden', 'aria-label']) {
     if (attrs[key] != null && attrs[key] !== false && !/url\s*\(/i.test(attrs[key])) el.setAttribute(key, attrs[key]);
   }
   if (node.tag === 'img' && space && /^[a-f0-9-]{36}$/i.test(attrs.src)) {
@@ -93,8 +95,9 @@ class TemplatePreview extends HTMLElement {
 }
 customElements.define('epic-template-preview', TemplatePreview);
 
-// A script-free snapshot: navigation is confined to local fragments.
-const siteStyle = theme + components + `
+// A script-free snapshot: navigation is confined to local fragments. A proposed
+// theme adds its custom properties and root classes; its animations are pure CSS.
+const siteStyle = theme + components + themeRules + `
   .site-header, .site-header nav { flex-wrap:wrap; }
   .site-header nav { flex:auto; }
   .site-header a:hover { text-decoration:underline; }
@@ -114,8 +117,9 @@ function snapshot(site, prefix = '') {
   viewport.name = 'viewport';
   viewport.content = 'width=device-width, initial-scale=1';
   const style = doc.createElement('style');
-  style.textContent = siteStyle;
+  style.textContent = siteStyle + (site.theme ? themeCss(site.theme) : '');
   doc.head.append(viewport, style);
+  if (site.theme) doc.documentElement.className = themeClasses(site.theme).join(' ');
   const routes = new Map(site.pages.map((p,i) => [p.key, `${prefix}#page-${i}`]));
   const menu = h('nav', {}, site.pages.map(p => h('a', {href:p.key}, p.name)));
   for (const [i,page] of site.pages.entries()) {
@@ -154,7 +158,7 @@ class SitePreview extends HTMLElement {
     frame.srcdoc = snapshot(site, 'about:srcdoc');
     const help = document.createElement('span');
     help.className = 'help';
-    help.textContent = 'Testez le menu et demandez vos retouches à Epic. Le fichier autonome reprend cette proposition avec le style du kit.';
+    help.textContent = 'Testez le menu et demandez vos retouches à Epic. Le fichier autonome reprend cette proposition, son thème et ses animations.';
     this.replaceChildren(toolbar, frame, help);
   }
   disconnectedCallback() { URL.revokeObjectURL(this.url); }

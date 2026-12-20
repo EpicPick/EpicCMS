@@ -731,6 +731,9 @@ pub struct SitePreview {
     pub email: Option<String>,
     pub locale: String,
     pub pages: Vec<PageSample>,
+    /// Fields of the proposed `site_theme` global, when the proposal has one.
+    #[serde(default)]
+    pub theme: Option<serde_json::Value>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]

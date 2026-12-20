@@ -40,24 +40,44 @@ questions utiles ». Vous pouvez aussi envoyer directement un brief, par exemple
 > Ton chaleureux. Prépare l’accueil, les prestations, une FAQ et le contact.
 > Demande-moi les coordonnées manquantes.
 
+Chaque site reçoit sa **propre direction artistique**. Epic choisit, d’après le
+brief, une ambiance claire ou sombre, quatre couleurs, les typographies des titres et
+du texte, les formes, la mise en page et l’effet animé du hero, une texture de fond,
+le style des cartes, le niveau d’animation et le style des titres. Ces choix forment
+le global `/globals/theme` (composant **Thème du site**), modifiable ensuite comme
+n’importe quel contenu. Les pages combinent aussi plus de sections : texte, cartes,
+avantages, étapes, frise, chiffres, citation, bandeau défilant, FAQ et appel à
+l’action. Epic n’utilise des chiffres, des dates ou des citations que s’ils viennent
+du brief.
+
+Les animations sont en CSS pur : apparitions au défilement (lorsque le navigateur
+prend en charge les animations liées au défilement, sinon à l’affichage), fonds
+animés du hero, bandeau défilant, survols. Elles disparaissent avec le réglage
+système « réduire les animations ». Les polices sont celles du système : aucun
+fichier n’est chargé depuis un service tiers.
+
 1. Parcourez le menu et les boutons dans l’aperçu. Demandez par exemple
    « Ajoute une page sur les matériaux et garde les autres textes ».
    Faites vos retouches avant de valider. Chaque proposition remplace la précédente
    dans la conversation. Le mode `simulated` montre un exemple fixe.
 2. **Télécharger le site HTML** fournit un fichier autonome `index.html` avec
-   navigation interne, sans script, clé ni connexion au CMS. Il reprend la proposition
+   navigation interne, thème et animations, sans script, clé ni connexion au CMS. Il reprend la proposition
    affichée, indépendamment des modifications ultérieures dans l’éditeur.
 3. Vérifiez les adresses. **Valider les brouillons** installe le kit dans un espace
    vide (droit `schemas:write`), puis crée 2 à 8 pages dans la langue par défaut,
-   leurs titres et descriptions SEO, le menu `/globals/header` et le pied de page
-   `/globals/footer`. Un espace déjà configuré doit disposer des composants du kit.
+   leurs titres et descriptions SEO, le menu `/globals/header`, le pied de page
+   `/globals/footer` et le thème `/globals/theme`. Si l’espace a installé une version
+   plus ancienne du kit, le plan la complète d’abord (droit `schemas:write` ; sans ce
+   droit, le thème est ignoré et Epic le signale).
    À adresse identique, la nouvelle révision remplace tous les champs du brouillon
    et son SEO (confirmation et droit `content:destructive`). Les autres contenus
    restent intacts. En cas d’échec, les actions déjà réalisées sont conservées.
 4. Relisez les coordonnées et les informations commerciales. Le kit couvre les
    textes, cartes, FAQ, liens et coordonnées. Les images, formulaires avec envoi,
    paiement, hébergement et publication restent à configurer séparément.
-   Le client `examples/demo-site` utilise les pages et la navigation publiées.
+   Le client `examples/demo-site` utilise les pages, la navigation et le thème
+   publiés (`theme.js` et `theme.css`, à copier dans votre site si vous le souhaitez).
+   Un site peut aussi ignorer le thème : EpicCMS n’impose aucun design.
 
 ### Management API
 

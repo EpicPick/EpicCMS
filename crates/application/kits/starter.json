@@ -10,6 +10,7 @@
   "text",
   "text_image",
   "quote",
+  "marquee",
   "stats",
   "steps",
   "timeline",
@@ -1127,6 +1128,53 @@
    }
   },
   {
+   "category": "Contenu",
+   "icon": "megaphone",
+   "tags": [
+    "bandeau",
+    "défilant",
+    "animation",
+    "mots-clés"
+   ],
+   "schema": {
+    "key": "marquee",
+    "kind": "nested",
+    "name": "Bandeau défilant",
+    "fields": [
+     {
+      "key": "items",
+      "type": "textarea",
+      "label": "Textes (un par ligne)",
+      "required": true,
+      "maxLength": 600
+     },
+     {
+      "key": "style",
+      "type": "select",
+      "label": "Style",
+      "options": [
+       "accent",
+       "solid",
+       "outline"
+      ],
+      "default": "accent"
+     },
+     {
+      "key": "speed",
+      "type": "select",
+      "label": "Vitesse",
+      "options": [
+       "normal",
+       "slow",
+       "fast"
+      ],
+      "default": "normal"
+     }
+    ],
+    "previewField": "items"
+   }
+  },
+  {
    "category": "Grilles",
    "icon": "grid",
    "tags": [
@@ -2003,6 +2051,7 @@
        "text",
        "text_image",
        "quote",
+       "marquee",
        "stats",
        "steps",
        "timeline",
@@ -2106,6 +2155,7 @@
        "text",
        "text_image",
        "quote",
+       "marquee",
        "stats",
        "steps",
        "timeline",
@@ -2217,6 +2267,169 @@
        "link_item"
       ],
       "maxItems": 12
+     }
+    ]
+   }
+  },
+  {
+   "category": "Navigation",
+   "icon": "header",
+   "tags": [
+    "thème",
+    "couleurs",
+    "typographie",
+    "animation",
+    "design"
+   ],
+   "schema": {
+    "key": "site_theme",
+    "kind": "global",
+    "name": "Thème du site",
+    "fields": [
+     {
+      "key": "mood",
+      "type": "select",
+      "label": "Ambiance",
+      "options": [
+       "light",
+       "dark"
+      ],
+      "default": "light"
+     },
+     {
+      "key": "background",
+      "type": "color",
+      "label": "Fond"
+     },
+     {
+      "key": "ink",
+      "type": "color",
+      "label": "Texte"
+     },
+     {
+      "key": "accent",
+      "type": "color",
+      "label": "Couleur principale"
+     },
+     {
+      "key": "accent_2",
+      "type": "color",
+      "label": "Couleur secondaire"
+     },
+     {
+      "key": "display_font",
+      "type": "select",
+      "label": "Typographie des titres",
+      "options": [
+       "grotesk",
+       "serif",
+       "didone",
+       "condensed",
+       "mono",
+       "rounded",
+       "slab",
+       "humanist"
+      ],
+      "default": "grotesk"
+     },
+     {
+      "key": "body_font",
+      "type": "select",
+      "label": "Typographie du texte",
+      "options": [
+       "grotesk",
+       "serif",
+       "humanist",
+       "rounded",
+       "mono"
+      ],
+      "default": "grotesk"
+     },
+     {
+      "key": "shape",
+      "type": "select",
+      "label": "Formes",
+      "options": [
+       "soft",
+       "sharp",
+       "round"
+      ],
+      "default": "soft"
+     },
+     {
+      "key": "hero",
+      "type": "select",
+      "label": "Mise en page du hero",
+      "options": [
+       "split",
+       "centered",
+       "oversized",
+       "editorial"
+      ],
+      "default": "split"
+     },
+     {
+      "key": "effect",
+      "type": "select",
+      "label": "Effet du hero",
+      "options": [
+       "none",
+       "aurora",
+       "grid",
+       "orbits",
+       "stripes",
+       "spotlight"
+      ],
+      "default": "none"
+     },
+     {
+      "key": "texture",
+      "type": "select",
+      "label": "Texture du fond",
+      "options": [
+       "none",
+       "dots",
+       "grid",
+       "grain",
+       "lines"
+      ],
+      "default": "none"
+     },
+     {
+      "key": "cards",
+      "type": "select",
+      "label": "Style des cartes",
+      "options": [
+       "elevated",
+       "outline",
+       "filled",
+       "brutal",
+       "glass"
+      ],
+      "default": "elevated"
+     },
+     {
+      "key": "motion",
+      "type": "select",
+      "label": "Animations",
+      "options": [
+       "subtle",
+       "none",
+       "lively",
+       "bold"
+      ],
+      "default": "subtle"
+     },
+     {
+      "key": "headings",
+      "type": "select",
+      "label": "Titres",
+      "options": [
+       "normal",
+       "uppercase",
+       "italic"
+      ],
+      "default": "normal"
      }
     ]
    }

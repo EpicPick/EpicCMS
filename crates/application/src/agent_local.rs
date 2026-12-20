@@ -114,8 +114,10 @@ impl SimulatedChat {
             .await
             .map_err(|e| e.to_string())?;
         if lower.contains("site complet") || lower.contains("site vitrine") {
-            let example = serde_json::json!({"name":"Atelier Horizon","tagline":"Menuiserie sur mesure à Lyon","pages":[
-                {"path":"/","label":"Accueil","title":"Du bois à votre mesure","intro":"Du premier croquis à la pose, aménageons votre intérieur.","seo_title":"Atelier Horizon | Lyon","description":"Menuiserie à Lyon","cta":{"path":"/services","label":"Explorer nos services"},"sections":[{"heading":"Nos métiers","cards":[{"title":"Cuisine","body":"Des rangements adaptés à vos habitudes."},{"title":"Bibliothèque","body":"Des étagères ajustées au millimètre."}]}]},
+            let example = serde_json::json!({"name":"Atelier Horizon","tagline":"Menuiserie sur mesure à Lyon",
+                "theme":{"mood":"light","background":"#f6f1e8","ink":"#22201c","accent":"#b5532a","accent_2":"#2f6b5a","display_font":"serif","body_font":"humanist","shape":"soft","hero":"editorial","effect":"orbits","texture":"grain","cards":"outline","motion":"lively","headings":"italic"},
+                "pages":[
+                {"path":"/","label":"Accueil","title":"Du bois à votre mesure","intro":"Du premier croquis à la pose, aménageons votre intérieur.","seo_title":"Atelier Horizon | Lyon","description":"Menuiserie à Lyon","cta":{"path":"/services","label":"Explorer nos services"},"sections":[{"heading":"Nos métiers","columns":2,"cards":[{"title":"Cuisine","body":"Des rangements adaptés à vos habitudes."},{"title":"Bibliothèque","body":"Des étagères ajustées au millimètre."}]},{"marquee":["Chêne","Noyer","Frêne","Sur mesure"]},{"heading":"Comment nous travaillons","steps":[{"title":"Visite","body":"Nous mesurons votre pièce."},{"title":"Dessin","body":"Plans et échantillons."},{"title":"Pose","body":"Installation soignée."}]}]},
                 {"path":"/services","label":"Services","title":"Nos services","intro":"Cuisines et bibliothèques sur mesure.","seo_title":"Services | Atelier Horizon","description":"Nos prestations","sections":[{"heading":"Vos questions","faq":[{"title":"Par où commencer ?","body":"Préparez les mesures de votre pièce."}]}],"cta":{"path":"/contact","label":"Parler de mon projet"}},
                 {"path":"/contact","label":"Contact","title":"Parlons de votre projet","intro":"Décrivez votre pièce et vos envies.","seo_title":"Contact | Atelier Horizon","description":"Votre projet à Lyon","sections":[]}
             ]});

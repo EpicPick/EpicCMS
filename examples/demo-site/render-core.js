@@ -12,7 +12,7 @@ export const h = (tag, attrs = {}, ...children) => ({ tag, attrs, children: chil
 
 export const LABELS = {
   hero: 'Hero', hero_split: 'Hero image à côté', page_header: 'Bandeau de page', hero_video: 'Hero vidéo',
-  text: 'Texte', text_image: 'Texte et image', quote: 'Citation', stats: 'Chiffres clés', stat_item: 'Chiffre',
+  text: 'Texte', text_image: 'Texte et image', quote: 'Citation', marquee: 'Bandeau défilant', stats: 'Chiffres clés', stat_item: 'Chiffre',
   steps: 'Étapes', step_item: 'Étape', timeline: 'Frise chronologique', timeline_item: 'Date', columns: 'Colonnes de texte',
   column_item: 'Colonne', callout: 'Encadré', cards: 'Grille de cartes', card: 'Carte', features: 'Avantages',
   feature_item: 'Avantage', team: 'Équipe', team_member: 'Membre', testimonials: 'Témoignages', testimonial: 'Témoignage',
@@ -117,6 +117,15 @@ export const renderers = {
     h('div', {}, heading(f), h('div', { 'data-epic-field': 'body' }, richtext(f.body)), link(f.link, refs, 'text-link')), image(f.image, refs, 'ti-img')),
   quote: (f, refs) => h('figure', { class: 'quote-block' }, h('blockquote', { 'data-epic-field': 'quote' }, f.quote || ''),
     (f.author || f.role) ? h('figcaption', {}, image(f.photo, refs, 'avatar'), h('span', {}, field('author', 'strong', f.author), field('role', 'span', f.role))) : null),
+  marquee: (f) => {
+    // two identical halves translate by -50% for a seamless loop; short lists repeat
+    const words = lines(f.items);
+    let row = words;
+    while (row.length && row.length < 8) row = row.concat(words);
+    const half = (hidden) => row.map((w) => h('span', { class: 'marquee-item', 'aria-hidden': hidden ? 'true' : null }, w));
+    return h('section', { class: `marquee marquee-${f.style || 'accent'} marquee-${f.speed || 'normal'}`, 'aria-label': words.join(', ') },
+      h('div', { class: 'marquee-track', 'data-epic-field': 'items' }, half(false), half(true)));
+  },
   stat_item: (f) => h('div', { class: 'stat' }, h('strong', { 'data-epic-field': 'value' }, f.value || ''), h('span', { 'data-epic-field': 'label' }, f.label || '')),
   stats: (f, refs) => h('section', { class: 'section' }, heading(f), h('div', { class: 'stats' }, blocks(f.items, refs))),
   step_item: (f) => h('li', { class: 'step' }, h('h3', { 'data-epic-field': 'title' }, f.title || ''), field('body', 'p', f.body)),
