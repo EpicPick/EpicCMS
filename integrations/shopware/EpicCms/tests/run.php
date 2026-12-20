@@ -3,10 +3,12 @@
 //   docker run --rm -v "$PWD/integrations/shopware/EpicCms:/p" -w /p php:8.4-fpm-bookworm php tests/run.php
 
 require __DIR__ . '/../src/Region/Markup.php';
+require __DIR__ . '/../src/Region/RegionClient.php';
 require __DIR__ . '/../src/Webhook/Signature.php';
 require __DIR__ . '/../src/Sync/PagePlan.php';
 
 use EpicPick\EpicCms\Region\Markup;
+use EpicPick\EpicCms\Region\RegionClient;
 use EpicPick\EpicCms\Webhook\Signature;
 use EpicPick\EpicCms\Sync\PagePlan;
 
@@ -26,6 +28,12 @@ $region = '<epic-region data-epic-space="shop" data-epic-content="c1"><template 
     . '</div></template></epic-region>';
 
 check(Markup::productSlots($region) === ['product-0190-a' => $bol], 'product slots with a valid id only');
+$id = '0190aaaa-0000-7000-8000-000000000001';
+$tags = RegionClient::invalidationTags($id, '/new');
+check((bool) array_intersect($tags, RegionClient::tags('/old', str_replace('c1', $id, $region))), 'moved page invalidated by id');
+check((bool) array_intersect($tags, RegionClient::tags('/new', null)), 'first publication invalidates missing region');
+check(!array_intersect($tags, RegionClient::tags('/other', null)), 'unrelated page kept');
+check(RegionClient::invalidationTags($id, '/globals/theme') === [RegionClient::TAG], 'shared theme invalidates all');
 $grid = '<div class="category-products" data-epic-category="' . $bol . '" data-epic-limit="99" data-epic-order="price-asc"><slot name="category-abc">';
 check(Markup::categorySlots($grid) === ['category-abc' => [$bol, 24, 'price-asc']], 'bounded category listing');
 check(str_contains(Markup::withSlots($region, ['category-abc' => 'cards']), 'slot="category-abc"'), 'category projection');

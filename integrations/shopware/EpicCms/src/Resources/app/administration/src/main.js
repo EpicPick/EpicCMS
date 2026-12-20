@@ -11,6 +11,49 @@ Locale.extend('fr-FR', frFR);
 Locale.extend('en-GB', enGB);
 Locale.extend('de-DE', deDE);
 
+Component.register('epic-connection', {
+    inject: ['loginService'],
+    props: { path: { type: String, default: null } },
+    data: () => ({ busy: false, result: null }),
+    computed: {
+        salesChannelId() {
+            let parent = this.$parent;
+            while (parent && parent.currentSalesChannelId === undefined) parent = parent.$parent;
+            return parent?.currentSalesChannelId || null;
+        },
+    },
+    watch: {
+        path() { this.result = null; },
+        salesChannelId() { this.result = null; },
+    },
+    template: `
+        <div class="epic-connection">
+            <sw-button :disabled="busy" @click="test">{{ $tc('epic-region.test') }}</sw-button>
+            <span v-if="result" role="status">
+                {{ $tc(result.ok ? 'epic-region.ok' : 'epic-region.error') }}
+                <a v-if="result.ok" :href="result.url" target="_blank" rel="noopener noreferrer">{{ $tc('epic-region.edit') }}</a>
+            </span>
+        </div>`,
+    methods: {
+        async test() {
+            const { path, salesChannelId } = this;
+            this.busy = true;
+            this.result = null;
+            try {
+                const { data } = await Shopware.Application.getContainer('init').httpClient.post(
+                    '_action/epiccms/connection', { path, salesChannelId },
+                    { headers: { Authorization: `Bearer ${this.loginService.getToken()}` } },
+                );
+                if (path === this.path && salesChannelId === this.salesChannelId) this.result = data;
+            } catch {
+                this.result = { ok: false };
+            } finally {
+                this.busy = false;
+            }
+        },
+    },
+});
+
 Component.register('sw-cms-el-epic-region', {
     template: `
         <div class="sw-cms-el-epic-region" style="padding:24px;border:1px dashed #8b7bff;border-radius:8px;text-align:center">
@@ -29,6 +72,7 @@ Component.register('sw-cms-el-config-epic-region', {
             <sw-text-field v-model:value="element.config.path.value" :label="$tc('epic-region.path')"
                 :help-text="$tc('epic-region.pathHelp')" placeholder="/promo/noel"/>
             <sw-text-field v-model:value="element.config.field.value" :label="$tc('epic-region.field')"/>
+            <epic-connection :path="element.config.path.value"/>
         </div>`,
     mixins: [Mixin.getByName('cms-element')],
     created() {

@@ -7,6 +7,8 @@ use EpicPick\EpicCms\Region\Settings;
 use EpicPick\EpicCms\Sync\PageSync;
 use Psr\Log\LoggerInterface;
 use Shopware\Core\Framework\Context;
+use Shopware\Core\PlatformRequest;
+use Shopware\Core\System\SalesChannel\SalesChannelContext;
 use EpicPick\EpicCms\Webhook\Signature;
 use Shopware\Core\Framework\Adapter\Cache\CacheInvalidator;
 use Symfony\Component\HttpFoundation\Request;
@@ -38,16 +40,19 @@ final class WebhookController
             return new Response('', Response::HTTP_REQUEST_ENTITY_TOO_LARGE);
         }
         // The secret of the webhook created in EpicCMS (Paramètres → Webhooks).
-        $secret = $this->settings->webhookSecret(null);
+        $context = $request->attributes->get(PlatformRequest::ATTRIBUTE_SALES_CHANNEL_CONTEXT_OBJECT);
+        $secret = $this->settings->webhookSecret($context instanceof SalesChannelContext ? $context->getSalesChannelId() : null);
         if (!Signature::verify($secret, $request->headers->get('epic-signature'), $body)) {
             return new Response('', Response::HTTP_UNAUTHORIZED);
         }
-        $this->cache->invalidateTags([RegionClient::TAG]);
-        $this->invalidator?->invalidate([RegionClient::TAG], true);
         // a published or withdrawn page also creates, updates or deactivates its landing page
         $event = json_decode($body, true);
         $type = is_array($event) ? ($event['type'] ?? null) : null;
         $contentId = is_array($event) ? ($event['data']['contentId'] ?? null) : null;
+        $path = $event['data']['path'] ?? null;
+        $tags = RegionClient::invalidationTags(is_string($contentId) ? $contentId : null, is_string($path) ? $path : null);
+        $this->cache->invalidateTags($tags);
+        $this->invalidator?->invalidate($tags, true);
         if (in_array($type, ['content.published', 'content.unpublished', 'content.archived'], true) && is_string($contentId)) {
             try {
                 $this->pages->syncContent($contentId, Context::createDefaultContext());

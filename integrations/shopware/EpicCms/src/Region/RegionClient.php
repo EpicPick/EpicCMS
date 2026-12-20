@@ -15,6 +15,7 @@ use Symfony\Contracts\HttpClient\HttpClientInterface;
 final class RegionClient
 {
     public const TAG = 'epiccms';
+    private const PATHS = 'epiccms-paths';
     private const NOT_PUBLISHED = "\0none";
 
     public function __construct(
@@ -23,6 +24,35 @@ final class RegionClient
         private readonly Settings $settings,
         private readonly LoggerInterface $logger,
     ) {
+    }
+
+    /** Tag absent regions too: the first publication must evict a cached 404. */
+    public static function tags(string $path, ?string $html): array
+    {
+        $tags = [self::TAG, self::pathTag($path)];
+        if (preg_match('/^<epic-region [^>]*data-epic-content="([0-9a-f-]{36})"/', $html ?? '', $match)) {
+            $tags[] = 'epiccms-' . $match[1];
+        }
+
+        return $tags;
+    }
+
+    private static function pathTag(string $path): string
+    {
+        return 'epiccms-path-' . hash('sha256', $path);
+    }
+
+    public static function invalidationTags(?string $id, ?string $path): array
+    {
+        if (!preg_match('/^[0-9a-f-]{36}$/D', $id ?? '') || !$path || $path === '/globals/theme') {
+            return [self::TAG];
+        }
+        $tags = ['epiccms-' . $id, self::pathTag($path)];
+        if (str_starts_with($path, '/shopware/')) {
+            $tags[] = self::PATHS;
+        }
+
+        return $tags;
     }
 
     /** HTML of a published content, or null when there is none (or no configuration). */
@@ -39,18 +69,22 @@ final class RegionClient
             $field,
             $this->settings->applyTheme($salesChannelId),
         );
-        $key = 'epiccms_region_' . hash('sha256', $url);
+        $key = 'epiccms_region_v2_' . hash('sha256', $salesChannelId . '|' . $url);
         $ttl = $this->settings->cacheTtl($salesChannelId);
         try {
             $html = $ttl === 0
                 ? $this->fetch($salesChannelId, $url)
-                : $this->cache->get($key, function (ItemInterface $item) use ($salesChannelId, $url, $ttl, $key): string {
+                : $this->cache->get($key, function (ItemInterface $item) use ($salesChannelId, $url, $ttl, $key, $path): string {
                     $item->expiresAfter($ttl);
-                    $item->tag([self::TAG]);
                     $html = $this->fetch($salesChannelId, $url);
-                    // last good copy, kept when the webhook clears the tag
+                    $tags = self::tags($path, $html);
+                    $item->tag($tags);
+                    // Keep a fallback past expiry, but never past a withdrawal.
                     $this->cache->delete($key . '_stale');
-                    $this->cache->get($key . '_stale', fn (): string => $html);
+                    $this->cache->get($key . '_stale', function (ItemInterface $stale) use ($tags, $html): string {
+                        $stale->tag($tags);
+                        return $html;
+                    });
 
                     return $html;
                 });
@@ -74,12 +108,12 @@ final class RegionClient
         if (!$this->settings->configured($salesChannelId)) {
             return [];
         }
-        $key = 'epiccms_paths_' . hash('sha256', ($salesChannelId ?? '-') . '|' . ($locale ?? '-') . '|' . $this->settings->space($salesChannelId));
+        $key = 'epiccms_paths_v2_' . hash('sha256', ($salesChannelId ?? '-') . '|' . ($locale ?? '-') . '|' . $this->settings->space($salesChannelId) . '|' . $this->settings->cmsUrl($salesChannelId));
         $ttl = max(30, $this->settings->cacheTtl($salesChannelId));
         try {
             return $this->cache->get($key, function (ItemInterface $item) use ($salesChannelId, $locale, $ttl): array {
                 $item->expiresAfter($ttl);
-                $item->tag([self::TAG]);
+                $item->tag([self::TAG, self::PATHS]);
                 $paths = [];
                 $cursor = null;
                 for ($page = 0; $page < 100; ++$page) {

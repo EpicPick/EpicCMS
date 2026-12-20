@@ -6,8 +6,11 @@ use EpicPick\EpicCms\Region\Markup;
 use EpicPick\EpicCms\Region\RegionClient;
 use EpicPick\EpicCms\Region\Settings;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Criteria;
+use Shopware\Core\Framework\Adapter\Cache\Event\AddCacheTagEvent;
+use Symfony\Contracts\EventDispatcher\EventDispatcherInterface;
 use Shopware\Core\Content\Product\SalesChannel\ProductAvailableFilter;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\EqualsFilter;
+use Shopware\Core\Framework\DataAbstractionLayer\Search\Grouping\FieldGrouping;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Sorting\FieldSorting;
 use Shopware\Core\PlatformRequest;
 use Shopware\Core\SalesChannelRequest;
@@ -35,7 +38,7 @@ final class EpicRegionExtension extends AbstractExtension
         private readonly RequestStack $requests,
         private readonly SalesChannelRepository $products,
         private readonly UrlGeneratorInterface $router,
-        private readonly ?object $cacheTags = null,
+        private readonly EventDispatcherInterface $events,
     ) {
     }
 
@@ -75,6 +78,7 @@ final class EpicRegionExtension extends AbstractExtension
         if (!$editing) {
             $locale = $this->settings->locale($channel, $request?->attributes->get(SalesChannelRequest::ATTRIBUTE_DOMAIN_LOCALE));
             if (!isset($this->client->shopPaths($channel, $locale)[$path])) {
+                $this->events->dispatch(new AddCacheTagEvent(...RegionClient::tags($path, null)));
                 return new TwigMarkup('', 'UTF-8');
             }
         }
@@ -99,14 +103,8 @@ final class EpicRegionExtension extends AbstractExtension
             $channel,
             $request?->attributes->get(SalesChannelRequest::ATTRIBUTE_DOMAIN_LOCALE),
         );
-        // lets the signed webhook clear Shopware's HTTP cache for these pages:
-        // CacheTagCollector::addTag() in 6.7, CacheTagCollection::add() in 6.6
-        if ($this->cacheTags !== null && method_exists($this->cacheTags, 'addTag')) {
-            $this->cacheTags->addTag(RegionClient::TAG);
-        } elseif ($this->cacheTags !== null && method_exists($this->cacheTags, 'add')) {
-            $this->cacheTags->add(RegionClient::TAG);
-        }
         $html = $this->client->region($channel, $path, $locale, $field);
+        $this->events->dispatch(new AddCacheTagEvent(...RegionClient::tags($path, $html)));
         $preview = $request instanceof Request && $request->query->has('epic_preview');
         if ($html === null) {
             $html = $preview ? Markup::emptyRegion($this->settings->space($channel), $path, $field) : '';
@@ -143,6 +141,7 @@ final class EpicRegionExtension extends AbstractExtension
             };
             $criteria = (new Criteria())->setLimit($limit);
             $criteria->addFilter(new ProductAvailableFilter($context->getSalesChannelId()), new EqualsFilter('categoriesRo.id', $id));
+            $criteria->addGroupField(new FieldGrouping('displayGroup'));
             $criteria->addSorting(new FieldSorting($field, $direction), new FieldSorting('id'));
             $criteria->addAssociation('cover.media')->addAssociation('options.group');
             $cards = '';

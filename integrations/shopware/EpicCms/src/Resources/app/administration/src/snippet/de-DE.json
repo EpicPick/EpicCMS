@@ -1,1 +1,1 @@
-{"epic-region":{"title":"EpicCMS-Bereich","path":"Pfad des EpicCMS-Inhalts","pathHelp":"Pfad eines veröffentlichten Inhalts im konfigurierten Space, z. B. /aktion/weihnachten.","field":"Block-Feld"}}
+{"epic-region":{"title":"EpicCMS-Bereich","path":"Pfad des EpicCMS-Inhalts","pathHelp":"Pfad eines veröffentlichten Inhalts im konfigurierten Space, z. B. /aktion/weihnachten.","field":"Block-Feld","test":"Verbindung testen","ok":"Verbunden.","error":"Gespeicherte Einstellungen und veröffentlichten Pfad prüfen.","edit":"In EpicCMS bearbeiten"}}

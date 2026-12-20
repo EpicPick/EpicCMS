@@ -1,1 +1,1 @@
-{"epic-region":{"title":"EpicCMS region","path":"EpicCMS content path","pathHelp":"Path of a content published in the configured space, e.g. /promo/christmas.","field":"Blocks field"}}
+{"epic-region":{"title":"EpicCMS region","path":"EpicCMS content path","pathHelp":"Path of a content published in the configured space, e.g. /promo/christmas.","field":"Blocks field","test":"Test connection","ok":"Connected.","error":"Check the saved settings and published path.","edit":"Edit in EpicCMS"}}

@@ -4,7 +4,6 @@ namespace EpicPick\EpicCms\Sync;
 
 use EpicPick\EpicCms\Region\RegionClient;
 use EpicPick\EpicCms\Region\Settings;
-use Psr\Log\LoggerInterface;
 use Shopware\Core\Content\Seo\SeoUrlPersister;
 use Shopware\Core\Defaults;
 use Shopware\Core\Framework\Context;
@@ -31,7 +30,6 @@ final class PageSync
         private readonly EntityRepository $salesChannels,
         private readonly EntityRepository $landingPages,
         private readonly SeoUrlPersister $seoUrls,
-        private readonly LoggerInterface $logger,
     ) {
     }
 
@@ -39,14 +37,17 @@ final class PageSync
     public function syncAll(Context $context): array
     {
         $byContent = [];
-        foreach ($this->channels($context) as $channel) {
+        $channels = $this->channels($context);
+        if ($channels === []) {
+            return ['synced' => 0, 'deactivated' => 0];
+        }
+        foreach ($channels as $channel) {
             foreach ($this->languages($channel) as $languageId => $locale) {
                 foreach ($this->published($channel->getId(), $locale) as $content) {
                     $byContent[$content['id']][$channel->getId()][$languageId] = $content;
                 }
             }
         }
-        $channels = $this->channels($context);
         foreach ($byContent as $contentId => $perChannel) {
             $this->upsert((string) $contentId, $perChannel, $channels, $context);
         }
@@ -68,6 +69,9 @@ final class PageSync
             return false;
         }
         $channels = $this->channels($context);
+        if ($channels === []) {
+            return false;
+        }
         $perChannel = [];
         foreach ($channels as $channel) {
             foreach ($this->languages($channel) as $languageId => $locale) {
@@ -201,12 +205,10 @@ final class PageSync
             if ($cursor !== null) {
                 $query['cursor'] = $cursor;
             }
-            try {
-                $res = $this->client->json($channelId, '/contents', $query);
-            } catch (\Throwable $e) {
-                $this->logger->warning('EpicCMS page sync: listing failed', ['locale' => $locale, 'error' => $e->getMessage()]);
-
-                return $out;
+            // A partial listing must never be treated as a mass withdrawal.
+            $res = $this->client->json($channelId, '/contents', $query);
+            if (!is_array($res['data'] ?? null)) {
+                throw new \RuntimeException('EpicCMS page sync: missing listing');
             }
             foreach ($res['data'] ?? [] as $content) {
                 if (is_array($content) && ($content['locale'] ?? null) === $locale && $this->eligible($channelId, $content)) {
@@ -215,11 +217,11 @@ final class PageSync
             }
             $cursor = $res['nextCursor'] ?? null;
             if (!is_string($cursor) || $cursor === '') {
-                break;
+                return $out;
             }
         }
 
-        return $out;
+        throw new \RuntimeException('EpicCMS page sync: pagination limit reached');
     }
 
     /** @param array<string, mixed> $content */

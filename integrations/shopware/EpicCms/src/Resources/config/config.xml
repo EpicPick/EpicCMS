@@ -61,6 +61,9 @@
             <label lang="de-DE">Sprachen (Shop=EpicCMS, eine pro Zeile)</label>
             <placeholder>de-DE=de-DE</placeholder>
         </input-field>
+        <component name="epic-connection">
+            <name>connection</name>
+        </component>
     </card>
     <card>
         <title>Pages</title>
