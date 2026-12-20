@@ -4,6 +4,9 @@ CMS headless visuel, auto-hébergé et « AI-native », écrit en Rust.
 
 - **Headless universel** : contenus servis en JSON par une Content Delivery API ; aucun framework
   imposé aux sites (démos en HTML/JS natif et en Node.js SSR).
+- **Epic, l’assistant** : sites complets avec leur propre direction artistique, pages, retouches,
+  traductions et SEO, relus visuellement par l’IA et suivis en direct ; rien n’est écrit sans
+  validation ([documentation](docs/api/assistant.md)).
 - **Éditeur visuel** : le vrai site client dans une iframe, arbre de blocs, inspecteur
   contextuel, glisser-déposer et clavier, autosave avec contrôle de conflits, aperçu
   desktop/tablette/mobile, mode formulaire, historique et diff.
@@ -21,6 +24,60 @@ CMS headless visuel, auto-hébergé et « AI-native », écrit en Rust.
 Architecture et décisions : [ADR-001](docs/adr/ADR-001-EpicCMS.md),
 [ADR-002](docs/adr/ADR-002-implementation-decisions.md). Conventions : [AGENTS.md](AGENTS.md).
 Avancement : [ROADMAP.md](ROADMAP.md). Recette : [docs/recette/RAPPORT.md](docs/recette/RAPPORT.md).
+
+## Visite guidée
+
+### Créer à la main
+
+L’éditeur visuel affiche le vrai site du client : on choisit des blocs dans la bibliothèque,
+on les remplit dans l’inspecteur et on voit le résultat immédiatement, sur ordinateur et
+sur mobile.
+
+![Éditeur visuel : arbre de blocs, aperçu du vrai site et inspecteur](docs/recette/captures/03-editeur-visuel.png)
+
+<table>
+<tr><td width="50%"><img src="docs/recette/captures/02-contenus.png" alt="Contenus de l’espace, par langue et par état"><br><sub>Contenus de l’espace, par langue et par état</sub></td><td width="50%"><img src="docs/recette/captures/03b-editeur-mobile.png" alt="Aperçu mobile dans l’éditeur"><br><sub>Aperçu mobile dans l’éditeur</sub></td></tr>
+<tr><td width="50%"><img src="docs/recette/captures/19-selecteur-de-blocs.png" alt="Sélecteur de blocs avec aperçu"><br><sub>Sélecteur de blocs avec aperçu</sub></td><td width="50%"><img src="docs/recette/captures/18-bibliotheque-composants.png" alt="Bibliothèque : 57 composants rangés par dossier"><br><sub>Bibliothèque : 57 composants rangés par dossier</sub></td></tr>
+<tr><td width="50%"><img src="docs/recette/captures/04-schema-builder.png" alt="Constructeur de schémas versionnés"><br><sub>Constructeur de schémas versionnés</sub></td><td width="50%"><img src="docs/recette/captures/03c-texte-riche.png" alt="Texte riche"><br><sub>Texte riche</sub></td></tr>
+<tr><td width="50%"><img src="docs/recette/captures/29-nouvel-espace-modeles.png" alt="Nouvel espace à partir d’un modèle EpicCMS"><br><sub>Nouvel espace à partir d’un modèle EpicCMS</sub></td><td width="50%"><img src="docs/recette/captures/30-modeles-de-pages.png" alt="Modèles de pages réutilisables"><br><sub>Modèles de pages réutilisables</sub></td></tr>
+<tr><td width="50%"><img src="docs/recette/captures/08-medias.png" alt="Médiathèque"><br><sub>Médiathèque</sub></td><td width="50%"><img src="docs/recette/captures/08b-formats.png" alt="Variantes WebP et AVIF"><br><sub>Variantes WebP et AVIF</sub></td></tr>
+<tr><td width="50%"><img src="docs/recette/captures/05-historique-diff.png" alt="Historique et comparaison des révisions"><br><sub>Historique et comparaison des révisions</sub></td><td width="50%"><img src="docs/recette/captures/06-conflit.png" alt="Conflit d’édition détecté, rien n’est écrasé"><br><sub>Conflit d’édition détecté, rien n’est écrasé</sub></td></tr>
+<tr><td width="50%"><img src="docs/recette/captures/03d-programmation.png" alt="Publication programmée"><br><sub>Publication programmée</sub></td><td width="50%"><img src="docs/recette/captures/14-circuit-validation.png" alt="Circuit de validation par langue"><br><sub>Circuit de validation par langue</sub></td></tr>
+</table>
+
+### Créer avec Epic, l’assistant
+
+Décrivez l’activité : Epic propose un site complet avec **sa propre direction artistique**
+(couleurs, typographies, effets animés), le **regarde** sur ordinateur et sur mobile, corrige,
+puis vous laisse tout relire avant de créer des brouillons. Vous suivez son travail **en direct**,
+panneau agrandi.
+
+![Epic en direct : journal des étapes et pages qu’il regarde pour vérifier son travail](docs/recette/captures/20-epic-direct.png)
+
+<table>
+<tr><td width="50%"><img src="docs/recette/captures/21-epic-plan-site.png" alt="La proposition, son plan et l’aperçu navigable"><br><sub>La proposition, son plan et l’aperçu navigable</sub></td><td width="50%"><img src="docs/recette/captures/22-epic-visionneuse.png" alt="Visionneuse plein écran des captures d’Epic"><br><sub>Visionneuse plein écran des captures d’Epic</sub></td></tr>
+<tr><td width="50%"><img src="docs/recette/captures/28-epic-relecture-vrai-site-mobile.png" alt="Epic relit une page sur le vrai site, en mobile"><br><sub>Epic relit une page sur le vrai site, en mobile</sub></td><td width="50%"><img src="docs/recette/captures/16-epic-plan.png" alt="Une page proposée : plan détaillé avant application"><br><sub>Une page proposée : plan détaillé avant application</sub></td></tr>
+<tr><td width="50%"><img src="docs/recette/captures/17-epic-applique.png" alt="Plan appliqué : tout reste en brouillon"><br><sub>Plan appliqué : tout reste en brouillon</sub></td><td width="50%"><img src="docs/recette/captures/15-assistant-proposition.png" alt="Réécriture d’un bloc dans l’éditeur, comparée avant acceptation"><br><sub>Réécriture d’un bloc dans l’éditeur, comparée avant acceptation</sub></td></tr>
+</table>
+
+Trois briefs, trois sites générés avec Claude Code, sans retouche :
+
+<table>
+<tr><td width="50%"><img src="docs/recette/captures/23-site-jazz.png" alt="Club de jazz à Marseille : sombre, Didone italique, faisceau lumineux"><br><sub>Club de jazz à Marseille : sombre, Didone italique, faisceau lumineux</sub></td><td width="50%"><img src="docs/recette/captures/24-site-paysagistes.png" alt="Paysagistes à Annecy : éditorial, sobre, angles vifs"><br><sub>Paysagistes à Annecy : éditorial, sobre, angles vifs</sub></td></tr>
+<tr><td width="50%"><img src="docs/recette/captures/25-site-boulangerie.png" alt="Boulangerie punk à Lille : fluo, capitales serrées, rayures animées"><br><sub>Boulangerie punk à Lille : fluo, capitales serrées, rayures animées</sub></td><td width="50%"><img src="docs/recette/captures/26-site-boulangerie-sections.png" alt="Sections variées et ornements aux couleurs du thème"><br><sub>Sections variées et ornements aux couleurs du thème</sub></td></tr>
+</table>
+
+<p align="center"><img src="docs/recette/captures/27-site-jazz-mobile.png" width="300" alt="Le site du club de jazz sur mobile"><br><sub>Le même site sur mobile</sub></p>
+
+### Et aussi
+
+<table>
+<tr><td width="50%"><img src="docs/recette/captures/07-second-client-ssr.png" alt="Second client indépendant, rendu serveur"><br><sub>Second client indépendant, rendu serveur</sub></td><td width="50%"><img src="docs/recette/captures/13-import-storyblok.png" alt="Import depuis Storyblok"><br><sub>Import depuis Storyblok</sub></td></tr>
+<tr><td width="50%"><img src="docs/recette/captures/09-parametres.png" alt="Paramètres de l’espace"><br><sub>Paramètres de l’espace</sub></td><td width="50%"><img src="docs/recette/captures/09b-jetons.png" alt="Jetons à portées, stockés hachés"><br><sub>Jetons à portées, stockés hachés</sub></td></tr>
+<tr><td width="50%"><img src="docs/recette/captures/10-agents.png" alt="Agents MCP et politique de publication"><br><sub>Agents MCP et politique de publication</sub></td><td width="50%"><img src="docs/recette/captures/11-journal.png" alt="Journal d’audit en ajout seul"><br><sub>Journal d’audit en ajout seul</sub></td></tr>
+<tr><td width="50%"><img src="docs/recette/captures/01-accueil.png" alt="Accueil"><br><sub>Accueil</sub></td><td width="50%"><img src="docs/recette/captures/12-accueil-sombre.png" alt="Thème sombre de l’administration"><br><sub>Thème sombre de l’administration</sub></td></tr>
+</table>
+
 
 ## Démarrage rapide (développement)
 
