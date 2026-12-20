@@ -179,8 +179,32 @@ Le cache de développement par défaut est limité à la requête ; les tests ut
 `tests/epic-cache.yaml` dans des conteneurs jetables. **Ne jamais exécuter
 `tests/cache.php` sur une boutique existante** : il remplace la configuration.
 
-**Non vérifié** : cache HTTP en production, plusieurs langues et canaux simultanés,
-parcours complet de l’éditeur sur 6.6 et validation par le Shopware Store.
+**Complément 6.7.2.2** : avec le cache HTTP en mode production, deux domaines
+(`localhost:8897` en anglais, `127.0.0.1:8897` en allemand) servent deux pages.
+Après expiration des fragments, le webhook renouvelle `/a` sur les deux canaux
+et `/b` reste en cache. En simulant une panne de Delivery sur une requête d’aperçu,
+le plugin sert la dernière copie puis récupère le nouveau contenu au rétablissement.
+`EPIC_DISPOSABLE_SHOP=1 php custom/plugins/EpicCms/tests/production.php` remplace
+la configuration : utiliser exclusivement une installation jetable avec ces domaines.
+Le ZIP a passé `unzip -t` et `shopware-cli extension validate --store-compliance`
+en local. Aucune soumission au Store. Cette recette complémentaire concerne la 6.7.
+
+## Composer une campagne
+
+Réinstaller le kit de démarrage pour ajouter **Nouveautés**, **Promotions** et
+**Meilleures ventes**. Chaque bloc accepte un titre et 1 à 24 produits. Shopware
+trie par date de création, remise ou ventes et vérifie le prix barré calculé
+pour les promotions. Une liste sans résultat ne contient aucune carte.
+Epic peut rechercher les catégories (`search_categories`) et les produits puis
+proposer une page à relire. Les références restent liées à la boutique.
+
+Sur les fiches produit et catégorie de l’administration Shopware, le lien d’édition
+apparaît si la région est publiée et si le compte a accès à la configuration.
+Pour comparer des canaux, définir l’URL d’aperçu sur `/epiccms/preview` et
+autoriser uniquement les origines de confiance de ces boutiques dans l’espace.
+Le sélecteur **Canal de vente** ouvre une nouvelle session sur le domaine choisi.
+La langue du document suit l’éditeur ; le domaine détermine la langue du thème
+et des cartes. Les canaux partageant une même origine ne sont pas distingués.
 
 ## Limites
 

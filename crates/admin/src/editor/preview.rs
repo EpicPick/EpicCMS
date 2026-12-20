@@ -29,26 +29,47 @@ pub fn PreviewStage(
     let stage = RwSignal::new(Stage::Loading);
     let src = RwSignal::new(None::<String>);
     let navigate = use_navigate();
+    let channels = model.space.with_value(|s| {
+        let url = s.preview_url.as_deref()?;
+        let origin = epiccms_domain::text::url_origin(url)?;
+        (url.strip_prefix(&origin)?
+            .split('?')
+            .next()?
+            .ends_with("/epiccms/preview")
+            && s.preview_origins.len() > 1)
+            .then(|| (origin, s.preview_origins.clone()))
+    });
+    let channel = RwSignal::new(channels.as_ref().map(|(origin, _)| origin.clone()));
+    let generation = RwSignal::new(0u64);
 
     // 1. preview session (short-lived token, never in the URL)
     let start = move || {
         model.live_blocks.set(None);
         stage.set(Stage::Loading);
         let slug = model.slug();
+        generation.update(|n| *n += 1);
+        let serial = generation.get_untracked();
+        let selected = channel.get_untracked();
         spawn_local(async move {
             let req = CreatePreviewSessionRequest {
                 content_id: model.content_id,
                 locale: Some(model.locale.get_untracked()),
             };
-            match api::post::<_, PreviewSessionDto>(
-                &format!("spaces/{slug}/preview-sessions"),
-                &req,
-            )
-            .await
-            {
+            let result =
+                api::post::<_, PreviewSessionDto>(&format!("spaces/{slug}/preview-sessions"), &req)
+                    .await;
+            if generation.try_get_untracked() != Some(serial) {
+                return;
+            }
+            match result {
                 Ok(s) => match s.preview_url.clone() {
                     None => stage.set(Stage::NoPreviewUrl),
-                    Some(url) => {
+                    Some(mut url) => {
+                        if let Some(selected) = selected.filter(|o| s.allowed_origins.contains(o))
+                            && let Some(base) = epiccms_domain::text::url_origin(&url)
+                        {
+                            url.replace_range(..base.len(), &selected);
+                        }
                         let origin = epiccms_domain::text::url_origin(&url).unwrap_or_default();
                         model.preview.set_value(PreviewLink {
                             session: Some(s),
@@ -60,7 +81,7 @@ pub fn PreviewStage(
                         stage.set(Stage::Connecting);
                         // handshake timeout -> visible fallback
                         gloo_timers::callback::Timeout::new(8000, move || {
-                            if stage.get_untracked() == Stage::Connecting {
+                            if generation.try_get_untracked()==Some(serial) && stage.get_untracked() == Stage::Connecting {
                                 stage.set(Stage::Failed("Le site n'a pas répondu (bridge absent, iframe refusée ou site hors ligne).".into()));
                             }
                         })
@@ -71,9 +92,9 @@ pub fn PreviewStage(
             }
         });
     };
-    Effect::new(move |prev: Option<String>| {
-        let loc = model.locale.get();
-        if prev.as_deref() != Some(&loc) {
+    Effect::new(move |prev: Option<(String, Option<String>)>| {
+        let loc = (model.locale.get(), channel.get());
+        if prev.as_ref() != Some(&loc) {
             start();
         }
         loc
@@ -226,7 +247,13 @@ pub fn PreviewStage(
                         <button aria-pressed=move || (viewport.get() == k).to_string() on:click=move |_| viewport.set(k.to_string()) data-viewport=k>{l}</button>
                     }).collect::<Vec<_>>()}
                 </div>
-                <div class="url-pill"><span class="truncate">{move || src.get().map(|s| s.split('?').next().unwrap_or("").to_string()).unwrap_or_else(|| "—".into())}</span><span class="spacer"></span>
+                {channels.map(|(_,origins)|view!{
+                    <select class="input shop-channel" aria-label="Canal de vente" prop:value=move ||channel.get().unwrap_or_default()
+                        on:change=move |ev|channel.set(Some(event_target_value(&ev)))>
+                        {origins.into_iter().map(|origin|view!{<option value=origin.clone()>{origin.clone()}</option>}).collect::<Vec<_>>()}
+                    </select>
+                })}
+                <div class="url-pill"><span class="truncate">{move || if channel.get().is_some() {model.locale.get()} else {src.get().map(|s| s.split('?').next().unwrap_or("").to_string()).unwrap_or_else(|| "—".into())}}</span><span class="spacer"></span>
                     {move || match stage.get() {
                         Stage::Ready { incremental: true } => view! { <span class="badge badge-published plain" data-testid="bridge-status">"bridge v1 · incrémental"</span> }.into_any(),
                         Stage::Ready { incremental: false } => view! { <span class="badge badge-info plain" data-testid="bridge-status">"bridge v1 · rechargement"</span> }.into_any(),

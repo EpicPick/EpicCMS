@@ -11,6 +11,47 @@ Locale.extend('fr-FR', frFR);
 Locale.extend('en-GB', enGB);
 Locale.extend('de-DE', deDE);
 
+// Resolve published regions on the server. Never pass Delivery credentials to the browser.
+Component.register('epic-region-link', {
+    inject: ['loginService'],
+    props: { productNumber: String, categoryId: String },
+    data: () => ({ url: null }),
+    computed: {
+        reference() { return this.productNumber || this.categoryId; },
+    },
+    watch: {
+        reference: {
+            immediate: true,
+            async handler(value) {
+                this.url = null;
+                if (!value) return;
+                try {
+                    const { data } = await Shopware.Application.getContainer('init').httpClient.post(
+                        '_action/epiccms/connection',
+                        { productNumber: this.productNumber, categoryId: this.categoryId },
+                        { headers: { Authorization: `Bearer ${this.loginService.getToken()}` } },
+                    );
+                    if (this.reference === value && data.ok) this.url = data.url;
+                } catch { /* No configuration access or no matching region. */ }
+            },
+        },
+    },
+    template: `<a v-if="url" class="epic-region-link" :href="url" target="_blank" rel="noopener noreferrer">{{ $tc('epic-region.edit') }}</a>`,
+});
+
+Component.override('sw-product-detail', {
+    template: `{% block sw_product_detail_actions_abort %}
+        <epic-region-link v-if="product" :product-number="product.productNumber"/>
+        {% parent %}
+    {% endblock %}`,
+});
+Component.override('sw-category-detail', {
+    template: `{% block sw_category_smart_bar_abort %}
+        <epic-region-link v-if="category" :category-id="category.id"/>
+        {% parent %}
+    {% endblock %}`,
+});
+
 Component.register('epic-connection', {
     inject: ['loginService'],
     props: { path: { type: String, default: null } },

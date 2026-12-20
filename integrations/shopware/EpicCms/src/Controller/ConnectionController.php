@@ -22,6 +22,11 @@ final class ConnectionController
         $input = $request->toArray();
         $channel = $input['salesChannelId'] ?? null;
         $path = isset($input['path']) && is_string($input['path']) ? Markup::path($input['path']) : null;
+        if (isset($input['productNumber']) && is_string($input['productNumber'])) {
+            $path = Markup::productPath($input['productNumber']);
+        } elseif (isset($input['categoryId']) && is_string($input['categoryId'])) {
+            $path = Markup::categoryPath($input['categoryId']);
+        }
         if (($channel !== null && (!is_string($channel) || !preg_match('/^[a-f0-9]{32}$/D', $channel)))
             || (isset($input['path']) && $path === null)) {
             return new JsonResponse(['ok' => false], 400);
