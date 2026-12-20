@@ -516,10 +516,12 @@ async fn admin_csp(s: &HttpState) -> String {
     .fetch_all(&s.app.db)
     .await
     .unwrap_or_default();
+    // Product thumbnails come from the shop declared for preview.
+    let images = origins.join(" ");
     let frames = if origins.is_empty() {
         "'none'".to_string()
     } else {
-        origins.join(" ")
+        images.clone()
     };
     let scripts = std::iter::once("'self'".to_string())
         .chain(["'wasm-unsafe-eval'".to_string()])
@@ -529,7 +531,7 @@ async fn admin_csp(s: &HttpState) -> String {
         .collect::<Vec<_>>()
         .join(" ");
     let csp = format!(
-        "default-src 'self'; script-src {scripts}; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self'; frame-src {frames}; frame-ancestors 'none'; base-uri 'none'; form-action 'self'; object-src 'none'"
+        "default-src 'self'; script-src {scripts}; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: {images}; connect-src 'self'; frame-src {frames}; frame-ancestors 'none'; base-uri 'none'; form-action 'self'; object-src 'none'"
     );
     *s.csp.write().expect("csp lock") = (Instant::now(), csp.clone());
     csp
