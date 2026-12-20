@@ -57,7 +57,12 @@ impl Scripted {
                 .push((name.into(), r.0, r.1.clone()));
             r
         };
-        if let Some(asset) = text.strip_prefix("images:") {
+        if text == "catalogue" {
+            record(
+                "search_products",
+                call(&c, "search_products", json!({"query":"bol","limit":1})).await,
+            );
+        } else if let Some(asset) = text.strip_prefix("images:") {
             let site = |hero: &str| {
                 json!({"name":"Atelier","tagline":"Sur mesure","pages":[
                     {"path":"/","label":"Accueil","title":"Bonjour","intro":"Notre atelier","seo_title":"Atelier","description":"Menuiserie",
@@ -263,6 +268,48 @@ async fn start_chat(pool: sqlx::PgPool, provider: Arc<dyn ChatProvider>) -> Env 
 
 fn say(text: &str) -> Value {
     json!({"messages": [{"role": "user", "content": text}]})
+}
+
+#[sqlx::test(migrator = "epiccms_persistence::MIGRATOR")]
+async fn assistant_reads_connected_shop(pool: sqlx::PgPool) {
+    let scripted = Arc::new(Scripted::default());
+    let env = start_chat(pool, Arc::new(Shared(scripted.clone()))).await;
+    scripted.base.set(env.base.clone()).unwrap();
+    env.space("shop", None).await;
+    env.consent("shop").await;
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let addr = listener.local_addr().unwrap();
+    let shop = axum::Router::new().route(
+        "/store-api/search",
+        axum::routing::post(|axum::Json(body): axum::Json<Value>| async move {
+            assert_eq!(body["search"], "bol");
+            axum::Json(
+                json!({"elements":[{"id":"0123456789abcdef0123456789abcdef","name":"Bol bleu"}]}),
+            )
+        }),
+    );
+    tokio::spawn(async move { axum::serve(listener, shop).await.unwrap() });
+    env.admin
+        .ok(
+            Method::PUT,
+            "/api/v1/spaces/shop/commerce",
+            json!({
+                "provider":"shopware","storeUrl":format!("http://{addr}"),
+                "accessKey":"SWTESTCATALOGUE0000","allowPrivateNetwork":true
+            }),
+        )
+        .await;
+    env.admin
+        .ok(
+            Method::POST,
+            "/api/v1/spaces/shop/assistant/chat",
+            say("catalogue"),
+        )
+        .await;
+    let log = scripted.log.lock().unwrap();
+    assert!(!log[0].1, "{log:?}");
+    assert!(log[0].2.to_string().contains("Bol bleu"), "{log:?}");
+    assert!(!log[0].2.to_string().contains("SWTESTCATALOGUE"));
 }
 
 #[sqlx::test(migrator = "epiccms_persistence::MIGRATOR")]
