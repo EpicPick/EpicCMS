@@ -69,8 +69,11 @@ au site consommateur la responsabilité du rendu HTML. Deux écarts sont nécess
 - Ajouter un composant au kit impose son rendu JS **et** Rust.
 - Les moteurs de recherche indexent le contenu des racines fantômes après rendu ; un
   site qui ne veut pas dépendre de ce rendu utilise `shadow=0`.
-- Les autres plateformes (PrestaShop, WordPress…) réutiliseront U1 ; elles feront chacune
-  l’objet d’un module séparé.
+- Le module PrestaShop 9 réutilise U1 et le même service de recherche. Ses références
+  `product` et `category` utilisent `provider: "prestashop"` et un entier positif
+  sur 32 bits écrit sans zéro initial. Le préfixe `ps-` distingue les attributs de
+  rendu des identifiants Shopware. Seule la boutique produit les cartes des listes
+  dynamiques, y compris lors des mises à jour d’aperçu.
 
 ## Points à surveiller
 

@@ -45,9 +45,9 @@
 
 ## Reprendre ici
 
-**Shopware 0.2.0 — 20 décembre : S1 à S4 implémentés.**
-Suite possible : cache HTTP de production, scénarios multi-canaux et multilingues,
-parcours complet de l’éditeur sur 6.6 et validation Shopware Store. Le
+**20 décembre : S1 à S6 implémentés ; S5 et S6 vérifiés sur Shopware 6.7.2.2.**
+Le ZIP a passé le contrôle local de conformité. La publication sur le Store est hors périmètre.
+[PrestaShop 9](docs/integration/prestashop.md) dispose d’un module pour le catalogue, l’accueil et l’aperçu. Le
 [guide](docs/integration/shopware.md) décrit les réglages, tests et limites.
 
 - **S1 — pages synchronisées + SEO : ✅ commité `73868cf`.** `src/Sync/PagePlan.php` (pur,
@@ -87,7 +87,7 @@ données sur `E:\Docker`. Dossier parasite à supprimer à la main :
 `E:\EpicPick%20Projects\` (4 PNG en double).
 
 **Priorité décidée le 20 décembre : brancher EpicCMS sur les boutiques, Shopware d’abord**
-(PrestaShop et les autres plus tard). Voir [P3 dans la roadmap](ROADMAP.md#p3--boutiques-shopware)
+puis PrestaShop. Voir [P3 dans la roadmap](ROADMAP.md#p3--boutiques-shopware)
 et l’[ADR-010](docs/adr/ADR-010-commerce-regions.md).
 
 **U1 — rendu HTML (✅).** `GET /delivery/v1/{space}/render?slug=` (`crates/delivery/src/lib.rs`,

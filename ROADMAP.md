@@ -131,7 +131,9 @@ Contenu éditorial dans les boutiques, sans e-commerce dans EpicCMS ([ADR-010](d
 | U5 | Pages synchronisées avec URL canonique et SEO, retrait, tâche horaire, régions des fiches et catégories, aperçu universel | ✅ |
 | U6 | Sélecteurs produits et catégories, grille dynamique, vignettes du thème dans les brouillons, recherche catalogue par Epic | ✅ |
 | U7 | Invalidation par contenu, test de connexion, lien d’édition, CI et ZIP distincts pour Shopware 6.6.10.0 et 6.7.2.2. Recette locale et captures 31 à 40 | ✅ |
-| U8 | Vérifier le cache HTTP de production et plusieurs canaux et langues simultanés ; validation Shopware Store | À vérifier |
+| U8 | Shopware 6.7.2.2 : cache HTTP en production, deux canaux et langues, panne et reprise, contrôle local du ZIP | ✅ |
+| U9 | Recherche de catégories par Epic, propositions de pages, nouveautés, promotions, meilleures ventes, accès depuis les fiches et choix du canal d’aperçu | ✅ |
+| U10 | [PrestaShop 9](docs/integration/prestashop.md) : catalogue, accueil et aperçu avec les cartes du thème ; refonte de Paramètres → Boutique | ✅ |
 
 ## P2 — Intégration frontend
 

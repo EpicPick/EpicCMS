@@ -4,6 +4,8 @@ Le module `integrations/prestashop/epiccms` a été testé sur PrestaShop 9.0.2
 avec le thème Classic. Il fournit la recherche de produits et catégories,
 une région sur l’accueil (`displayHome`) et un aperçu dans l’éditeur.
 
+![Aperçu de la sélection de saison avec le thème Classic](../recette/captures/41-prestashop-apercu.png)
+
 1. Compresser le dossier `epiccms` avec son nom à la racine du ZIP. Dans le
    gestionnaire de modules, importer le ZIP et ouvrir **Configurer**.
 2. Dans EpicCMS, installer le kit de démarrage et créer un jeton Delivery
