@@ -84,6 +84,32 @@ final class Markup
         return $path;
     }
 
+    public const PRODUCTS = '/shopware/products/';
+    public const CATEGORIES = '/shopware/categories/';
+
+    /** Same rule as EpicCMS paths (crates/domain/src/text.rs `slugify`). */
+    public static function slug(string $value): string
+    {
+        $ascii = function_exists('iconv') ? (string) @iconv('UTF-8', 'ASCII//TRANSLIT//IGNORE', $value) : $value;
+        $slug = strtolower((string) preg_replace('/[^A-Za-z0-9]+/', '-', $ascii));
+
+        return trim($slug, '-');
+    }
+
+    /** EpicCMS path of the region shown on a product page. */
+    public static function productPath(string $productNumber): ?string
+    {
+        $slug = self::slug($productNumber);
+
+        return $slug === '' ? null : self::PRODUCTS . $slug;
+    }
+
+    /** EpicCMS path of the region shown on a category page. */
+    public static function categoryPath(string $categoryId): ?string
+    {
+        return preg_match('/^[0-9a-f]{32}$/i', $categoryId) ? self::CATEGORIES . strtolower($categoryId) : null;
+    }
+
     /** A Delivery URL of the render endpoint. */
     public static function renderUrl(string $cms, string $space, string $path, ?string $locale, string $field, bool $theme): string
     {

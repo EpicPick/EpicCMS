@@ -55,6 +55,11 @@ check(!Signature::verify('', $header, $body, $t), 'no secret configured');
 check(!Signature::verify($secret, 't=abc,v1=00', $body, $t), 'malformed header');
 check(!Signature::verify($secret, null, $body, $t), 'missing header');
 
+// Product and category regions
+check(Markup::slug('SWDEMO10007.1') === 'swdemo10007-1' && Markup::slug('  Été / Noël ') === 'ete-noel', 'slug matches EpicCMS paths');
+check(Markup::productPath('SW-10007.1') === '/shopware/products/sw-10007-1' && Markup::productPath('..') === null, 'product region path');
+check(Markup::categoryPath('A1B2C3D4E5F6A7B8C9D0E1F2A3B4C5D6') === '/shopware/categories/a1b2c3d4e5f6a7b8c9d0e1f2a3b4c5d6' && Markup::categoryPath('../x') === null, 'category region path');
+
 // Page synchronisation (landing pages)
 $cid = '01a29434-adad-7521-91a1-085c598ce29f';
 check(PagePlan::id('landing', $cid) === md5('epiccms:landing:' . $cid) && strlen(PagePlan::id('landing', $cid)) === 32, 'deterministic 32-hex ids');

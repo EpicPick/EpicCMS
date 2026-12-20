@@ -38,7 +38,45 @@ final class EpicRegionExtension extends AbstractExtension
     {
         return [
             new TwigFunction('epic_region', $this->render(...), ['needs_environment' => true, 'is_safe' => ['html']]),
+            new TwigFunction('epic_product_region', $this->product(...), ['needs_environment' => true, 'is_safe' => ['html']]),
+            new TwigFunction('epic_category_region', $this->category(...), ['needs_environment' => true, 'is_safe' => ['html']]),
         ];
+    }
+
+    /** Region of a product page: `/shopware/products/{product number}`, when one exists. */
+    public function product(Environment $twig, mixed $product): TwigMarkup
+    {
+        $number = is_object($product) && method_exists($product, 'getProductNumber') ? (string) $product->getProductNumber() : '';
+
+        return $this->shopRegion($twig, Markup::productPath($number), 'product');
+    }
+
+    /** Region of a category page: `/shopware/categories/{category id}`, when one exists. */
+    public function category(Environment $twig, ?string $categoryId): TwigMarkup
+    {
+        return $this->shopRegion($twig, Markup::categoryPath((string) $categoryId), 'category');
+    }
+
+    private function shopRegion(Environment $twig, ?string $path, string $kind): TwigMarkup
+    {
+        if ($path === null) {
+            return new TwigMarkup('', 'UTF-8');
+        }
+        $request = $this->requests->getMainRequest();
+        $context = $request?->attributes->get(PlatformRequest::ATTRIBUTE_SALES_CHANNEL_CONTEXT_OBJECT);
+        $channel = $context instanceof SalesChannelContext ? $context->getSalesChannelId() : null;
+        $editing = $request instanceof Request && $request->query->has('epic_preview')
+            && Markup::path((string) $request->query->get('path', '')) === $path;
+        if (!$editing) {
+            $locale = $this->settings->locale($channel, $request?->attributes->get(SalesChannelRequest::ATTRIBUTE_DOMAIN_LOCALE));
+            if (!isset($this->client->shopPaths($channel, $locale)[$path])) {
+                return new TwigMarkup('', 'UTF-8');
+            }
+        }
+        $options = $editing && $request->query->get('locale') ? ['locale' => (string) $request->query->get('locale')] : [];
+        $html = (string) $this->render($twig, $path, $options);
+
+        return new TwigMarkup($html === '' ? '' : '<div class="epiccms-' . $kind . '-region">' . $html . '</div>', 'UTF-8');
     }
 
     /** @param array{field?: string, locale?: string} $options */

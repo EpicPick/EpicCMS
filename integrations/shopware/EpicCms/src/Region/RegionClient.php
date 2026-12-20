@@ -64,6 +64,54 @@ final class RegionClient
     }
 
     /**
+     * Published paths under `/shopware/` (product and category regions), cached like
+     * regions: a product page asks for its region only when one exists.
+     *
+     * @return array<string, true>
+     */
+    public function shopPaths(?string $salesChannelId, ?string $locale): array
+    {
+        if (!$this->settings->configured($salesChannelId)) {
+            return [];
+        }
+        $key = 'epiccms_paths_' . hash('sha256', ($salesChannelId ?? '-') . '|' . ($locale ?? '-') . '|' . $this->settings->space($salesChannelId));
+        $ttl = max(30, $this->settings->cacheTtl($salesChannelId));
+        try {
+            return $this->cache->get($key, function (ItemInterface $item) use ($salesChannelId, $locale, $ttl): array {
+                $item->expiresAfter($ttl);
+                $item->tag([self::TAG]);
+                $paths = [];
+                $cursor = null;
+                for ($page = 0; $page < 100; ++$page) {
+                    $query = ['path' => '/shopware/', 'limit' => '100'];
+                    if ($locale !== null && $locale !== '') {
+                        $query['locale'] = $locale;
+                    }
+                    if ($cursor !== null) {
+                        $query['cursor'] = $cursor;
+                    }
+                    $res = $this->json($salesChannelId, '/contents', $query) ?? [];
+                    foreach ($res['data'] ?? [] as $content) {
+                        if (is_string($content['path'] ?? null)) {
+                            $paths[$content['path']] = true;
+                        }
+                    }
+                    $cursor = $res['nextCursor'] ?? null;
+                    if (!is_string($cursor) || $cursor === '') {
+                        break;
+                    }
+                }
+
+                return $paths;
+            });
+        } catch (\Throwable $e) {
+            $this->logger->warning('EpicCMS shop regions unavailable', ['error' => $e->getMessage()]);
+
+            return [];
+        }
+    }
+
+    /**
      * A Delivery API JSON response (`data`), or null on 404. Never cached: used by the
      * page synchronisation, which runs from the webhook, the CLI or a scheduled task.
      *

@@ -10,6 +10,30 @@ copyFileSync(demo('render-core.js'), at('../dist/render-core.js'));
 copyFileSync(demo('theme.js'), at('../dist/theme.js'));
 copyFileSync(at('./epic-region.js'), at('../dist/epic-region.js'));
 
+// Without an EpicCMS theme, a region blends into the host page: font, colours, borders and
+// radius come from the page. Bootstrap variables are used when present (Shopware,
+// PrestaShop and many themes); custom properties cross the shadow boundary.
+const BLEND = `
+:host { background: transparent; color: inherit; font: inherit;
+  --ink: var(--bs-body-color, currentColor); --paper: transparent;
+  --accent: var(--bs-primary, var(--epic-accent, #2f6fde));
+  --muted: var(--bs-secondary-color, color-mix(in srgb, currentColor 65%, transparent));
+  --line: var(--bs-border-color-translucent, color-mix(in srgb, currentColor 16%, transparent));
+  --host-radius: var(--bs-border-radius, 10px); }
+.epic-root:not(.epic-theme) { color: var(--ink); font-family: inherit; }
+.epic-root:not(.epic-theme) :is(h1, h2, h3, h4, p, li, dt, dd, blockquote, summary, figcaption, .rt, .card, .faq-item,
+  .btn, .eyebrow, .lead, .stat, .feature, .step, .plan, .tl-item, .text-link, .table, .person, .marquee, .price strong, .stat strong) { font-family: inherit; }
+.epic-root:not(.epic-theme) :is(.hero, .split, .page-header, .cta, .card, .media-img, .hero-img, .split-img, .ti-img, .product-link, .plan, .callout) { border-radius: var(--host-radius); }
+.epic-root:not(.epic-theme) .btn { background: var(--accent); color: var(--bs-btn-color, #fff); border-radius: var(--host-radius); }
+.epic-root:not(.epic-theme) .hero-dark { background: color-mix(in srgb, var(--accent) 78%, #000); }
+.epic-root:not(.epic-theme) .hero-dark a.btn { background: #fff; color: var(--accent); }
+.epic-root:not(.epic-theme) :is(.hero-light, .tone-tinted) { background: color-mix(in srgb, var(--accent) 7%, transparent); }
+.epic-root:not(.epic-theme) .card { background: transparent; border: 1px solid var(--line); box-shadow: none; }
+.epic-root:not(.epic-theme) .card p { color: var(--muted); }
+.epic-root:not(.epic-theme) :is(.faq-item, .divider) { border-color: var(--line); }
+.epic-root:not(.epic-theme) a:not(.btn) { color: var(--accent); }
+`;
+
 // In a shadow root, :root never matches: the demo defaults move to :host, where the
 // host page can still override the custom properties (--accent, --ink, --paper…).
 const base = readFileSync(demo('styles.css'), 'utf8').replace(/:root\b/g, ':host');
@@ -20,6 +44,7 @@ const css = [
   readFileSync(demo('blocks.css'), 'utf8'),
   readFileSync(demo('theme.css'), 'utf8'),
   '.epic-root { display: flow-root; }',
+  BLEND,
 ].join('\n');
 writeFileSync(at('../dist/epic-region.css'), css);
 console.log('region SDK copied to dist/');

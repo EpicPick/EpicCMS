@@ -1,0 +1,7 @@
+{% sw_extends '@Storefront/storefront/page/content/product-detail.html.twig' %}
+
+{# EpicCMS: guide, FAQ or story of the product, published at /shopware/products/{product number}. #}
+{% block page_content_blocks %}
+    {{ parent() }}
+    {{ epic_product_region(page.product) }}
+{% endblock %}

@@ -55,6 +55,7 @@
 
         <service id="EpicPick\EpicCms\Controller\PreviewController" public="true">
             <argument type="service" id="Shopware\Storefront\Page\GenericPageLoader"/>
+            <argument type="service" id="sales_channel.product.repository"/>
             <call method="setContainer">
                 <argument type="service" id="service_container"/>
             </call>
