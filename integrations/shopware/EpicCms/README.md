@@ -1,3 +1,5 @@
+<img src="src/Resources/config/plugin.png" alt="Logo EpicCMS" width="88">
+
 # EpicCMS pour Shopware 6
 
 **Des contenus éditoriaux gérés dans [EpicCMS](https://github.com/EpicPick/EpicCMS),

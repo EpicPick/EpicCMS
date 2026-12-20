@@ -1,3 +1,5 @@
+<img src="logo.png" alt="Logo EpicCMS" width="88">
+
 # EpicCMS pour PrestaShop 9
 
 Module PrestaShop 9 qui affiche dans la boutique des contenus gérés dans

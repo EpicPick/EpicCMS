@@ -39,6 +39,32 @@ pub fn icon_path(name: &str) -> &'static str {
     }
 }
 
+/// The EpicCMS mark at small sizes (docs/brand, favicon variant): an E of blocks,
+/// the missing one being placed.
+#[component]
+pub fn BrandMark() -> impl IntoView {
+    const E: [&str; 5] = ["111", "100", "110", "100", "111"];
+    let blocks = E
+        .iter()
+        .enumerate()
+        .flat_map(|(i, row)| {
+            row.chars()
+                .enumerate()
+                .filter(|&(_, cell)| cell == '1')
+                .map(move |(j, _)| {
+                    view! { <rect class="bm-block" x=31 + j * 21 y=10 + i * 21 width="16" height="16" rx="4"></rect> }
+                })
+        })
+        .collect::<Vec<_>>();
+    view! {
+        <svg class="brand-mark" viewBox="0 0 120 120" aria-hidden="true">
+            <rect class="bm-bg" x="1" y="1" width="118" height="118" rx="22"></rect>
+            {blocks}
+            <rect class="bm-move" x="92" y="44" width="16" height="16" rx="4" transform="rotate(12 100 52)"></rect>
+        </svg>
+    }
+}
+
 #[component]
 pub fn Icon(
     #[prop(into)] name: String,

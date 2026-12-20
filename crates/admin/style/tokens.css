@@ -10,6 +10,11 @@
   --ec-iris-600: #4a39ec;
   --ec-iris-700: #3a2bc4;
   --ec-coral-500: #ff6b4a;
+  /* Logo (docs/brand): an E of blocks, the yellow one being placed */
+  --ec-logo-night: #0b1f3a;
+  --ec-logo-block: #3b82f6;
+  --ec-logo-slot: #24426b;
+  --ec-logo-move: #facc15;
   --ec-coral-100: #ffe5de;
 
   /* Neutrals (warm paper) */

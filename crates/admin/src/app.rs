@@ -1,7 +1,7 @@
 //! Router, session bootstrap, login and application shell.
 use crate::api;
 use crate::state::{AppState, state};
-use crate::ui::{Icon, Loading, Toasts};
+use crate::ui::{BrandMark, Icon, Loading, Toasts};
 use epiccms_shared_contracts::{LoginRequest, SessionInfo, SpaceDto};
 use leptos::prelude::*;
 use leptos::task::spawn_local;
@@ -178,7 +178,7 @@ fn Login() -> impl IntoView {
     view! {
         <div class="auth">
             <div class="auth-art">
-                <div class="brand" style="font-size:20px"><span class="brand-mark">"E"</span>"EpicCMS"</div>
+                <div class="brand" style="font-size:20px"><BrandMark/>"EpicCMS"</div>
                 <div style="position:relative;z-index:1;max-width:420px">
                     <h1 style="font-size:34px;color:#fff">"Le contenu, partout. L'édition, en contexte."</h1>
                     <p style="opacity:.75;margin-top:12px">"CMS headless visuel, auto-hébergé, avec éditeur intégré à votre site et serveur MCP natif."</p>
@@ -252,7 +252,7 @@ fn Shell() -> impl IntoView {
     view! {
         <div class="shell">
             <nav class="rail" aria-label="Navigation principale">
-                <div class="brand"><span class="brand-mark">"E"</span>"EpicCMS"</div>
+                <div class="brand"><BrandMark/>"EpicCMS"</div>
                 <label class="space-switch" title="Changer d'espace">
                     <span class="space-dot"></span>
                     <select aria-label="Espace" on:change=move |ev| navigate(&format!("/s/{}", event_target_value(&ev)), Default::default()) prop:value=move || slug.get()>

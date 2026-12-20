@@ -1,3 +1,5 @@
+<img src="docs/brand/epiccms-mark.svg" alt="Logo EpicCMS" width="88">
+
 # EpicCMS
 
 CMS headless visuel, auto-hébergé et « AI-native », écrit en Rust.

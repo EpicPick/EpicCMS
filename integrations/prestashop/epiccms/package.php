@@ -11,7 +11,7 @@ if ($zip->open($argv[1], ZipArchive::CREATE | ZipArchive::OVERWRITE) !== true) {
 $files = 0;
 foreach (new RecursiveIteratorIterator(new RecursiveDirectoryIterator(__DIR__, FilesystemIterator::SKIP_DOTS)) as $file) {
     $path = str_replace('\\', '/', substr($file->getPathname(), strlen(__DIR__) + 1));
-    if ($file->isLink() || !preg_match('~^(?:epiccms\.php|README\.md|(?:controllers/front|src)/[\w-]+\.php|upgrade/upgrade-\d+\.\d+\.\d+\.php|views/templates/front/[\w-]+\.tpl)$~D', $path)) {
+    if ($file->isLink() || !preg_match('~^(?:epiccms\.php|logo\.png|README\.md|(?:controllers/front|src)/[\w-]+\.php|upgrade/upgrade-\d+\.\d+\.\d+\.php|views/templates/front/[\w-]+\.tpl)$~D', $path)) {
         continue;
     }
     if (!$zip->addFile($file->getPathname(), 'epiccms/' . $path)) {
