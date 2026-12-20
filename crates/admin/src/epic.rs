@@ -684,6 +684,24 @@ pub fn Epic(#[prop(into)] slug: Signal<String>) -> impl IntoView {
                             <button class="epic-chip" disabled=move || busy.get() on:click=move |_| send(s.to_string())>{s}</button>
                         }).collect::<Vec<_>>()}
                     </div>
+                    {move || status.with(|s| s.can_consent).then(|| view! {
+                        <button class="epic-consent-withdraw" data-testid="epic-consent-withdraw" disabled=move || busy.get()
+                            on:click=move |_| {
+                                let ok = web_sys::window()
+                                    .and_then(|w| w.confirm_with_message("Désactiver Epic pour cet espace ? Plus aucun contenu ne sera envoyé au modèle tant que l’assistant n’est pas réactivé.").ok())
+                                    .unwrap_or(false);
+                                if !ok {
+                                    return;
+                                }
+                                let s = slug.get_untracked();
+                                spawn_local(async move {
+                                    match api::send::<_, AssistantStatusDto>(gloo_net::http::Method::DELETE, &format!("spaces/{s}/assistant/consent"), &serde_json::json!({})).await {
+                                        Ok(st) => status.set(st),
+                                        Err(e) => state().error(format!("Impossible de désactiver Epic : {}", e.message())),
+                                    }
+                                });
+                            }>"Désactiver Epic pour cet espace"</button>
+                    })}
                     <form class="epic-input" on:submit=move |ev| { ev.prevent_default(); send(input.get_untracked()); }>
                         <label for="epic-text" class="sr-only">"Message à Epic"</label>
                         <textarea id="epic-text" rows="2" class="textarea" placeholder="Demandez à Epic…" data-testid="epic-input"

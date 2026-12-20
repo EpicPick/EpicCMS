@@ -126,3 +126,30 @@ test('Epic : proposer une page, refuser, appliquer puis traduire', async ({page}
   expect(en.ok()).toBeTruthy();
   expect((await en.json()).publishedVersion).toBeNull();
 });
+
+test('Epic : retirer l’accord, puis une personne sans droit ne peut pas l’activer', async ({page}) => {
+  await login(page);
+  await enableAssistant(page, 'atelier');
+  await page.goto('/s/atelier/contents');
+  await page.getByTestId('epic-launcher').click();
+  page.once('dialog', dialog => dialog.accept());
+  await page.getByTestId('epic-consent-withdraw').click();
+  await expect(page.getByTestId('epic-consent')).toContainText('Rien n’est envoyé avant votre accord');
+  const chat = await page.request.post('/api/v1/spaces/atelier/assistant/chat', {
+    headers: { 'x-csrf-token': (await (await page.request.get('/api/v1/auth/session')).json()).csrfToken },
+    data: { messages: [{ role: 'user', content: 'Bonjour' }] },
+  });
+  expect(chat.status()).toBe(403);
+  // an editor sees why, without being able to agree
+  await page.context().clearCookies();
+  await login(page, 'editor');
+  await page.goto('/s/atelier/contents');
+  await page.getByTestId('epic-launcher').click();
+  await expect(page.getByTestId('epic-consent')).toContainText('Demandez à une personne qui gère les paramètres');
+  await expect(page.getByTestId('epic-consent-give')).toHaveCount(0);
+  await expect(page.getByTestId('epic-consent-withdraw')).toHaveCount(0);
+  // leave the demo space as it was
+  await page.context().clearCookies();
+  await login(page);
+  await enableAssistant(page, 'atelier');
+});

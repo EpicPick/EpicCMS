@@ -100,7 +100,7 @@ Prochain parcours agence proposé : partir d’un modèle ou d’une copie d’e
 
 | ID | Travail à réaliser | Statut |
 |---|---|---|
-| IA1 | Autorisation par espace et quota individuel : vérifier l’activation, le retrait, les refus et les limites dans l’interface et l’API | 🟡 |
+| IA1 | [Autorisation par espace et quota individuel](docs/api/assistant.md#accord-de-lespace-et-quota) : activation et retrait dans le panneau Epic et par l’API, refus 403 sans accord (Epic, réécriture, SEO, traduction), personne sans droit, quota 429 ; tests d’intégration et Playwright verts | ✅ |
 | IA2 | Recette agence proposée : du brief au site personnalisé avec Epic, sur modèle et sur espace dupliqué. Mesurer le temps jusqu’au premier aperçu et le nombre de retouches avant acceptation | ⬜ |
 | F1 | [Assistant dans l’éditeur](docs/api/assistant.md) : contexte limité au bloc sélectionné, consignes du projet, réécriture, comparaison et confirmation. Fournisseurs simulé, Claude Code ou opencode ([ADR-003](docs/adr/ADR-003-editor-assistant.md)) ; tests d’intégration et Playwright verts | ✅ |
 | F0 | [Epic, assistant conversationnel](docs/api/assistant.md) sur tout le CMS : plans de pages, blocs, traductions et composants, appliqués par la personne ; Claude Code ou opencode installés sur l’hôte ([ADR-004](docs/adr/ADR-004-epic-chat-cli.md)). Tests d’intégration et Playwright verts ; essai réel réussi avec Claude Code ; connecteur opencode expérimental | ✅ |

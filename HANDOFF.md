@@ -51,20 +51,17 @@ IA2 proposé les réunit : partir du brief d’un autre client, adapter les page
 le rendu et mesurer les retouches nécessaires. Utiliser des données fictives et un espace
 isolé. Résultat de la CI à vérifier avec `gh run list`.
 
-**1. IA1 — accord par espace, quota, Dockerfile Chromium.** Au 20 décembre, le travail
-est présent dans l’arbre de travail. Vérifier `git status` avant toute reprise. Contenu :
-- migration `0009_assistant_consent.sql` (`spaces.assistant_consent_at/by`, index d'audit) ;
-- `assistant::require_consent` et `check_quota` (appelés par Epic, réécriture, SEO, traduction),
-  `set_consent` ; routes `PUT`/`DELETE /api/v1/spaces/{space}/assistant/consent` ; `AssistantStatusDto`
-  gagne `consent` et `canConsent` ; `enabled` devient faux sans accord ;
-- quota `EPICCMS_ASSISTANT_DAILY_LIMIT` (200 par personne sur 24 h, 0 = illimité ; compté sur
-  `audit_events` `assistant.chat` et `assistant.proposed`), erreur `AppError::QuotaExceeded` (429) ;
-- **correctif indispensable du Dockerfile** (copier `theme.js` et `theme.css`, sinon la construction de
-  l'admin échoue) et option `--build-arg REVIEW_BROWSER=true` (Chromium), `EPICCMS_REVIEW_NO_SANDBOX`.
-Les tests de refus et de quota, les routes OpenAPI et une première interface d’accord
-sont présents. Vérifier les tests Rust, le parcours Playwright `epic.spec.ts` (accord,
-retrait, espace sans autorisation), le comportement des démos et la construction Docker.
-Documenter les réglages dans `assistant.md`, le guide de déploiement et l’ADR-004.
+**1. IA1 — fait et vérifié le 20 décembre** (commits `2e0d8b4` et suivant). Migration
+`0009_assistant_consent.sql` ; `assistant::require_consent`, `check_quota`, `set_consent` ; routes
+`PUT`/`DELETE …/assistant/consent` (OpenAPI à jour) ; carte d'accord et bouton « Désactiver Epic
+pour cet espace » dans le panneau ; `seed-demo` active les espaces de démo ; quota
+`EPICCMS_ASSISTANT_DAILY_LIMIT` (200/24 h, 429). Tests : `content_goes_to_the_model_only_with_consent`,
+`assistant_requests_have_a_daily_quota`, `epic.spec.ts` (accord, retrait, éditrice sans droit),
+`assistant`, `seo` et `translate.spec.ts`. Dockerfile corrigé et `--build-arg REVIEW_BROWSER=true`
+(Chromium 156 vérifié dans l'image). Documenté dans `assistant.md`, le guide de déploiement et l'ADR-004.
+Base de démo existante : `epiccms migrate`, puis activer `atelier` (panneau ou API).
+
+**Suite : IA2** (voir la priorité ci-dessus).
 
 **2. Dette** : remplacement de `chrono` (RUSTSEC-2026-0543, voir le runbook de développement) et
 mesures de sauvegarde sous charge.
