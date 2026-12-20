@@ -58,7 +58,7 @@ impl Scripted {
             r
         };
         if text.starts_with("site:") {
-            let input = if text == "site:initial" {
+            let input = if text == "site:initial" || text == "site:plain" {
                 json!({"name":"Atelier","tagline":"Sur mesure","email":"contact@example.org",
                 "theme":{"mood":"dark","background":"#101014","ink":"#f4efe6","accent":"#ff5a36","accent_2":"#ffd23f","display_font":"condensed","hero":"oversized","effect":"aurora","cards":"brutal","motion":"bold"},
                 "pages":[
@@ -324,6 +324,74 @@ async fn whole_site_revision_and_approval(pool: sqlx::PgPool) {
         admin.ok(Method::POST, &apply(&old), json!({})).await["failed"]["index"],
         0
     );
+}
+
+#[sqlx::test(migrator = "epiccms_persistence::MIGRATOR")]
+async fn connected_site_keeps_its_own_design(pool: sqlx::PgPool) {
+    let scripted = Arc::new(Scripted::default());
+    let env = start_chat(pool, Arc::new(Shared(scripted.clone()))).await;
+    scripted.base.set(env.base.clone()).unwrap();
+    let admin = &env.admin;
+    admin
+        .ok(
+            Method::POST,
+            "/api/v1/spaces",
+            json!({"name":"vitrine","organization":"acme","locales":["fr-FR"]}),
+        )
+        .await;
+    let root = "/api/v1/spaces/vitrine";
+    let chat = format!("{root}/assistant/chat");
+    let has_theme = |r: &Value| {
+        r["plan"]["actions"].as_array().unwrap().iter().any(|a| {
+            a["title"].as_str().unwrap().contains("/globals/theme")
+                || a["title"].as_str().unwrap().contains("Thème")
+        })
+    };
+    // No connected site: the theme drives the preview and the export.
+    let free = admin.ok(Method::POST, &chat, say("site:plain")).await;
+    assert_eq!(free["plan"]["site"]["theme"]["mood"], "dark");
+    assert!(has_theme(&free), "{}", free["plan"]["actions"]);
+    // A site that renders the blocks but not the theme keeps its design.
+    let mut blocks: Map<String, Value> = [
+        "hero",
+        "page_header",
+        "card",
+        "cards",
+        "marquee",
+        "feature_item",
+        "features",
+        "step_item",
+        "steps",
+        "cta_banner",
+        "link_item",
+        "contact",
+    ]
+    .iter()
+    .map(|k| (k.to_string(), json!([1])))
+    .collect();
+    admin
+        .ok(Method::PATCH, root, json!({"siteBlocks": blocks}))
+        .await;
+    let own = admin.ok(Method::POST, &chat, say("site:plain")).await;
+    assert!(own["plan"]["site"]["theme"].is_null(), "{own}");
+    assert!(!has_theme(&own));
+    // Declaring site_theme lets Epic propose one again.
+    blocks.insert("site_theme".into(), json!([1]));
+    admin
+        .ok(Method::PATCH, root, json!({"siteBlocks": blocks}))
+        .await;
+    let themed = admin.ok(Method::POST, &chat, say("site:plain")).await;
+    assert_eq!(themed["plan"]["site"]["theme"]["effect"], "aurora");
+    // A preview URL without a declaration: the design is unknown, so no theme.
+    admin
+        .ok(
+            Method::PATCH,
+            root,
+            json!({"siteBlocks": null, "previewUrl": "https://site.example.org"}),
+        )
+        .await;
+    let unknown = admin.ok(Method::POST, &chat, say("site:plain")).await;
+    assert!(unknown["plan"]["site"]["theme"].is_null(), "{unknown}");
 }
 
 async fn count(env: &Env, space: &str) -> usize {

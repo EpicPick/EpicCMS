@@ -34,7 +34,13 @@ aux sites consommateurs, et le modèle ne doit jamais écrire de code exécuté 
    frise, chiffres, citation, bandeau défilant (nouveau bloc `marquee`), FAQ et
    appel à l’action. Les pages intérieures sans appel à l’action s’ouvrent sur un
    bandeau de page plutôt qu’un hero.
-6. **Kits plus anciens.** Si l’espace n’a pas `site_theme`, ou si sa page n’accepte
+6. **Le site branché décide.** Sans site branché (ni URL d’aperçu, ni déclaration),
+   Epic propose un thème. Avec un site branché, il n’en propose que si `siteBlocks`
+   contient `site_theme` à la version que le thème utiliserait (règle
+   `site::theme_applies`, rappelée au modèle dans son contexte). Une URL d’aperçu
+   sans déclaration vaut design inconnu : pas de thème. Le contrôle des blocs ignore
+   les globaux, donc déclarer `site_theme` ne change rien d’autre.
+7. **Kits plus anciens.** Si l’espace n’a pas `site_theme`, ou si sa page n’accepte
    pas `marquee`, le plan commence par « Installer le kit ». La proposition est validée
    contre une simulation de cette installation (composants manquants en version 1,
    types de contenu étendus d’une version), identique à `kits::install`.

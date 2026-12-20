@@ -34,7 +34,8 @@ export * from './protocol.js';
 
 export const BRIDGE_VERSION = '0.2.0';
 
-/** Nested block renderers only. Each version must be explicitly supported. */
+/** Nested block renderers, each version explicitly supported. `site_theme` may be
+ *  listed too: it tells Epic the site applies the `/globals/theme` global. */
 export type SiteBlocks = Readonly<Record<string, readonly number[]>>;
 
 export function validateSiteBlocks(value: unknown): asserts value is SiteBlocks {

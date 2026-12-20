@@ -20,12 +20,12 @@ test('Epic : prévisualiser, télécharger et refuser le remplacement des brouil
   const html=require('node:fs').readFileSync(await file.path(),'utf8');
   expect(html).not.toContain('about:srcdoc');
   expect(html).not.toContain('<script');
-  expect(html).toContain('t-fx-orbits');
+  // atelier is connected to the demo site, which has not declared site_theme
+  expect(html).not.toMatch(/<html[^>]*class="[^"]*epic-theme/);
   expect(html).toContain('class="marquee');
+  await expect(page.getByText('garde son propre design')).toBeVisible();
   const standalone=await page.context().newPage();
   await standalone.setContent(html);
-  await expect(standalone.locator('html')).toHaveClass(/epic-theme/);
-  expect(await standalone.locator('h1:visible').evaluate(e => getComputedStyle(e).fontStyle)).toBe('italic');
   await standalone.getByText('Explorer nos services').click();
   await expect(standalone.locator('h1:visible')).toHaveText('Nos services');
   await standalone.close();
@@ -49,6 +49,10 @@ test('Epic : valider un site dans un espace vide', async ({page}) => {
   await page.getByTestId('epic-launcher').click();
   await page.getByText('Crée un site complet : pose-moi les questions utiles').click();
   await expect(page.getByTestId('epic-plan')).toContainText('Installer le kit');
+  // no connected site: the proposal carries its own art direction
+  const preview=page.frameLocator('epic-site-preview iframe');
+  await expect(preview.locator('html')).toHaveClass(/epic-theme.*t-fx-orbits/);
+  expect(await preview.locator('h1:visible').evaluate(e => getComputedStyle(e).fontStyle)).toBe('italic');
   await page.getByTestId('epic-apply').click();
   await expect(page.getByTestId('epic-applied')).toContainText('Appliqué en brouillon');
   const {data}=await (await page.request.get(`/api/v1/spaces/${project}/contents`)).json();

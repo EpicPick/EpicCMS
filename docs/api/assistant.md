@@ -40,8 +40,8 @@ questions utiles ». Vous pouvez aussi envoyer directement un brief, par exemple
 > Ton chaleureux. Prépare l’accueil, les prestations, une FAQ et le contact.
 > Demande-moi les coordonnées manquantes.
 
-Chaque site reçoit sa **propre direction artistique**. Epic choisit, d’après le
-brief, une ambiance claire ou sombre, quatre couleurs, les typographies des titres et
+Lorsque l’espace n’a pas encore de site branché, chaque site reçoit sa **propre
+direction artistique**. Epic choisit, d’après le brief, une ambiance claire ou sombre, quatre couleurs, les typographies des titres et
 du texte, les formes, la mise en page et l’effet animé du hero, une texture de fond,
 le style des cartes, le niveau d’animation et le style des titres. Ces choix forment
 le global `/globals/theme` (composant **Thème du site**), modifiable ensuite comme
@@ -49,6 +49,13 @@ n’importe quel contenu. Les pages combinent aussi plus de sections : texte, ca
 avantages, étapes, frise, chiffres, citation, bandeau défilant, FAQ et appel à
 l’action. Epic n’utilise des chiffres, des dates ou des citations que s’ils viennent
 du brief.
+
+**Le site branché garde la main.** Si l’espace a une URL d’aperçu ou une
+déclaration `siteBlocks`, Epic ne propose de thème que si le site déclare
+`site_theme` (par exemple `"site_theme": [1]`, que `createEpicCMS` ajoute lorsque
+`site_theme` figure dans ses composants). Sinon il n’écrit que le contenu et les
+sections que le site sait afficher, et l’aperçu précise qu’il ne montre pas le
+rendu final.
 
 Les animations sont en CSS pur : apparitions au défilement (lorsque le navigateur
 prend en charge les animations liées au défilement, sinon à l’affichage), fonds

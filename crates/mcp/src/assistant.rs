@@ -144,7 +144,7 @@ fn site_schema() -> Value {
         json!({"name":{"type":"string","maxLength":60},"tagline":{"type":"string","maxLength":160},"email":text,"phone":text,"address":text,
         "theme":agent::site::theme_schema(),
         "pages":{"type":"array","minItems":2,"maxItems":8,"items":page}}),
-        &["name", "tagline", "theme", "pages"],
+        &["name", "tagline", "pages"],
     )
 }
 

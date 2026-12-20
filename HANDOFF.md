@@ -7,7 +7,9 @@
   bloc `marquee`. Rendu partagé : `examples/demo-site/theme.js` (valide puis produit variables et
   classes) et `theme.css` (règles et animations CSS pur, `prefers-reduced-motion` respecté). Aperçu et
   export HTML de l'admin : `crates/admin/template-preview.js`. Compilateur : `crates/application/src/agent/site.rs`
-  (dont `simulate_kit` pour les espaces au kit ancien). Décision : [ADR-008](docs/adr/ADR-008-site-art-direction.md).
+  (dont `simulate_kit` pour les espaces au kit ancien). Un site branché garde son design : thème proposé
+  seulement s'il déclare `site_theme` dans `siteBlocks` (`theme_applies`). `atelier` (URL d'aperçu, sans
+  déclaration enregistrée) n'en reçoit donc pas. Décision : [ADR-008](docs/adr/ADR-008-site-art-direction.md).
 - Essai réel Claude Code (20 décembre) : trois briefs (club de jazz, paysagistes, boulangerie), sites
   générés en moins d'une minute chacun, thèmes distincts, aucun chiffre ni témoignage inventé.
   Rendus locaux dans `var/epic-sites/` (git-ignoré).

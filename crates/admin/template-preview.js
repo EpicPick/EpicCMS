@@ -158,7 +158,9 @@ class SitePreview extends HTMLElement {
     frame.srcdoc = snapshot(site, 'about:srcdoc');
     const help = document.createElement('span');
     help.className = 'help';
-    help.textContent = 'Testez le menu et demandez vos retouches à Epic. Le fichier autonome reprend cette proposition, son thème et ses animations.';
+    help.textContent = site.theme
+      ? 'Testez le menu et demandez vos retouches à Epic. Le fichier autonome reprend cette proposition, son thème et ses animations.'
+      : 'Le site branché sur cet espace garde son propre design : cet aperçu montre le contenu et l’enchaînement des sections, pas le rendu final.';
     this.replaceChildren(toolbar, frame, help);
   }
   disconnectedCallback() { URL.revokeObjectURL(this.url); }

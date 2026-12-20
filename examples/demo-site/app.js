@@ -48,7 +48,8 @@ async function publicMode() {
 
 async function previewMode() {
   const { createEpicCMS } = await import(`${config.cms}/sdk/preview-bridge.js`);
-  const site = createEpicCMS({space:config.space, components:renderers});
+  // site_theme is not a block: declaring it tells Epic this site applies /globals/theme.
+  const site = createEpicCMS({space:config.space, components:{...renderers, site_theme: applyTheme}});
   let refs = { contents: {}, assets: {} };
   let page = null;
   const bridge = site.preview({

@@ -125,6 +125,17 @@ fn items<T>(list: &[T], child: &str, f: impl Fn(&T) -> Value) -> Value {
     json!(list.iter().map(|x| block(child, f(x))).collect::<Vec<_>>())
 }
 
+/// Whether a proposed theme can apply to the space's website. Without a connected
+/// site (no preview URL, no declaration) the theme drives the preview and the HTML
+/// export. A connected site keeps its own design unless it declares `site_theme`
+/// in its `siteBlocks`, at the version the theme would be written with.
+pub(crate) fn theme_applies(space: &epiccms_persistence::spaces::SpaceRow, version: i32) -> bool {
+    match &space.site_blocks {
+        Some(blocks) => epiccms_domain::compatibility::supports(&blocks.0, "site_theme", version),
+        None => space.preview_url.is_none(),
+    }
+}
+
 /// JSON Schema of the `theme` argument, derived from the kit's `site_theme` so the
 /// tool and the validation can never disagree.
 pub fn theme_schema() -> Value {
@@ -146,7 +157,7 @@ pub fn theme_schema() -> Value {
         props.insert(f.key.clone(), p);
     }
     json!({"type":"object","additionalProperties":false,"properties":props,
-        "description":"Art direction of the whole site: pick values that express this brand, not the defaults."})
+        "description":"Art direction of the whole site: pick values that express this brand, not the defaults. Omit it when the context says the connected site keeps its own design."})
 }
 
 impl Site {
@@ -397,6 +408,11 @@ pub async fn stage(app: &App, session: Uuid, input: Value) -> AppResult<Value> {
     let mut reg = registry(&app.db, access.id()).await?;
     let mut actions = vec![];
     let mut notes = vec![];
+    let theme_version = reg.latest("site_theme").map_or(1, |s| s.version);
+    if site.theme.is_some() && !theme_applies(&access.space, theme_version) {
+        site.theme = None;
+        notes.push("theme skipped: the connected site keeps its own design (it does not declare site_theme)");
+    }
     // The kit is (re)installed when the site needs a block or the theme it lacks.
     let uses_marquee = site
         .pages
