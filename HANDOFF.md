@@ -61,13 +61,9 @@ pour cet espace » dans le panneau ; `seed-demo` active les espaces de démo ; q
 (Chromium 156 vérifié dans l'image). Documenté dans `assistant.md`, le guide de déploiement et l'ADR-004.
 Base de démo existante : `epiccms migrate`, puis activer `atelier` (panneau ou API).
 
-**Suite : IA2, en cours.** Script de recette `tests/recette/ia2.mjs` (scénario A sur modèle
-« Site vitrine », B sur espace dupliqué ; grille objective, mesures via le flux SSE). Premier essai
-le 20 décembre : A a produit un plan de 4 `update_content` (Epic a adapté les pages du modèle par
-`propose_changes`, pas `propose_site`) ; B a échoué sur « Quota Claude Code atteint ». Aucune mesure
-publiée. À faire : adapter la grille au cas `plan.preview` (pages modifiées) en plus de `plan.site`,
-relancer après réinitialisation du quota, puis rédiger `docs/recette/IA2.md` avec les seules
-valeurs mesurées et passer IA2 à ✅ si la grille est satisfaite.
+**Suite : [IA2](docs/recette/IA2.md), en cours.** La grille lit `plan.preview` et `plan.site`.
+Le quota Claude Code a bloqué B au premier essai et A au suivant. Après réinitialisation,
+relancer la commande documentée, compléter les mesures et valider les deux scénarios.
 
 **2. Dette** : remplacement de `chrono` (RUSTSEC-2026-0543, voir le runbook de développement) et
 mesures de sauvegarde sous charge.

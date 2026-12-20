@@ -29,7 +29,7 @@ async function api(method, path, body) {
 }
 
 /** One chat turn, followed live: returns the response and the timings of its events. */
-async function turn(space, messages, previousSite) {
+async function turn(space, messages) {
   const stream = crypto.randomUUID();
   const t0 = performance.now();
   const timings = { firstPreview: null, steps: 0, shots: 0, rejected: 0 };
@@ -53,7 +53,7 @@ async function turn(space, messages, previousSite) {
       }
     }
   })();
-  const r = await api('POST', `/spaces/${space}/assistant/chat`, { messages, previousSite, stream });
+  const r = await api('POST', `/spaces/${space}/assistant/chat`, { messages, stream });
   await Promise.race([reader, new Promise((ok) => setTimeout(ok, 3000))]);
   timings.seconds = (performance.now() - t0) / 1000;
   return { r, timings };
@@ -67,7 +67,7 @@ function grade(site, brief, forbidden) {
   const pages = site?.pages || [];
   const checks = [];
   const check = (name, ok, detail = '') => checks.push({ name, ok, detail });
-  check('proposition de site', pages.length >= 2 && pages.length <= 8, `${pages.length} pages`);
+  check('proposition de site', brief.pages ? pages.length === brief.pages : pages.length >= 2 && pages.length <= 8, `${pages.length} pages`);
   for (const c of brief.contacts) check(`coordonnée « ${c} »`, all.includes(c.toLowerCase()));
   for (const s of brief.services) check(`service « ${s} »`, all.includes(s.toLowerCase()));
   check('nom du client', all.includes(brief.name.toLowerCase()));
@@ -79,50 +79,60 @@ function grade(site, brief, forbidden) {
 }
 
 /** Placeholders and other clients' names left in the drafts once the plan is applied. */
-async function leftovers(space, forbidden) {
+async function drafts(space, forbidden) {
   const list = await api('GET', `/spaces/${space}/contents?limit=100`);
   const found = [];
+  const pages = [];
   for (const c of list.data) {
     const doc = await api('GET', `/spaces/${space}/contents/${c.id}`);
-    const t = text(doc.document);
+    if (c.type === 'page') pages.push({ key: c.path, name: c.name, fields: doc.document.fields });
+    const t = text([c.name, c.path, doc.document]);
     for (const f of forbidden) if (t.includes(f.toLowerCase())) found.push(`${c.path} : ${f}`);
   }
-  return found;
+  return { pages, found };
 }
 
 async function scenario(label, space, brief, forbidden, tasteRequest) {
   const log = { label, space, turns: [] };
   const history = [{ role: 'user', content: brief.text }];
-  let { r, timings } = await turn(space, history);
-  log.turns.push({ kind: 'brief', ...timings, reply: r.reply });
-  let checks = grade(r.plan?.site, brief, forbidden);
+  // Page edits only preview the changed subset. Apply each turn to the isolated
+  // drafts so the next turn can read them and the grid covers the whole site.
+  async function run(kind, request) {
+    if (request) history.push({ role: 'user', content: request });
+    const { r, timings } = await turn(space, history);
+    const proposal = r.plan?.site ?? r.plan?.preview;
+    const entry = { kind, request, ...timings, reply: r.reply, previewPages: proposal?.pages.length };
+    log.turns.push(entry);
+    writeFileSync(`${out}/${space}-${log.turns.length}-plan.json`, JSON.stringify(r, null, 1));
+    if (!r.plan) throw new Error(`${space}: aucun plan : ${r.reply}`);
+    if (kind === 'brief') {
+      if (!proposal?.pages.length) throw new Error(`${space}: aperçu absent`);
+      entry.previewChecks = grade(proposal, brief, forbidden);
+    }
+    const applied = await api('POST', `/spaces/${space}/assistant/plans/${r.plan.id}/apply`, {});
+    entry.actions = applied.applied.length;
+    if (!entry.actions || applied.failed) throw new Error(`${space}: application incomplète`);
+    const { pages, found } = await drafts(space, forbidden);
+    log.leftovers = found;
+    const checks = grade({ pages }, brief, forbidden);
+    checks.push({ name: 'brouillons sans restes', ok: !found.length, detail: found.join(' ; ') });
+    entry.checks = checks;
+    history.push({ role: 'assistant', content: `${r.reply.slice(0, 3700)}\nPlan appliqué aux brouillons.` });
+    writeFileSync(`${out}/${space}-turns.json`, JSON.stringify(log, null, 1));
+    return checks;
+  }
+  let checks = await run('brief');
   let corrections = 0;
-  while (checks.some((c) => !c.ok) && corrections < MAX_CORRECTIONS && r.plan?.site) {
-    const missing = checks.filter((c) => !c.ok).map((c) => c.name).join(' ; ');
-    history.push({ role: 'assistant', content: r.reply.slice(0, 3800) });
-    history.push({ role: 'user', content: `Il reste des écarts à corriger : ${missing}. Corrige-les sans changer le reste.` });
-    ({ r, timings } = await turn(space, history, r.plan.id));
+  while (checks.some((c) => !c.ok) && corrections < MAX_CORRECTIONS) {
+    const missing = checks.filter((c) => !c.ok).map((c) => `${c.name} ${c.detail}`).join(' ; ');
+    checks = await run('correction', `Il reste des écarts à corriger : ${missing}. Corrige-les sans changer le reste.`);
     corrections++;
-    log.turns.push({ kind: 'correction', missing, ...timings, reply: r.reply });
-    checks = grade(r.plan?.site, brief, forbidden);
   }
   log.correctionsNeeded = corrections;
   log.accepted = checks.every((c) => c.ok);
   log.checks = checks;
   // a taste request, as a client would make: measures a quick revision
-  if (r.plan?.site) {
-    history.push({ role: 'assistant', content: r.reply.slice(0, 3800) });
-    history.push({ role: 'user', content: tasteRequest });
-    ({ r, timings } = await turn(space, history, r.plan.id));
-    log.turns.push({ kind: 'retouche client', request: tasteRequest, ...timings, reply: r.reply });
-    log.checksAfterTaste = grade(r.plan?.site, brief, forbidden);
-  }
-  writeFileSync(`${out}/${space}-plan.json`, JSON.stringify(r, null, 1));
-  if (r.plan) {
-    const applied = await api('POST', `/spaces/${space}/assistant/plans/${r.plan.id}/apply`, {});
-    log.applied = { actions: applied.applied.length, failed: applied.failed };
-    log.leftovers = await leftovers(space, forbidden);
-  }
+  log.checksAfterTaste = await run('retouche client', tasteRequest);
   return log;
 }
 
@@ -134,6 +144,7 @@ const TEMPLATE_PLACEHOLDERS = ['Votre promesse en une phrase', 'Votre activité'
 // A — an EpicCMS template for a first fictional client
 const clientA = {
   name: 'Maison Ferrand',
+  pages: 4,
   services: ['couverture', 'zinguerie', 'isolation de toiture', 'démoussage'],
   contacts: ['contact@maison-ferrand.example', '02 40 00 00 00', '7 rue des Ardoisiers'],
 };
@@ -162,5 +173,6 @@ for (const s of [a, b]) {
   console.log(`  corrections nécessaires : ${s.correctionsNeeded}, acceptée : ${s.accepted}`);
   console.log(`  échecs : ${s.checks.filter((c) => !c.ok).map((c) => c.name).join(' ; ') || 'aucun'}`);
   console.log(`  après retouche client : ${s.checksAfterTaste?.filter((c) => !c.ok).map((c) => c.name).join(' ; ') || 'grille toujours validée'}`);
-  console.log(`  application : ${JSON.stringify(s.applied)} ; restes : ${s.leftovers?.join(' | ') || 'aucun'}`);
+  console.log(`  actions par tour : ${s.turns.map(t => t.actions)} ; restes : ${s.leftovers.join(' | ') || 'aucun'}`);
+  if (!s.accepted || s.checksAfterTaste.some(c => !c.ok) || s.turns[0].firstPreview === null) process.exitCode = 1;
 }
