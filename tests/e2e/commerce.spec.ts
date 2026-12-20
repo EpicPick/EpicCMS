@@ -52,3 +52,37 @@ test('Shopware : garder le canal choisi en passant à la traduction allemande', 
   expect(url.searchParams.get('epic_preview')).not.toBe(previous);
   await expect(page.frameLocator('iframe').locator('html')).toHaveAttribute('lang', 'de-DE');
 });
+
+test('PrestaShop : choisir la boutique de l’aperçu', async ({ page }) => {
+  const content = process.env.EPICCMS_TEST_PRESTA_CONTENT;
+  const slug = process.env.EPICCMS_TEST_PRESTA_SPACE || 'presta';
+  test.skip(!content, 'Nécessite une page d’un espace dont l’aperçu pointe vers le module PrestaShop');
+  const second = 'http://127.0.0.1:8898';
+  // A second shop of the multistore, declared only in the responses.
+  const withShop = (origins: string[]) => [...new Set([...origins, second])];
+  // The admin reads its spaces from the session.
+  await page.route('**/api/v1/auth/session', async route => {
+    const response = await route.fetch();
+    const session = await response.json();
+    const spaces = session.spaces.map((space: { slug: string; previewUrl?: string; previewOrigins: string[] }) => {
+      if (space.slug !== slug) return space;
+      expect(space.previewUrl).toMatch(/index\.php\?fc=module&module=epiccms&controller=preview/);
+      return { ...space, previewOrigins: withShop(space.previewOrigins) };
+    });
+    return route.fulfill({ response, json: { ...session, spaces } });
+  });
+  await page.route(`**/api/v1/spaces/${slug}/preview-sessions`, async route => {
+    const response = await route.fetch();
+    const session = await response.json();
+    return route.fulfill({ response, json: { ...session, allowedOrigins: withShop(session.allowedOrigins) } });
+  });
+  await login(page);
+  await page.goto(`/s/${slug}/edit/${content}`);
+  const select = page.getByLabel('Boutique', { exact: true });
+  await expect(select).toBeVisible();
+  await expect(page.getByLabel('Canal de vente', { exact: true })).toHaveCount(0);
+  const frame = page.getByTestId('stage').locator('iframe');
+  await select.selectOption(second);
+  await expect.poll(async () => new URL((await frame.getAttribute('src'))!).origin).toBe(second);
+  expect(new URL((await frame.getAttribute('src'))!).searchParams.get('controller')).toBe('preview');
+});

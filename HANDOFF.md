@@ -45,10 +45,55 @@
 
 ## Reprendre ici
 
-**20 décembre : S1 à S6 implémentés ; S5 et S6 vérifiés sur Shopware 6.7.2.2.**
+**20 décembre (soir) : module PrestaShop 0.2.0 (U11) ✅, recette locale sur 9.0.2.**
+`integrations/prestashop/epiccms` : `src/Delivery.php` (client Delivery, cache par
+génération et par boutique dans `var/cache/<env>/epiccms/`, copie de secours 24 h si
+Delivery est en panne ou en 5xx, index des pages par langue, `Delivery::signed`),
+hooks `displayFooterProduct` et `displayFooterCategory` (`/prestashop/products/{id}`,
+`/prestashop/categories/{id}`, appel seulement si l’index liste le chemin), route
+`campagnes/{slug}` → `controllers/front/page.php` (titre, description, `noindex`,
+canonique, vraie 404), `controllers/front/webhook.php` (signature `epic-signature`,
+401 sinon), réglage `SECRET`, `upgrade/upgrade-0.2.0.php`. Admin : sélecteur
+« Boutique » dans l’aperçu quand l’URL d’aperçu est celle du module et que plusieurs
+origines sont autorisées (`crates/admin/src/editor/preview.rs`).
+Vérifié : `var/p3/ps-e2e.mjs` 9/9 (webhook refusé sans signature, campagne avec SEO,
+404, régions fiche 1 et catégorie 3, retouche visible via webhook, dépublication),
+`integrations/prestashop/test.mjs` OK, `integrations/prestashop/tests/run.php` 7/7
+(ajouté à la CI), Playwright `commerce.spec.ts` « PrestaShop : choisir la boutique »
+vert sur le banc, clippy admin vert. **Non vérifié** : la copie de secours en cas de
+panne de Delivery (le serveur P3 n’a pas été arrêté) et une vraie multiboutique (le
+test simule la seconde origine). ZIP local : `var/p3/epiccms-prestashop-0.2.0.zip`.
+
+**Banc PrestaShop** : conteneurs `epic-ps9` (`prestashop/prestashop:9.0.2-apache`,
+http://localhost:8898, lié à 127.0.0.1 seulement) et `epic-ps9-db` (MariaDB, base
+`prestashop`), espace EpicCMS `presta` sur P3 (:8090), page `/collection` (`var/p3/psid.txt`),
+clés du module dans `var/p3/ps.json`. Le module n’est **pas monté** : après une
+modification, `docker cp integrations/prestashop/epiccms/. epic-ps9:/var/www/html/modules/epiccms/`
+puis `chown -R www-data:www-data` sur le module. Pièges : un `bin/console` lancé en root
+crée un cache illisible (toute la boutique en 500) → `chown -R www-data:www-data /var/www/html/var` ;
+EpicCMS résout `localhost` en ::1, que le conteneur n’écoute pas : pour les webhooks, lancer
+un relais [::1]:8898 → 127.0.0.1:8898 (aucun fichier dans le dépôt, quelques lignes de
+`net.createServer`) ou recréer le conteneur sur `0.0.0.0`.
+Lancer la recette Playwright PrestaShop : `EPICCMS_TEST_URL=http://localhost:8090`,
+`EPICCMS_TEST_SHOP_SPACE=presta`, `EPICCMS_TEST_PRESTA_CONTENT=$(cat var/p3/psid.txt)` et
+`EPICCMS_TEST_CREDENTIALS` comme dans `var/p3/verify6.ps1`.
+
+**Avant (même jour, commités sans passation)** : U9 `677211b` (Epic recherche les
+catégories et propose des pages commerciales), `11e42b3` (listes dynamiques et références
+`ps-` rendues en JS et Rust, `cases.json` régénéré), `6602b8d` (ouvrir les régions depuis
+le catalogue Shopware, canal d’aperçu), `988e27e` (canal conservé au changement de langue) ;
+U10 `615c5d6` (module PrestaShop 0.1.0 : catalogue, accueil, aperçu) et `53d7fd1`
+(Paramètres → Boutique sur ordinateur et mobile, capture 42).
+
+**Suite proposée pour les boutiques** : vérifier la copie de secours (arrêter Delivery),
+une vraie multiboutique PrestaShop, puis les autres plateformes (décision du
+20 décembre : Shopware d’abord, PrestaShop ensuite, les autres plus tard).
+
+**S1 à S6 implémentés ; S5 et S6 vérifiés sur Shopware 6.7.2.2.**
 Le ZIP a passé le contrôle local de conformité. La publication sur le Store est hors périmètre.
-[PrestaShop 9](docs/integration/prestashop.md) dispose d’un module pour le catalogue, l’accueil et l’aperçu. Le
-[guide](docs/integration/shopware.md) décrit les réglages, tests et limites.
+[PrestaShop 9](docs/integration/prestashop.md) dispose d’un module pour le catalogue, l’accueil, les fiches,
+les catégories, les campagnes et l’aperçu. Le [guide](docs/integration/shopware.md) décrit les réglages,
+tests et limites.
 
 - **S1 — pages synchronisées + SEO : ✅ commité `73868cf`.** `src/Sync/PagePlan.php` (pur,
   testé) et `PageSync.php` : chaque page EpicCMS publiée (type `page`, préfixe configurable)

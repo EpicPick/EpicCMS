@@ -9,6 +9,10 @@ if (!defined('_PS_VERSION_')) {
     exit;
 }
 
+require_once __DIR__ . '/src/Delivery.php';
+
+use EpicPick\Presta\Delivery;
+
 class Epiccms extends Module
 {
     private const SETTINGS = [
@@ -18,13 +22,21 @@ class Epiccms extends Module
         'PATH' => 'Chemin de la région d’accueil',
         'TOKEN' => 'Jeton de distribution',
         'KEY' => 'Clé catalogue (32 à 128 lettres et chiffres)',
+        'SECRET' => 'Secret du webhook EpicCMS (facultatif)',
     ];
+
+    private const SECRETS = ['TOKEN', 'KEY', 'SECRET'];
+    private const HOOKS = ['displayHome', 'displayFooterProduct', 'displayFooterCategory', 'moduleRoutes'];
+    /** Seconds before a published fragment is fetched again without a webhook. */
+    private const TTL = 300;
+
+    private ?Delivery $delivery = null;
 
     public function __construct()
     {
         $this->name = 'epiccms';
         $this->tab = 'front_office_features';
-        $this->version = '0.1.0';
+        $this->version = '0.2.0';
         $this->author = 'EpicPick';
         $this->bootstrap = true;
         $this->ps_versions_compliancy = ['min' => '9.0.0', 'max' => '9.99.99'];
@@ -35,7 +47,7 @@ class Epiccms extends Module
 
     public function install()
     {
-        return parent::install() && $this->registerHook('displayHome');
+        return parent::install() && $this->registerHook(self::HOOKS);
     }
 
     public function uninstall()
@@ -53,7 +65,7 @@ class Epiccms extends Module
             $values = [];
             foreach (self::SETTINGS as $key => $label) {
                 $value = trim((string) Tools::getValue('epic_' . $key));
-                if ($value === '' && in_array($key, ['TOKEN', 'KEY'], true)) {
+                if ($value === '' && in_array($key, self::SECRETS, true)) {
                     $value = (string) Configuration::get('EPICCMS_' . $key);
                 }
                 $values[$key] = $value;
@@ -63,6 +75,7 @@ class Epiccms extends Module
                 || !preg_match('/^[a-z0-9_-]+$/D', $values['SPACE'])
                 || !preg_match('/^[a-zA-Z0-9]{32,128}$/D', $values['KEY'])
                 || !preg_match('/^[!-~]+$/D', $values['TOKEN'])
+                || ($values['SECRET'] !== '' && !preg_match('/^[!-~]{16,256}$/D', $values['SECRET']))
                 || !str_starts_with($values['PATH'], '/')
                 || ($values['URL'] !== Configuration::get('EPICCMS_URL') && !Tools::getValue('epic_TOKEN'))) {
                 $notice = $this->displayError('Vérifiez les deux origines sans barre finale, le chemin, l’espace et les clés. Un changement de serveur exige un nouveau jeton.');
@@ -70,17 +83,57 @@ class Epiccms extends Module
                 foreach ($values as $key => $value) {
                     Configuration::updateValue('EPICCMS_' . $key, $value);
                 }
+                $this->delivery()?->invalidate();
                 $notice = $this->displayConfirmation('Réglages enregistrés.');
             }
         }
         $form = '<form method="post" class="panel"><h3>EpicCMS</h3>';
         foreach (self::SETTINGS as $key => $label) {
-            $secret = in_array($key, ['TOKEN', 'KEY'], true);
+            $secret = in_array($key, self::SECRETS, true);
             $value = $secret ? '' : htmlspecialchars((string) Configuration::get('EPICCMS_' . $key), ENT_QUOTES, 'UTF-8');
             $form .= '<div class="form-group"><label for="epic_' . $key . '">' . $label . '</label><input id="epic_' . $key
                 . '" name="epic_' . $key . '" type="' . ($secret ? 'password' : 'text') . '" autocomplete="off" value="' . $value . '"></div>';
         }
-        return $notice . $form . '<p>Laissez les clés vides pour les conserver.</p><button class="btn btn-primary" name="saveEpiccms" type="submit">Enregistrer</button></form>';
+        $webhook = htmlspecialchars($this->context->link->getModuleLink('epiccms', 'webhook'), ENT_QUOTES, 'UTF-8');
+        return $notice . $form . '<p>Laissez les clés vides pour les conserver. Webhook à déclarer dans EpicCMS : <code>'
+            . $webhook . '</code> (événements <code>content.published</code>, <code>content.unpublished</code>, <code>content.archived</code>).</p><button class="btn btn-primary" name="saveEpiccms" type="submit">Enregistrer</button></form>';
+    }
+
+    /** Published content client of the current shop, or null while the module is not configured. */
+    public function delivery(): ?Delivery
+    {
+        $base = (string) Configuration::get('EPICCMS_URL');
+        $space = (string) Configuration::get('EPICCMS_SPACE');
+        $token = (string) Configuration::get('EPICCMS_TOKEN');
+        if ($base === '' || $space === '' || $token === '') {
+            return null;
+        }
+        return $this->delivery ??= new Delivery((int) $this->context->shop->id, $base, $space, $token, self::TTL);
+    }
+
+    public function locale(): string
+    {
+        return (string) $this->context->language->locale;
+    }
+
+    /** Campaign or region page published in EpicCMS for this language, with its SEO metadata. */
+    public function page(string $path): ?array
+    {
+        try {
+            return $this->delivery()?->pages($this->locale())[$path] ?? null;
+        } catch (\RuntimeException) {
+            return null;
+        }
+    }
+
+    public function hookModuleRoutes()
+    {
+        return ['module-epiccms-page' => [
+            'controller' => 'page',
+            'rule' => 'campagnes/{slug}',
+            'keywords' => ['slug' => ['regexp' => '[a-z0-9_-]+(?:/[a-z0-9_-]+)*', 'param' => 'slug']],
+            'params' => ['fc' => 'module', 'module' => 'epiccms'],
+        ]];
     }
 
     public function hookDisplayHome()
@@ -88,31 +141,39 @@ class Epiccms extends Module
         return $this->region((string) Configuration::get('EPICCMS_PATH'), false);
     }
 
+    public function hookDisplayFooterProduct($params)
+    {
+        $id = (int) ($params['product']['id_product'] ?? $params['product']['id'] ?? Tools::getValue('id_product'));
+        return $id > 0 ? $this->indexedRegion('/prestashop/products/' . $id) : '';
+    }
+
+    public function hookDisplayFooterCategory()
+    {
+        $controller = $this->context->controller;
+        $category = $controller instanceof CategoryController ? $controller->getCategory() : null;
+        return $category ? $this->indexedRegion('/prestashop/categories/' . (int) $category->id) : '';
+    }
+
+    /** Region of a product or category page, fetched only when the page index lists it. */
+    private function indexedRegion(string $path): string
+    {
+        return $this->page($path) ? '<section class="epiccms-region">' . $this->region($path, false) . '</section>' : '';
+    }
+
     public function region(string $path, bool $preview, string $locale = ''): string
     {
-        $base = Configuration::get('EPICCMS_URL');
         $public = Configuration::get('EPICCMS_PUBLIC');
-        $space = Configuration::get('EPICCMS_SPACE');
-        $token = Configuration::get('EPICCMS_TOKEN');
-        if (!$base || !$public || !$space || !$token || !str_starts_with($path, '/') || strlen($path) > 512) {
+        $space = (string) Configuration::get('EPICCMS_SPACE');
+        $delivery = $this->delivery();
+        if (!$delivery || !$public || !str_starts_with($path, '/') || strlen($path) > 512) {
             return '';
         }
-        $query = http_build_query(['slug' => $path, 'locale' => $locale ?: $this->context->language->locale, 'theme' => 0]);
-        $request = curl_init($base . '/delivery/v1/' . rawurlencode($space) . '/render?' . $query);
-        $html = '';
-        curl_setopt_array($request, [
-            CURLOPT_HTTPHEADER => ['Authorization: Bearer ' . $token, 'Accept: text/html'],
-            CURLOPT_FOLLOWLOCATION => false, CURLOPT_TIMEOUT => 4, CURLOPT_PROTOCOLS => CURLPROTO_HTTPS | CURLPROTO_HTTP,
-            CURLOPT_WRITEFUNCTION => static function ($handle, $chunk) use (&$html) {
-                if (strlen($html) + strlen($chunk) > 2000000) {
-                    return 0;
-                }
-                $html .= $chunk;
-                return strlen($chunk);
-            },
-        ]);
-        if (!curl_exec($request) || curl_getinfo($request, CURLINFO_RESPONSE_CODE) !== 200
-            || !str_starts_with($html, '<epic-region ') || !str_ends_with(rtrim($html), '</epic-region>')) {
+        try {
+            $html = $delivery->fragment($path, $locale ?: $this->locale(), $preview);
+        } catch (\RuntimeException) {
+            $html = '';
+        }
+        if ($html === '') {
             if (!$preview) {
                 return '';
             }

@@ -32,15 +32,22 @@ pub fn PreviewStage(
     let channels = model.space.with_value(|s| {
         let url = s.preview_url.as_deref()?;
         let origin = epiccms_domain::text::url_origin(url)?;
-        (url.strip_prefix(&origin)?
-            .split('?')
-            .next()?
-            .ends_with("/epiccms/preview")
-            && s.preview_origins.len() > 1)
-            .then(|| (origin, s.preview_origins.clone()))
+        let relative = url.strip_prefix(&origin)?;
+        let (path, query) = relative.split_once('?').unwrap_or((relative, ""));
+        let presta = path.ends_with("/index.php")
+            && ["fc=module", "module=epiccms", "controller=preview"]
+                .iter()
+                .all(|param| query.split('&').any(|value| value == *param));
+        ((presta || path.ends_with("/epiccms/preview")) && s.preview_origins.len() > 1).then(|| {
+            (
+                origin,
+                s.preview_origins.clone(),
+                presta || path.ends_with("/module/epiccms/preview"),
+            )
+        })
     });
     // The preview stage is remounted when a translation loads.
-    let channel = RwSignal::new(channels.as_ref().map(|(origin, allowed)| {
+    let channel = RwSignal::new(channels.as_ref().map(|(origin, allowed, _)| {
         model
             .preview
             .with_value(|link| link.origin.clone())
@@ -254,8 +261,8 @@ pub fn PreviewStage(
                         <button aria-pressed=move || (viewport.get() == k).to_string() on:click=move |_| viewport.set(k.to_string()) data-viewport=k>{l}</button>
                     }).collect::<Vec<_>>()}
                 </div>
-                {channels.map(|(_,origins)|view!{
-                    <select class="input shop-channel" aria-label="Canal de vente" prop:value=move ||channel.get().unwrap_or_default()
+                {channels.map(|(_,origins,presta)|view!{
+                    <select class="input shop-channel" aria-label=if presta {"Boutique"} else {"Canal de vente"} prop:value=move ||channel.get().unwrap_or_default()
                         on:change=move |ev|channel.set(Some(event_target_value(&ev)))>
                         {origins.into_iter().map(|origin|view!{<option value=origin.clone()>{origin.clone()}</option>}).collect::<Vec<_>>()}
                     </select>

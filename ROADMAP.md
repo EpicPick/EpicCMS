@@ -134,6 +134,7 @@ Contenu éditorial dans les boutiques, sans e-commerce dans EpicCMS ([ADR-010](d
 | U8 | Shopware 6.7.2.2 : cache HTTP en production, deux canaux et langues, panne et reprise, contrôle local du ZIP | ✅ |
 | U9 | Recherche de catégories par Epic, propositions de pages, nouveautés, promotions, meilleures ventes, accès depuis les fiches et choix du canal d’aperçu | ✅ |
 | U10 | [PrestaShop 9](docs/integration/prestashop.md) : catalogue, accueil et aperçu avec les cartes du thème ; refonte de Paramètres → Boutique | ✅ |
+| U11 | [PrestaShop 9, module 0.2.0](docs/integration/prestashop.md#fiches-catégories-et-campagnes) : régions des fiches et catégories, pages `/campagnes/` avec SEO, cache de secours, webhook signé, choix de la boutique dans l’aperçu. Recette locale sur 9.0.2 | ✅ |
 
 ## P2 — Intégration frontend
 

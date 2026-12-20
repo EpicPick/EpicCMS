@@ -74,6 +74,11 @@ au site consommateur la responsabilité du rendu HTML. Deux écarts sont nécess
   sur 32 bits écrit sans zéro initial. Le préfixe `ps-` distingue les attributs de
   rendu des identifiants Shopware. Seule la boutique produit les cartes des listes
   dynamiques, y compris lors des mises à jour d’aperçu.
+- Module 0.2.0 : chemins réservés `/prestashop/products/{id}`,
+  `/prestashop/categories/{id}` et `/campagnes/{slug}`. Les campagnes sont servies par
+  un contrôleur du module, sans page CMS PrestaShop. Fragments et index des pages sont
+  mis en cache par génération ; le webhook signé change de génération. Les vignettes ne
+  sont jamais mises en cache.
 
 ## Points à surveiller
 

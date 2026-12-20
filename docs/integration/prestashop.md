@@ -1,8 +1,10 @@
 # PrestaShop 9 et EpicCMS
 
-Le module `integrations/prestashop/epiccms` a été testé sur PrestaShop 9.0.2
-avec le thème Classic. Il fournit la recherche de produits et catégories,
-une région sur l’accueil (`displayHome`) et un aperçu dans l’éditeur.
+Le module `integrations/prestashop/epiccms` (version 0.2.0) a été testé sur
+PrestaShop 9.0.2 avec le thème Classic. Il fournit la recherche de produits et
+catégories, une région sur l’accueil (`displayHome`), des régions sur les fiches
+et les catégories, des pages de campagne avec leur SEO, un cache vidé par webhook
+signé et un aperçu dans l’éditeur.
 
 ![Aperçu de la sélection de saison avec le thème Classic](../recette/captures/41-prestashop-apercu.png)
 
@@ -33,9 +35,53 @@ utilisent les nouveautés, réductions et ventes de PrestaShop. Pour le tri par
 ventes d’une catégorie, le module filtre les 100 premières ventes du catalogue.
 Sans ventes, cette liste reste vide.
 
-Le module n’ajoute pas de synchronisation de pages ni de cache de secours.
-Si Delivery est indisponible, la région d’accueil est omise. Protéger les
-réglages et sauvegardes de la boutique : ils contiennent les clés du module.
+## Fiches, catégories et campagnes
+
+| Chemin publié dans EpicCMS | Affichage dans PrestaShop |
+|---|---|
+| `/prestashop/products/{id}` | sous la fiche du produit `{id}` (`displayFooterProduct`) |
+| `/prestashop/categories/{id}` | sous la liste de la catégorie `{id}` (`displayFooterCategory`) |
+| `/campagnes/{slug}` | page `https://boutique.example/campagnes/{slug}` |
+
+`{id}` est l’identifiant numérique PrestaShop, sans préfixe. Les segments d’un
+`{slug}` utilisent des minuscules, chiffres, `-` ou `_` (par exemple
+`/campagnes/soldes/hiver`). Une page de campagne prend le titre, la description et
+la consigne `noindex` du SEO EpicCMS. Sa balise canonique pointe vers l’URL de la
+boutique. Un chemin non publié renvoie une erreur 404. Les adresses
+`/campagnes/…` exigent les URL simplifiées. Sans elles, utiliser
+`index.php?fc=module&module=epiccms&controller=page&slug=…`.
+
+Le module garde un index des pages publiées par langue. Une fiche sans contenu
+EpicCMS ne déclenche donc aucun appel à Delivery.
+
+## Cache et webhook
+
+Les fragments publiés et l’index des pages sont gardés cinq minutes dans
+`var/cache/<env>/epiccms/`, par boutique, serveur et jeton. Les vignettes de
+produits ne sont jamais mises en cache : prix et stock restent ceux de la requête.
+Si Delivery ne répond pas ou renvoie une erreur 5xx, la dernière version reste
+servie pendant 24 heures au plus. Sans copie, la région est omise.
+
+Pour une mise à jour immédiate, créer dans **Paramètres → Webhooks** un webhook
+vers l’URL indiquée dans la configuration du module :
+`https://boutique.example/index.php?fc=module&module=epiccms&controller=webhook`.
+Choisir les événements `content.published`, `content.unpublished` et
+`content.archived`. Saisir ensuite son secret dans le module. Une requête non
+signée, ou signée depuis plus de cinq minutes, reçoit 401. En multiboutique,
+déclarer un webhook par domaine.
+
+Le module ne crée pas de pages CMS PrestaShop : les campagnes sont servies par
+le contrôleur `page`. Protéger les réglages et sauvegardes de la boutique : ils
+contiennent les clés du module.
+
+## Mise à jour depuis 0.1.0
+
+Importer le nouveau ZIP. PrestaShop exécute `upgrade/upgrade-0.2.0.php`, qui
+inscrit les hooks des fiches, catégories et campagnes. Les réglages sont conservés.
+Le secret du webhook reste à saisir.
+
+En multiboutique, l’aperçu propose un sélecteur **Boutique** lorsque plusieurs
+origines d’aperçu sont autorisées pour l’URL du module.
 
 ### Contrôle sur une boutique de démonstration
 
@@ -43,3 +89,5 @@ Avec des produits actifs et une région publiée contenant des cartes, définir
 `PRESTA_URL` (sans barre finale) et `EPIC_CATALOG_KEY` dans l’environnement,
 puis lancer `node integrations/prestashop/test.mjs`. Le test vérifie le refus
 sans clé, les recherches, les cartes, la limite de requête et la région publique.
+`php integrations/prestashop/tests/run.php` vérifie la signature des webhooks
+sans PrestaShop. La CI l’exécute.
