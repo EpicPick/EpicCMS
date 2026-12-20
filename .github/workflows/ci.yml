@@ -29,13 +29,30 @@ jobs:
       - run: cargo test --workspace
       - run: cargo build --release -p epiccms-api
       - run: cargo install cargo-deny --locked && cargo deny check
+      - uses: actions/setup-node@v5
+        with: { node-version: 24 }
       - run: npm ci && npm run build:bridge
+      - run: node --test tests/recette/ia2.test.mjs examples/storyblok-migration/adapter.test.mjs
+      - name: Build the four framework examples used by Playwright
+        env:
+          NEXT_TELEMETRY_DISABLED: "1"
+          ASTRO_TELEMETRY_DISABLED: "1"
+        run: |
+          for site in next nuxt astro; do
+            npm ci --prefix "examples/$site"
+            npm run build --prefix "examples/$site"
+          done
+          docker run --rm -v "$PWD/examples/symfony:/app" -w /app composer:2 composer install --no-interaction --no-scripts
       - run: cargo install trunk --locked && cd crates/admin && trunk build --release
       - run: npx playwright install --with-deps chromium
       - name: Run browser acceptance suite
         env:
           EPICCMS_RATE_LOGIN: 120
           EPICCMS_STORAGE: filesystem
+          EPICCMS_ASSISTANT: simulated
+          EPICCMS_TEST_THEME: "1"
+          # The Symfony container connects through the Docker host gateway.
+          EPICCMS_BIND: 0.0.0.0:8080
         run: |
           export EPICCMS_SECRET_KEY="$(openssl rand -hex 32)"
           target/release/epiccms seed-demo
