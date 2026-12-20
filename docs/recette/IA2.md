@@ -2,7 +2,9 @@
 
 **Recette incomplète au 20 décembre 2026.** Sur le plan conservé du premier essai
 Maison Ferrand, les 4 pages de `plan.preview` passent les 15 contrôles de la
-proposition. Ce contrôle hors ligne ne couvre ni les retouches ni la duplication.
+proposition. La relecture des 4 brouillons via l’API confirme les 15 contrôles et
+ne détecte aucun des trois marqueurs du modèle. Ces vérifications du premier
+essai ne couvrent ni les retouches ni la duplication.
 La nouvelle exécution a reçu HTTP 503 « Quota Claude Code atteint » dès le premier
 brief. Aucun temps ni nombre de corrections validé pour le parcours complet.
 
