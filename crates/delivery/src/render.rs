@@ -496,6 +496,9 @@ pub const LABELS: &[(&str, &str)] = &[
     ("products", "Produits"),
     ("product_item", "Produit"),
     ("category_products", "Produits d’une catégorie"),
+    ("new_products", "Nouveautés"),
+    ("sale_products", "Promotions"),
+    ("best_sellers", "Meilleures ventes"),
 ];
 
 // ---------------------------------------------------------------- blocks
@@ -510,6 +513,25 @@ struct Ctx {
 
 fn items(f: &Value, refs: &Value) -> Vec<Node> {
     blocks(get(f, "items"), refs, &Ctx::default())
+}
+
+fn shop_id(reference: &Value) -> Option<String> {
+    let id = get(reference, "id").as_str()?;
+    if get(reference, "provider") == "prestashop" {
+        epiccms_domain::document::valid_prestashop_id(id).then(|| format!("ps-{id}"))
+    } else {
+        epiccms_domain::document::valid_product_id(id).then(|| id.to_owned())
+    }
+}
+
+fn shop_link(id: &str, kind: &str) -> String {
+    if let Some(number) = id.strip_prefix("ps-") {
+        format!("/index.php?controller={kind}&id_{kind}={number}")
+    } else if kind == "product" {
+        format!("/detail/{id}")
+    } else {
+        format!("/navigation/{id}")
+    }
 }
 
 fn render(component: &str, f: &Value, refs: &Value, ctx: &Ctx) -> Option<Node> {
@@ -1063,16 +1085,11 @@ fn render(component: &str, f: &Value, refs: &Value, ctx: &Ctx) -> Option<Node> {
             .c(h("ul").s("class", "link-list").c(items(f, refs))),
         "product_item" => {
             let product = get(f, "product");
-            let id = get(product, "id")
-                .as_str()
-                .filter(|s| {
-                    s.len() == 32 && s.bytes().all(|b| matches!(b, b'0'..=b'9' | b'a'..=b'f'))
-                })
-                .map(str::to_string);
+            let id = shop_id(product);
             let fallback = id.as_ref().map(|id| {
                 h("a")
                     .s("class", "product-link")
-                    .s("href", &format!("/detail/{id}"))
+                    .s("href", &shop_link(id, "product"))
                     .t(or(get(product, "label"), "Voir le produit"))
                     .done()
             });
@@ -1093,23 +1110,36 @@ fn render(component: &str, f: &Value, refs: &Value, ctx: &Ctx) -> Option<Node> {
                     &format!("grid cols-{}", or(get(f, "columns"), "4")),
                 )
                 .c(items(f, refs))),
-        "category_products" => {
+        "category_products" | "new_products" | "sale_products" | "best_sellers" => {
             let category = get(f, "category");
-            let id = get(category, "id")
-                .as_str()
-                .filter(|s| {
-                    s.len() == 32 && s.bytes().all(|b| matches!(b, b'0'..=b'9' | b'a'..=b'f'))
-                })
-                .map(str::to_string);
+            let id = shop_id(category);
             let limit = get(f, "limit")
                 .as_f64()
                 .filter(|l| l.fract() == 0.0 && (1.0..=24.0).contains(l))
                 .map(|l| l as i64)
                 .unwrap_or(8);
+            if component != "category_products" {
+                let order = match component {
+                    "new_products" => "newest",
+                    "sale_products" => "sale",
+                    _ => "topseller",
+                };
+                return Some(
+                    h("section")
+                        .s("class", "section")
+                        .c(heading(f, "h2"))
+                        .c(h("div")
+                            .s("class", "category-products")
+                            .s("data-epic-collection", order)
+                            .s("data-epic-limit", &limit.to_string())
+                            .c(h("slot").s("name", &format!("category-{}", ctx.id))))
+                        .done(),
+                );
+            }
             let fallback = id.as_ref().map(|id| {
                 h("a")
                     .s("class", "product-link")
-                    .s("href", &format!("/navigation/{id}"))
+                    .s("href", &shop_link(id, "category"))
                     .t(or(get(category, "label"), "Voir la catégorie"))
                     .done()
             });

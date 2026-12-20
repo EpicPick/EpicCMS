@@ -46,14 +46,17 @@ final class PreviewController extends StorefrontController
         $products = $categories = [];
         foreach ($items as $slot => $item) {
             $id = $item['id'] ?? null;
-            if (!is_string($id) || !preg_match('/^[0-9a-f]{32}$/D', $id)
+            $collection = $item['collection'] ?? null;
+            $dynamic = $id === null && str_starts_with((string) $slot, 'category-')
+                && in_array($collection, ['newest', 'sale', 'topseller'], true);
+            if ((!$dynamic && (!is_string($id) || !preg_match('/^[0-9a-f]{32}$/D', $id)))
                 || !preg_match('/^(product|category)-[A-Za-z0-9-]{1,64}$/D', (string) $slot)) {
                 return new JsonResponse([], 400);
             }
             if (str_starts_with($slot, 'product-')) {
                 $products[$slot] = $id;
             } elseif (count($categories) < 4) {
-                $categories[$slot] = [$id, max(1, min(24, (int) ($item['limit'] ?? 8))), $item['order'] ?? null];
+                $categories[$slot] = [$id, max(1, min(24, (int) ($item['limit'] ?? 8))), $dynamic ? $collection : ($item['order'] ?? null)];
             } else {
                 return new JsonResponse([], 400);
             }

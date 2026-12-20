@@ -22,6 +22,7 @@ export const LABELS = {
   faq: 'FAQ', faq_item: 'Question', tabs: 'Onglets', tab_item: 'Onglet', accordion: 'Accordéon', accordion_item: 'Panneau',
   table: 'Tableau', divider: 'Séparateur', breadcrumb: "Fil d'Ariane", toc: 'Sommaire', link_list: 'Liste de liens', link_item: 'Lien',
   products: 'Produits', product_item: 'Produit', category_products: 'Produits d’une catégorie',
+  new_products: 'Nouveautés', sale_products: 'Promotions', best_sellers: 'Meilleures ventes',
 };
 
 export function safeHref(href) {
@@ -205,20 +206,41 @@ export const renderers = {
   // ---------------------------------------------------------------- commerce (ADR-010)
   // The shop plugin fills the slot with its own product box; the link is the fallback.
   product_item: (f, refs, ctx) => {
-    const id = /^[0-9a-f]{32}$/.test(f.product?.id || '') ? f.product.id : null;
+    const id = shopId(f.product);
     return h('article', { class: 'product', 'data-epic-product': id },
-      h('slot', { name: `product-${ctx?.id || ''}` }, id ? h('a', { class: 'product-link', href: `/detail/${id}` }, f.product.label || 'Voir le produit') : null));
+      h('slot', { name: `product-${ctx?.id || ''}` }, id ? h('a', { class: 'product-link', href: shopLink(id, 'product') }, f.product.label || 'Voir le produit') : null));
   },
   products: (f, refs) => h('section', { class: 'section' }, heading(f), field('intro', 'p', f.intro, { class: 'lead' }), h('div', { class: `grid cols-${f.columns || '4'}` }, blocks(f.items, refs))),
   // The shop fills the slot with its own listing (limit and order are hints for it).
   category_products: (f, refs, ctx) => {
-    const id = /^[0-9a-f]{32}$/.test(f.category?.id || '') ? f.category.id : null;
+    const id = shopId(f.category);
     const limit = Number.isInteger(f.limit) && f.limit >= 1 && f.limit <= 24 ? f.limit : 8;
     return h('section', { class: 'section' }, heading(f), field('intro', 'p', f.intro, { class: 'lead' }),
       h('div', { class: 'category-products', 'data-epic-category': id, 'data-epic-limit': id ? String(limit) : null, 'data-epic-order': id ? (f.order || 'topseller') : null },
-        h('slot', { name: `category-${ctx?.id || ''}` }, id ? h('a', { class: 'product-link', href: `/navigation/${id}` }, f.category.label || 'Voir la catégorie') : null)));
+        h('slot', { name: `category-${ctx?.id || ''}` }, id ? h('a', { class: 'product-link', href: shopLink(id, 'category') }, f.category.label || 'Voir la catégorie') : null)));
   },
+  new_products: collection('newest'),
+  sale_products: collection('sale'),
+  best_sellers: collection('topseller'),
 };
+
+function shopId(ref) {
+  if (typeof ref?.id !== 'string') return null;
+  if (ref.provider === 'prestashop') return /^[1-9]\d{0,9}$/.test(ref.id) && Number(ref.id) <= 4294967295 ? `ps-${ref.id}` : null;
+  return /^[0-9a-f]{32}$/.test(ref.id) ? ref.id : null;
+}
+
+function shopLink(id, kind) {
+  if (id.startsWith('ps-')) return `/index.php?controller=${kind}&id_${kind}=${id.slice(3)}`;
+  return kind === 'product' ? `/detail/${id}` : `/navigation/${id}`;
+}
+
+function collection(order) {
+  return (f, refs, ctx) => h('section', { class: 'section' }, heading(f),
+    h('div', { class: 'category-products', 'data-epic-collection': order,
+      'data-epic-limit': Number.isInteger(f.limit) && f.limit >= 1 && f.limit <= 24 ? String(f.limit) : '8' },
+      h('slot', { name: `category-${ctx?.id || ''}` })));
+}
 
 /** Renders a list of blocks. `ctx` is passed to the renderers (tabs group, table of contents). */
 export function blocks(list = [], refs = {}, ctx = {}) {

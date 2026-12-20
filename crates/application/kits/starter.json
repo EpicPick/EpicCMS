@@ -40,7 +40,10 @@
   "toc",
   "link_list",
   "products",
-  "category_products"
+  "category_products",
+  "new_products",
+  "sale_products",
+  "best_sellers"
  ],
  "components": [
   {
@@ -685,6 +688,36 @@
      }
     ],
     "previewField": "heading"
+   }
+  },
+  {
+   "category": "Conversion", "icon": "grid", "tags": ["produits", "nouveautés", "boutique"],
+   "schema": {
+    "key": "new_products", "kind": "nested", "name": "Nouveautés",
+    "fields": [
+     {"key":"heading","type":"text","label":"Titre de section","maxLength":120,"default":"Nouveautés"},
+     {"key":"limit","type":"integer","label":"Nombre de produits","min":1,"max":24,"default":8}
+    ], "previewField":"heading"
+   }
+  },
+  {
+   "category": "Conversion", "icon": "grid", "tags": ["produits", "promotions", "boutique"],
+   "schema": {
+    "key": "sale_products", "kind": "nested", "name": "Promotions",
+    "fields": [
+     {"key":"heading","type":"text","label":"Titre de section","maxLength":120,"default":"Promotions"},
+     {"key":"limit","type":"integer","label":"Nombre de produits","min":1,"max":24,"default":8}
+    ], "previewField":"heading"
+   }
+  },
+  {
+   "category": "Conversion", "icon": "grid", "tags": ["produits", "ventes", "boutique"],
+   "schema": {
+    "key": "best_sellers", "kind": "nested", "name": "Meilleures ventes",
+    "fields": [
+     {"key":"heading","type":"text","label":"Titre de section","maxLength":120,"default":"Meilleures ventes"},
+     {"key":"limit","type":"integer","label":"Nombre de produits","min":1,"max":24,"default":8}
+    ], "previewField":"heading"
    }
   },
   {
@@ -2212,7 +2245,7 @@
        "toc",
        "link_list",
        "products",
-       "category_products"
+       "category_products", "new_products", "sale_products", "best_sellers"
       ]
      },
      {
@@ -2318,7 +2351,7 @@
        "toc",
        "link_list",
        "products",
-       "category_products"
+       "category_products", "new_products", "sale_products", "best_sellers"
       ]
      }
     ],

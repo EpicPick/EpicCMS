@@ -56,9 +56,9 @@ async function refreshBoxes(region, wrapper, signal) {
   const url = new URL(path, location.href);
   if (url.origin !== location.origin) return;
   const items = [];
-  for (const slot of wrapper.querySelectorAll('[data-epic-product] > slot, [data-epic-category] > slot')) {
-    const { epicProduct, epicCategory, epicLimit, epicOrder } = slot.parentElement.dataset;
-    items.push([slot.name, { id: epicProduct || epicCategory, limit: epicLimit, order: epicOrder }]);
+  for (const slot of wrapper.querySelectorAll('[data-epic-product] > slot, [data-epic-category] > slot, [data-epic-collection] > slot')) {
+    const { epicProduct, epicCategory, epicCollection, epicLimit, epicOrder } = slot.parentElement.dataset;
+    items.push([slot.name, { id: epicProduct || epicCategory, limit: epicLimit, order: epicOrder, collection: epicCollection }]);
   }
   region.querySelectorAll(':scope > .epic-product-box').forEach((box) => box.remove());
   for (let i = 0; i < items.length; i += 4) {

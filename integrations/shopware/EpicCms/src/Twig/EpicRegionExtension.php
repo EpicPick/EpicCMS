@@ -10,6 +10,7 @@ use Shopware\Core\Framework\Adapter\Cache\Event\AddCacheTagEvent;
 use Symfony\Contracts\EventDispatcher\EventDispatcherInterface;
 use Shopware\Core\Content\Product\SalesChannel\ProductAvailableFilter;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\EqualsFilter;
+use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\RangeFilter;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Grouping\FieldGrouping;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Sorting\FieldSorting;
 use Shopware\Core\PlatformRequest;
@@ -134,18 +135,28 @@ final class EpicRegionExtension extends AbstractExtension
         foreach ($categories as $slot => [$id, $limit, $order]) {
             [$field, $direction] = match ($order) {
                 'newest' => ['createdAt', 'DESC'],
+                'sale' => ['cheapestPrice.percentage', 'DESC'],
                 'price-asc' => ['cheapestPrice', 'ASC'],
                 'price-desc' => ['cheapestPrice', 'DESC'],
                 'name-asc' => ['name', 'ASC'],
                 default => ['sales', 'DESC'],
             };
             $criteria = (new Criteria())->setLimit($limit);
-            $criteria->addFilter(new ProductAvailableFilter($context->getSalesChannelId()), new EqualsFilter('categoriesRo.id', $id));
+            $criteria->addFilter(new ProductAvailableFilter($context->getSalesChannelId()));
+            if ($id !== null) {
+                $criteria->addFilter(new EqualsFilter('categoriesRo.id', $id));
+            }
+            if ($order === 'sale') {
+                $criteria->addFilter(new RangeFilter('cheapestPrice.percentage', [RangeFilter::GT => 0]));
+            }
             $criteria->addGroupField(new FieldGrouping('displayGroup'));
             $criteria->addSorting(new FieldSorting($field, $direction), new FieldSorting('id'));
             $criteria->addAssociation('cover.media')->addAssociation('options.group');
             $cards = '';
             foreach ($this->products->search($criteria, $context)->getEntities() as $product) {
+                if ($order === 'sale' && !$product->getCalculatedPrice()->getListPrice()?->getPercentage()) {
+                    continue;
+                }
                 $cards .= '<div class="col">' . $twig->render('@EpicCms/storefront/epic-region/product.html.twig', compact('product', 'context')) . '</div>';
             }
             if ($cards !== '') {

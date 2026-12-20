@@ -102,6 +102,11 @@ const everything = [
   b('category_products', { category: { provider: 'shopware', id: 'a515ae260223466f8e37471d279e6406' }, limit: 99 }),
   b('category_products', { category: { provider: 'shopware', id: 'nope' } }),
   b('category_products', {}),
+  b('new_products', { heading: 'Nouveautés', limit: 3 }),
+  b('best_sellers', { limit: 99 }),
+  b('sale_products', {}),
+  b('category_products', { category: { provider: 'prestashop', id: '18' } }),
+  b('products', {}, [b('product_item', { product: { provider: 'prestashop', id: '7', label: 'Bol' } })]),
   b('does_not_exist', { title: 'x' }),
 ];
 

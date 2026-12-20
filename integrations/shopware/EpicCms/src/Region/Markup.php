@@ -26,13 +26,17 @@ final class Markup
         return $slots;
     }
 
-    /** @return array<string,array{string,int,string}> */
+    /** @return array<string,array{?string,int,string}> */
     public static function categorySlots(string $html): array
     {
         preg_match_all('/<div class="category-products" data-epic-category="([0-9a-f]{32})" data-epic-limit="([0-9]{1,2})" data-epic-order="([a-z-]+)"><slot name="(category-[A-Za-z0-9-]{1,64})">/', $html, $matches, PREG_SET_ORDER);
         $slots = [];
         foreach ($matches as [, $id, $limit, $order, $slot]) {
             $slots[$slot] = [$id, max(1, min(24, (int) $limit)), $order];
+        }
+        preg_match_all('/<div class="category-products" data-epic-collection="(newest|sale|topseller)" data-epic-limit="([0-9]{1,2})"><slot name="(category-[A-Za-z0-9-]{1,64})">/', $html, $matches, PREG_SET_ORDER);
+        foreach ($matches as [, $collection, $limit, $slot]) {
+            $slots[$slot] = [null, max(1, min(24, (int) $limit)), $collection];
         }
 
         return $slots;

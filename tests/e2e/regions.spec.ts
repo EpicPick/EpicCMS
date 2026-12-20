@@ -72,7 +72,7 @@ test('L’aperçu redessine la région du brouillon et sélectionne ses blocs', 
   await page.route(`${SHOP}/epiccms/boxes`, (route) => {
     const items = route.request().postDataJSON();
     return route.fulfill({ json: Object.fromEntries(Object.entries(items).map(([key, item]: [string, any]) =>
-      [key, `<div class="product-box">${item.order || item.id}</div>`])) });
+      [key, `<div class="product-box">${item.collection || item.order || item.id}</div>`])) });
   });
   await page.route(`${CMS}/preview/v1/**`, (route) => route.fulfill({
     contentType: 'application/json', headers: { 'access-control-allow-origin': SHOP },
@@ -110,4 +110,11 @@ test('L’aperçu redessine la région du brouillon et sélectionne ses blocs', 
   await frame.locator('epic-region .cards .card').click();
   await expect.poll(() => page.evaluate(() => (window as any).messages.find((m: any) => m.type === 'block_selected')?.payload.blockId))
     .toBe('0190aaaa-0000-7000-8000-000000000002');
+  await page.evaluate(() => (window as any).update({ fields: { body: [
+    { id: 'new', component: 'new_products', fields: {} },
+    { id: 'sale', component: 'sale_products', fields: {} },
+    { id: 'best', component: 'best_sellers', fields: {} },
+    { id: 'presta', component: 'product_item', fields: { product: { provider: 'prestashop', id: '42' } } },
+  ] } }));
+  await expect(cards).toHaveText(['newest', 'sale', 'topseller', 'ps-42']);
 });
