@@ -21,7 +21,7 @@ use epiccms_domain::diff::diff_documents;
 use epiccms_domain::document::default_fields;
 use epiccms_domain::ops::{self, LatestSchemas, NewBlock, Operation};
 use epiccms_domain::schema::{ComponentSchema, FieldKind};
-use epiccms_domain::text::normalize_path;
+use epiccms_domain::text::{normalize_path, slugify};
 use epiccms_domain::{Document, ValidationIssue};
 use epiccms_persistence::contents as repo;
 use epiccms_shared_contracts::*;
@@ -208,6 +208,8 @@ struct Session {
     expires_at: DateTime<Utc>,
     /// Live stream of the admin that sent the request, if it opened one.
     stream: Option<Uuid>,
+    /// Pages of a page plan as they will look once applied (keyed by page key).
+    preview: Option<SitePreview>,
 }
 
 /// In-memory store of chat sessions and their staged plans.
@@ -254,6 +256,7 @@ impl Sessions {
                 site: None,
                 expires_at: now + Duration::minutes(PLAN_TTL_MINUTES),
                 stream: None,
+                preview: None,
             },
         );
         (id, token)
@@ -350,6 +353,7 @@ impl Sessions {
         }
         Some(AssistantPlanDto {
             site: s.site.clone(),
+            preview: s.preview.clone(),
             id,
             actions: s.plan.iter().map(Staged::describe).collect(),
             expires_at: s.expires_at,
@@ -601,6 +605,57 @@ pub(crate) fn build_document(
     Ok((doc, blocks))
 }
 
+/// The space's theme, when it applies to its website (see `site::theme_applies`).
+async fn space_theme(app: &App, access: &SpaceAccess, locale: &str) -> Option<Value> {
+    let (id, _) = repo::active_path(&app.db, access.id(), locale, site::THEME_PATH)
+        .await
+        .ok()??;
+    let theme = contents::get(app, access, id, Some(locale)).await.ok()?;
+    site::theme_applies(&access.space, theme.document.schema_version)
+        .then(|| json!(theme.document.fields))
+}
+
+/// Records how a page of a page plan will look once applied, and shows it live.
+/// `key` identifies the page in the plan (its path, plus the locale of a translation).
+async fn preview_page(
+    app: &App,
+    access: &SpaceAccess,
+    session: Uuid,
+    key: String,
+    name: String,
+    locale: &str,
+    doc: &Document,
+) {
+    let theme = space_theme(app, access, locale).await;
+    let preview = {
+        let mut map = app.agent.lock();
+        let Some(s) = map.get_mut(&session) else {
+            return;
+        };
+        let p = s.preview.get_or_insert_with(|| SitePreview {
+            name: access.space.name.clone(),
+            tagline: String::new(),
+            email: None,
+            locale: locale.to_string(),
+            pages: vec![],
+            theme: None,
+        });
+        p.theme = theme;
+        let sample = PageSample {
+            key: key.clone(),
+            name,
+            fields: json!(doc.fields),
+        };
+        match p.pages.iter_mut().find(|x| x.key == key) {
+            Some(x) => *x = sample,
+            None => p.pages.push(sample),
+        }
+        p.clone()
+    };
+    app.agent
+        .emit(session, json!({"type":"site","site":preview,"pages":true}));
+}
+
 /// Stages a new page built from existing (or staged) components.
 pub async fn stage_page(app: &App, session: Uuid, input: PageInput) -> AppResult<Value> {
     let (_, access) = session_access(app, session).await?;
@@ -659,6 +714,10 @@ pub async fn stage_page(app: &App, session: Uuid, input: PageInput) -> AppResult
         blocks = crate::templates::sections(&reg, &doc);
     }
     let warnings = check_document(app, &access, &reg, &doc).await?;
+    let key = path
+        .clone()
+        .unwrap_or_else(|| format!("/{}", slugify(&name)));
+    preview_page(app, &access, session, key, name.clone(), &locale, &doc).await;
     let index = app.agent.push(
         session,
         Staged::Page {
@@ -780,6 +839,16 @@ pub async fn stage_changes(app: &App, session: Uuid, input: ChangesInput) -> App
     let (next, _) = ops::apply(&current, &all_ops, &reg).map_err(op_error)?;
     let warnings = check_document(app, &access, &reg, &next).await?;
     let summary = diff_documents(&current, &next).summary();
+    preview_page(
+        app,
+        &access,
+        session,
+        loc.path.clone(),
+        item.name.clone(),
+        &locale,
+        &next,
+    )
+    .await;
     let index = app.agent.push(
         session,
         Staged::Changes {
@@ -866,6 +935,16 @@ pub async fn stage_translation(
     let (current, _) = ops::apply(&saved, &pending, &reg).map_err(op_error)?;
     let (next, _) = ops::apply(&current, &operations, &reg).map_err(op_error)?;
     let warnings = check_document(app, &access, &reg, &next).await?;
+    preview_page(
+        app,
+        &access,
+        session,
+        format!("{}?{target}", src.path),
+        format!("{} ({target})", item.name),
+        &target,
+        &next,
+    )
+    .await;
     let index = app.agent.push(
         session,
         Staged::Translation {
@@ -1068,7 +1147,7 @@ pub async fn chat(
         "\nThe connected website keeps its own design and does not read site_theme: omit `theme` in propose_site and say the site's own styles will apply."
     });
     if review::available(app) {
-        context_line.push_str("\nYou can SEE your work: after propose_site, call review_proposal for the home page on desktop and mobile and for each other page on desktop. Look for unreadable text or contrast, empty or cramped areas, repeated sections, pages that do not belong to the same site, and fix them with one more propose_site before answering. Before changing an existing page, look at it with review_page. Mention briefly what you checked.");
+        context_line.push_str("\nYou can SEE your work: after propose_site, call review_proposal for the home page on desktop and mobile and for each other page on desktop. Look for unreadable text or contrast, empty or cramped areas, repeated sections, pages that do not belong to the same site, and fix them with one more propose_site before answering. Before changing an existing page, look at it with review_page; after propose_page, propose_changes or propose_translation, look at the result with review_proposal (desktop, plus mobile for a new page) and fix it before answering. Mention briefly what you checked.");
     }
     let previous = if let Some(id) = req.previous_site {
         own_session(app, actor, access, id)?;

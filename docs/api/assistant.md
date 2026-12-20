@@ -96,6 +96,11 @@ Chromium) et `EPICCMS_REVIEW_BROWSER` renseigné, Epic voit ses pages :
   autres pages sur ordinateur, corrige ce qui est illisible, vide, répétitif ou
   incohérent, puis indique ce qu’il a vérifié. Si un site branché garde son propre
   design, la capture ne montre que le contenu et l’ordre des sections.
+- Pour une **page seule**, une **modification** ou une **traduction**, Epic regarde aussi
+  le résultat avant de répondre : `review_proposal` accepte le chemin de la page (et
+  `?langue` pour une traduction, par exemple `/services?en-GB`). Le plan contient cet
+  aperçu (`preview`), et l’onglet **Aperçu** du panneau affiche la page telle qu’elle
+  sera après application.
 - **`review_page`** capture un brouillon existant **tel que le vrai site l’affiche** :
   Epic ouvre l’URL d’aperçu de l’espace et pilote le site comme l’éditeur (session
   d’aperçu, jeton court envoyé par `postMessage`). Sans site branché, la page est

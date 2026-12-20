@@ -146,11 +146,25 @@ pub fn Epic(#[prop(into)] slug: Signal<String>) -> impl IntoView {
     let dragging = RwSignal::new(false);
     let panel_ref = NodeRef::<leptos::html::Aside>::new();
     let source = StoredValue::new_local(None::<LiveSource>);
+    // a pending page plan (new page, changes, translation) shown as it will look
+    let page_preview = Memo::new(move |_| {
+        messages.with(|rows| {
+            rows.iter().rev().find_map(|m| {
+                let plan = m.plan.as_ref()?;
+                (m.state == PlanState::Pending && plan.site.is_none())
+                    .then(|| plan.preview.as_ref())
+                    .flatten()
+                    .map(|p| serde_json::to_string(p).unwrap_or_default())
+            })
+        })
+    });
     let stage_site = Memo::new(move |_| {
         if busy.get() && live_site.with(Option::is_some) {
             live_site.get()
         } else {
-            site.get().map(|(_, data, _)| data)
+            site.get()
+                .map(|(_, data, _)| data)
+                .or_else(|| page_preview.get())
         }
     });
     let studio = Signal::derive(move || {
@@ -471,7 +485,7 @@ pub fn Epic(#[prop(into)] slug: Signal<String>) -> impl IntoView {
                         <section class="epic-stage" aria-label="Ce que fait Epic" data-testid="epic-stage">
                             <div class="epic-stage-tabs" role="tablist">
                                 <button role="tab" class="epic-tab" aria-selected=move || (tab.get() == "site").to_string()
-                                    on:click=move |_| { follow.set_value(false); tab.set("site"); }>"Site"</button>
+                                    on:click=move |_| { follow.set_value(false); tab.set("site"); }>"Aperçu"</button>
                                 <button role="tab" class="epic-tab" data-testid="epic-tab-shots" aria-selected=move || (tab.get() == "shots").to_string()
                                     on:click=move |_| { follow.set_value(false); tab.set("shots"); }>
                                     {move || format!("Ce qu’Epic regarde ({})", shots.with(Vec::len))}</button>
@@ -509,7 +523,7 @@ pub fn Epic(#[prop(into)] slug: Signal<String>) -> impl IntoView {
                             } else {
                                 match stage_site.get() {
                                     Some(data) => view! { <epic-site-preview data-site=data></epic-site-preview> }.into_any(),
-                                    None => view! { <p class="epic-stage-empty">"Le site s’affichera ici dès qu’Epic le propose, et se mettra à jour à chaque correction."</p> }.into_any(),
+                                    None => view! { <p class="epic-stage-empty">"Le site ou la page s’affichera ici dès qu’Epic les propose, et se mettra à jour à chaque correction."</p> }.into_any(),
                                 }
                             }}
                         </section>

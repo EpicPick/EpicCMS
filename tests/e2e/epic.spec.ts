@@ -51,7 +51,7 @@ test('Epic : valider un site dans un espace vide', async ({page}) => {
   const panel = page.getByTestId('epic-panel');
   await page.getByTestId('epic-wide').click();
   await expect(panel).toHaveClass(/epic-wide/);
-  await expect(page.getByTestId('epic-stage')).toContainText('Le site s’affichera ici');
+  await expect(page.getByTestId('epic-stage')).toContainText('Le site ou la page s’affichera ici');
   await page.reload();
   await page.getByTestId('epic-launcher').click();
   await expect(panel).toHaveClass(/epic-wide/);

@@ -173,14 +173,25 @@ pub async fn proposal(
     let site = {
         let map = app.agent.lock();
         map.get(&session)
-            .and_then(|s| s.site.clone())
-            .ok_or_else(|| AppError::bad("no site proposal is staged: call propose_site first"))?
+            .and_then(|s| s.site.clone().or_else(|| s.preview.clone()))
+            .ok_or_else(|| {
+                AppError::bad("nothing is staged yet: propose a site, a page or changes first")
+            })?
     };
     let page = site
         .pages
         .iter()
         .position(|p| p.key == path)
-        .ok_or_else(|| AppError::bad(format!("{path} is not a page of the proposal")))?;
+        .ok_or_else(|| {
+            AppError::bad(format!(
+                "{path} is not in the proposal; staged pages: {}",
+                site.pages
+                    .iter()
+                    .map(|p| p.key.as_str())
+                    .collect::<Vec<_>>()
+                    .join(", ")
+            ))
+        })?;
     let faithful = site.theme.is_some() || access.space.preview_url.is_none();
     let png = shoot(
         app,

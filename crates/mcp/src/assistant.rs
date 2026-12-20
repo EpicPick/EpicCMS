@@ -198,11 +198,11 @@ fn site_schema() -> Value {
 const TOOLS: &[Def] = &[
     Def {
         name: "review_proposal",
-        description: "Look at one page of the staged site proposal: returns a screenshot. Check readability, contrast, rhythm, repetition and coherence between pages, on desktop and mobile, then fix with propose_site.",
+        description: "Look at one page of what you staged (a site, a new page, changes or a translation) as it will look once applied: returns a screenshot. path is the page path; a translation adds ?locale (e.g. /services?en-GB). Check readability, contrast, rhythm, repetition and coherence, on desktop and mobile, then fix with the same propose tool.",
         read_only: true,
         schema: || {
             obj(
-                json!({"path":{"type":"string","description":"Page path of the proposal, e.g. /"},
+                json!({"path":{"type":"string","description":"Page key from the proposal, e.g. / or /services?en-GB"},
                     "viewport":{"type":"string","enum":["desktop","mobile"]}}),
                 &["path"],
             )

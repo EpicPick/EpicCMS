@@ -485,7 +485,7 @@ async fn visual_review_tools_fail_cleanly(pool: sqlx::PgPool) {
             && log[1].2["message"]
                 .as_str()
                 .unwrap()
-                .contains("propose_site"),
+                .contains("nothing is staged"),
         "{:?}",
         log[1]
     );
@@ -677,6 +677,11 @@ async fn plans_are_staged_then_applied(pool: sqlx::PgPool) {
     assert_eq!(plan["actions"].as_array().unwrap().len(), 1);
     assert_eq!(plan["actions"][0]["kind"], "create_page");
     assert_eq!(plan["actions"][0]["details"][1], "Bloc : Hero");
+    assert_eq!(plan["preview"]["pages"][0]["key"], "/services");
+    assert_eq!(
+        plan["preview"]["pages"][0]["fields"]["body"][0]["fields"]["title"],
+        "Le bois, travaillé à la main"
+    );
     {
         let log = scripted.log.lock().unwrap();
         assert!(
@@ -752,6 +757,21 @@ async fn plans_are_staged_then_applied(pool: sqlx::PgPool) {
     assert_eq!(actions[0]["kind"], "update_content");
     assert_eq!(actions[1]["kind"], "create_translation");
     let plan_id = r["plan"]["id"].as_str().unwrap().to_string();
+    // The plan shows both pages as they will look once applied.
+    let pages = r["plan"]["preview"]["pages"].as_array().unwrap().clone();
+    assert!(r["plan"]["site"].is_null());
+    let keys: Vec<&str> = pages.iter().map(|p| p["key"].as_str().unwrap()).collect();
+    assert_eq!(keys, ["/services", "/services?en-GB"], "{pages:?}");
+    assert_eq!(
+        pages[0]["fields"]["body"][0]["fields"]["title"],
+        "Le bois, à Lyon"
+    );
+    assert_eq!(pages[0]["fields"]["body"].as_array().unwrap().len(), 3);
+    assert_eq!(
+        pages[1]["fields"]["body"][0]["fields"]["title"],
+        "Handcrafted wood"
+    );
+    assert_eq!(pages[1]["fields"]["body"][2]["fields"]["heading"], "Added");
     // Discarding writes nothing.
     let discard = format!("/api/v1/spaces/alpha/assistant/plans/{plan_id}");
     assert_eq!(

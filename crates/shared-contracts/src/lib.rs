@@ -722,6 +722,9 @@ pub struct AssistantPlanAction {
 pub struct AssistantPlanDto {
     #[serde(default)]
     pub site: Option<SitePreview>,
+    /// Pages created or changed by a page plan, as they will look once applied.
+    #[serde(default)]
+    pub preview: Option<SitePreview>,
     pub id: Uuid,
     pub actions: Vec<AssistantPlanAction>,
     pub expires_at: DateTime<Utc>,
