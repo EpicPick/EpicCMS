@@ -77,6 +77,28 @@ final class Settings
         return $storefront;
     }
 
+    /** Creates and updates Shopware landing pages from published EpicCMS pages. */
+    public function syncPages(?string $salesChannelId): bool
+    {
+        return (bool) $this->config->get(self::PREFIX . 'syncPages', $salesChannelId);
+    }
+
+    /** Only EpicCMS paths under this prefix become landing pages (default: all). */
+    public function syncPrefix(?string $salesChannelId): string
+    {
+        $prefix = trim((string) $this->config->get(self::PREFIX . 'syncPrefix', $salesChannelId));
+
+        return $prefix === '' ? '/' : '/' . trim($prefix, '/') . ($prefix === '/' ? '' : '/');
+    }
+
+    /** EpicCMS content type synchronised as landing pages. */
+    public function syncType(?string $salesChannelId): string
+    {
+        $type = trim((string) $this->config->get(self::PREFIX . 'syncType', $salesChannelId));
+
+        return preg_match('/^[a-z][a-z0-9_]{0,63}$/', $type) ? $type : 'page';
+    }
+
     public function configured(?string $salesChannelId): bool
     {
         return $this->cmsUrl($salesChannelId) !== '' && $this->space($salesChannelId) !== ''

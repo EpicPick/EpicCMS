@@ -4,6 +4,9 @@ namespace EpicPick\EpicCms\Controller;
 
 use EpicPick\EpicCms\Region\RegionClient;
 use EpicPick\EpicCms\Region\Settings;
+use EpicPick\EpicCms\Sync\PageSync;
+use Psr\Log\LoggerInterface;
+use Shopware\Core\Framework\Context;
 use EpicPick\EpicCms\Webhook\Signature;
 use Shopware\Core\Framework\Adapter\Cache\CacheInvalidator;
 use Symfony\Component\HttpFoundation\Request;
@@ -21,6 +24,8 @@ final class WebhookController
     public function __construct(
         private readonly Settings $settings,
         private readonly TagAwareCacheInterface $cache,
+        private readonly PageSync $pages,
+        private readonly LoggerInterface $logger,
         private readonly ?CacheInvalidator $invalidator = null,
     ) {
     }
@@ -39,6 +44,18 @@ final class WebhookController
         }
         $this->cache->invalidateTags([RegionClient::TAG]);
         $this->invalidator?->invalidate([RegionClient::TAG], true);
+        // a published or withdrawn page also creates, updates or deactivates its landing page
+        $event = json_decode($body, true);
+        $type = is_array($event) ? ($event['type'] ?? null) : null;
+        $contentId = is_array($event) ? ($event['data']['contentId'] ?? null) : null;
+        if (in_array($type, ['content.published', 'content.unpublished', 'content.archived'], true) && is_string($contentId)) {
+            try {
+                $this->pages->syncContent($contentId, Context::createDefaultContext());
+            } catch (\Throwable $e) {
+                // the hourly task will retry; the webhook itself succeeded
+                $this->logger->warning('EpicCMS page sync failed', ['contentId' => $contentId, 'error' => $e->getMessage()]);
+            }
+        }
 
         return new Response('', Response::HTTP_NO_CONTENT);
     }

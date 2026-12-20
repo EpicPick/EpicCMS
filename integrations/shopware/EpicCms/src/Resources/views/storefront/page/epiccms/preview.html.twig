@@ -1,0 +1,16 @@
+{% sw_extends '@Storefront/storefront/base.html.twig' %}
+
+{% block base_head %}
+    {{ parent() }}
+    <meta name="robots" content="noindex, nofollow">
+{% endblock %}
+
+{% block base_main_inner %}
+    <div class="container-main epiccms-preview">
+        {% if epicLocale %}
+            {{ epic_region(epicPath, { locale: epicLocale }) }}
+        {% else %}
+            {{ epic_region(epicPath) }}
+        {% endif %}
+    </div>
+{% endblock %}

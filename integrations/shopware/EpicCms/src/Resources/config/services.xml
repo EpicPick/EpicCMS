@@ -28,9 +28,43 @@
             <tag name="kernel.event_subscriber"/>
         </service>
 
+        <service id="EpicPick\EpicCms\Sync\PageSync">
+            <argument type="service" id="EpicPick\EpicCms\Region\RegionClient"/>
+            <argument type="service" id="EpicPick\EpicCms\Region\Settings"/>
+            <argument type="service" id="sales_channel.repository"/>
+            <argument type="service" id="landing_page.repository"/>
+            <argument type="service" id="Shopware\Core\Content\Seo\SeoUrlPersister"/>
+            <argument type="service" id="logger"/>
+        </service>
+
+        <service id="EpicPick\EpicCms\Command\SyncPagesCommand">
+            <argument type="service" id="EpicPick\EpicCms\Sync\PageSync"/>
+            <tag name="console.command"/>
+        </service>
+
+        <service id="EpicPick\EpicCms\ScheduledTask\SyncPagesTask">
+            <tag name="shopware.scheduled.task"/>
+        </service>
+
+        <service id="EpicPick\EpicCms\ScheduledTask\SyncPagesTaskHandler">
+            <argument type="service" id="scheduled_task.repository"/>
+            <argument type="service" id="logger"/>
+            <argument type="service" id="EpicPick\EpicCms\Sync\PageSync"/>
+            <tag name="messenger.message_handler"/>
+        </service>
+
+        <service id="EpicPick\EpicCms\Controller\PreviewController" public="true">
+            <argument type="service" id="Shopware\Storefront\Page\GenericPageLoader"/>
+            <call method="setContainer">
+                <argument type="service" id="service_container"/>
+            </call>
+        </service>
+
         <service id="EpicPick\EpicCms\Controller\WebhookController" public="true">
             <argument type="service" id="EpicPick\EpicCms\Region\Settings"/>
             <argument type="service" id="cache.object"/>
+            <argument type="service" id="EpicPick\EpicCms\Sync\PageSync"/>
+            <argument type="service" id="logger"/>
             <argument type="service" id="Shopware\Core\Framework\Adapter\Cache\CacheInvalidator" on-invalid="null"/>
             <tag name="controller.service_arguments"/>
         </service>

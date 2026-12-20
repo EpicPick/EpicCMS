@@ -63,6 +63,40 @@ final class RegionClient
         return $html === self::NOT_PUBLISHED ? null : $html;
     }
 
+    /**
+     * A Delivery API JSON response (`data`), or null on 404. Never cached: used by the
+     * page synchronisation, which runs from the webhook, the CLI or a scheduled task.
+     *
+     * @param array<string, string> $query
+     */
+    public function json(?string $salesChannelId, string $path, array $query = []): ?array
+    {
+        if (!$this->settings->configured($salesChannelId)) {
+            return null;
+        }
+        $url = rtrim($this->settings->cmsUrl($salesChannelId), '/') . '/delivery/v1/'
+            . rawurlencode($this->settings->space($salesChannelId)) . $path
+            . ($query === [] ? '' : '?' . http_build_query($query, '', '&', PHP_QUERY_RFC3986));
+        $res = $this->http->request('GET', $url, [
+            'headers' => [
+                'Authorization' => 'Bearer ' . $this->settings->deliveryToken($salesChannelId),
+                'Accept' => 'application/json',
+            ],
+            'timeout' => 5,
+            'max_redirects' => 0,
+        ]);
+        $status = $res->getStatusCode();
+        if ($status === 404) {
+            return null;
+        }
+        if ($status !== 200) {
+            throw new \RuntimeException('EpicCMS answered HTTP ' . $status);
+        }
+        $body = json_decode($res->getContent(), true, 64, JSON_THROW_ON_ERROR);
+
+        return is_array($body) ? $body : null;
+    }
+
     private function fetch(?string $salesChannelId, string $url): string
     {
         $res = $this->http->request('GET', $url, [

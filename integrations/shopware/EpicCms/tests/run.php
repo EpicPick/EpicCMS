@@ -4,9 +4,11 @@
 
 require __DIR__ . '/../src/Region/Markup.php';
 require __DIR__ . '/../src/Webhook/Signature.php';
+require __DIR__ . '/../src/Sync/PagePlan.php';
 
 use EpicPick\EpicCms\Region\Markup;
 use EpicPick\EpicCms\Webhook\Signature;
+use EpicPick\EpicCms\Sync\PagePlan;
 
 $failures = 0;
 function check(bool $ok, string $what): void
@@ -52,6 +54,20 @@ check(!Signature::verify($secret, $header, $body, $t + 301), 'too old');
 check(!Signature::verify('', $header, $body, $t), 'no secret configured');
 check(!Signature::verify($secret, 't=abc,v1=00', $body, $t), 'malformed header');
 check(!Signature::verify($secret, null, $body, $t), 'missing header');
+
+// Page synchronisation (landing pages)
+$cid = '01a29434-adad-7521-91a1-085c598ce29f';
+check(PagePlan::id('landing', $cid) === md5('epiccms:landing:' . $cid) && strlen(PagePlan::id('landing', $cid)) === 32, 'deterministic 32-hex ids');
+check(PagePlan::id('landing', $cid) !== PagePlan::id('cms-page', $cid), 'one id per purpose');
+check(PagePlan::eligible('/promo/christmas', '/') && PagePlan::eligible('/promo/christmas', '/promo/') && PagePlan::eligible('/promo', '/promo/'), 'paths under the prefix');
+check(!PagePlan::eligible('/promotion', '/promo/') && !PagePlan::eligible('/globals/theme', '/') && !PagePlan::eligible('/shopware/products/SW1', '/'), 'globals, product regions and other prefixes are skipped');
+check(PagePlan::seoPath('/promo/christmas/') === 'promo/christmas' && PagePlan::seoPath('/') === null && PagePlan::seoPath('/a b') === null, 'SEO path keeps segments, skips home');
+$t = PagePlan::translation(['name' => 'Noël', 'path' => '/promo/noel', 'content' => ['title' => 'Cadeaux'], 'seo' => ['description' => 'Idées cadeaux']]);
+check($t === ['name' => 'Noël', 'url' => 'promo/noel', 'metaTitle' => 'Cadeaux', 'metaDescription' => 'Idées cadeaux'], 'translation with SEO fallbacks');
+$layout = PagePlan::layout($cid, 'Noël', ['de' => '/aktion/weihnachten', 'sys' => '/promo/noel'], 'sys');
+$slot = $layout['sections'][0]['blocks'][0]['slots'][0];
+check($layout['type'] === 'landingpage' && $layout['locked'] === true && $slot['type'] === 'epic-region', 'locked landing layout with one region');
+check($slot['translations']['de']['config']['path']['value'] === '/aktion/weihnachten' && $slot['translations']['sys']['config']['path']['value'] === '/promo/noel', 'region path per language');
 
 echo $failures === 0 ? "all passed\n" : "$failures failed\n";
 exit($failures === 0 ? 0 : 1);
