@@ -1,0 +1,3 @@
+# Built by bin/build-administration.sh after installation
+src/Resources/public/
+vendor/
