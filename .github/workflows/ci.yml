@@ -13,6 +13,10 @@ jobs:
         image: redis:7-alpine
         ports: ["6379:6379"]
     env:
+      # Each integration test links its own copy of the server on the runner.
+      CARGO_PROFILE_DEV_DEBUG: "0"
+      CARGO_PROFILE_TEST_DEBUG: "0"
+      CARGO_INCREMENTAL: "0"
       DATABASE_URL: postgres://epiccms:epiccms_dev_only@localhost:5432/epiccms
       EPICCMS_REDIS_URL: redis://localhost:6379
     steps:
