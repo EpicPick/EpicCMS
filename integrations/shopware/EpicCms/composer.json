@@ -3,7 +3,7 @@
     "description": "EpicCMS regions in Shopware 6 storefronts: server-rendered content, shop product boxes and visual preview (ADR-010).",
     "type": "shopware-platform-plugin",
     "license": "proprietary",
-    "version": "0.1.0",
+    "version": "0.2.0",
     "require": {
         "php": ">=8.2",
         "shopware/core": "~6.6.0 || ~6.7.0",

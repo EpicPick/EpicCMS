@@ -1,0 +1,48 @@
+name: Shopware
+on:
+  push:
+    paths: ['integrations/shopware/**', '.github/workflows/shopware.yml']
+  pull_request:
+    paths: ['integrations/shopware/**', '.github/workflows/shopware.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  plugin:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        version: ['6.6.10.0', '6.7.2.2']
+    steps:
+      - uses: actions/checkout@v4
+      - name: Start Dockware
+        run: |
+          docker run -d --name shop dockware/dev:${{ matrix.version }}
+          timeout 240 bash -c 'until docker exec shop curl -fsS http://localhost/api/_info/health-check >/dev/null; do sleep 4; done'
+          docker cp integrations/shopware/EpicCms shop:/var/www/html/custom/plugins/EpicCms
+          docker exec -u root shop chown -R www-data:www-data /var/www/html/custom/plugins/EpicCms
+      - name: Install, check routes and build administration
+        run: |
+          docker exec shop bash -ec '
+            cd /var/www/html
+            php custom/plugins/EpicCms/tests/run.php
+            cp custom/plugins/EpicCms/tests/epic-cache.yaml config/packages/
+            php bin/console plugin:refresh
+            php bin/console plugin:install --activate EpicCms
+            php bin/console cache:clear
+            php bin/console debug:router frontend.epiccms.boxes
+            php bin/console debug:router api.action.epiccms.connection
+            php bin/console epiccms:sync-pages
+            php custom/plugins/EpicCms/tests/storefront.php
+            EPIC_DISPOSABLE_SHOP=1 php custom/plugins/EpicCms/tests/cache.php
+            bash bin/build-administration.sh
+            php custom/plugins/EpicCms/package.php /tmp/EpicCms.zip
+            unzip -t /tmp/EpicCms.zip
+          '
+          docker cp shop:/tmp/EpicCms.zip EpicCms.zip
+      - uses: actions/upload-artifact@v4
+        with:
+          name: EpicCms-${{ matrix.version }}
+          path: EpicCms.zip

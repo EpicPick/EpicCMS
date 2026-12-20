@@ -1,0 +1,4 @@
+# Dockware dev uses an in-memory cache that disappears between HTTP requests.
+framework:
+    cache:
+        app: cache.adapter.filesystem
