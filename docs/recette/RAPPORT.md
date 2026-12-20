@@ -89,8 +89,25 @@ node tests/bench/save.mjs 300 1000
 kill "$api"
 ```
 
-Le script crée un espace et une page sans publication. Il s’arrête à la première erreur
-HTTP ou version inattendue. La mesure mémoire se fait séparément sur le processus `$api`.
+Le script crée un espace et une page par boucle sans publication. Il s'arrête à la première
+erreur HTTP ou version inattendue.
+
+### Suivi mémoire sous Windows
+
+Construire `cargo build --release -p epiccms-api` et définir `DATABASE_URL` vers le
+PostgreSQL local. Créer une base vide réservée à la mesure, avec un nom unique :
+
+```powershell
+docker exec epiccms-dev-postgres-1 createdb -U epiccms epiccms_soak_01
+./tests/bench/soak.ps1 -Database epiccms_soak_01 -Minutes 120 -Editors 10 -IntervalMs 1000
+```
+
+Le script remplace le nom de la base dans `DATABASE_URL`, démarre sa propre API
+sur `127.0.0.1:18088` (`-Port` pour le modifier) et relève toutes les dix secondes
+la mémoire résidente, les octets privés et le pic résident du processus API.
+Consulter `var/epiccms_soak_01/memory.csv` et `result.json`. Les fichiers restent
+locaux. Vérifier le total et les versions avant d’interpréter les mesures. La base
+de mesure peut ensuite être supprimée avec `dropdb`.
 
 ## Delivery — résultats
 
