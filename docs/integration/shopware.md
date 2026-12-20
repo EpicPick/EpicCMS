@@ -34,7 +34,13 @@ git branch -D shopware-split
    et par chemin. Le webhook signé invalide aussi les absences mémorisées à la première
    publication. Le thème global et les événements sans chemin entraînent une purge
    générale des régions. En cas de panne, la dernière copie reste disponible après
-   expiration, sauf si le webhook l’a invalidée.
+   expiration, sauf si le webhook l’a invalidée. La liste des fiches et catégories
+   publiées garde aussi sa dernière copie.
+5. Après un échec (réseau, délai dépassé, HTTP 429 ou 5xx), le plugin n’appelle plus
+   ce serveur EpicCMS pendant 30 secondes et sert directement les dernières copies.
+   Une page attend donc au plus un délai réseau par période de 30 secondes, et non un
+   par fragment expiré. Un webhook signé reçu lève la pause. Les réponses 4xx ne
+   déclenchent pas de pause.
 
 ## Côté EpicCMS
 

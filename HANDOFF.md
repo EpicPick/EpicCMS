@@ -85,7 +85,22 @@ le catalogue Shopware, canal d’aperçu), `988e27e` (canal conservé au changem
 U10 `615c5d6` (module PrestaShop 0.1.0 : catalogue, accueil, aperçu) et `53d7fd1`
 (Paramètres → Boutique sur ordinateur et mobile, capture 42).
 
-**Suite proposée pour les boutiques** : vérifier la copie de secours (arrêter Delivery),
+**Shopware : pause après échec (✅ 20 décembre, soir).** `RegionClient::send` : après un
+échec (réseau, délai, 429, 5xx), plus aucun appel à ce serveur EpicCMS pendant
+`RegionClient::PAUSE` (30 s) ; les dernières copies sont servies directement. Tout webhook
+signé lève la pause (étiquette `epiccms-pause` dans `invalidationTags`). `shopPaths` garde
+aussi une copie de secours (avant : liste vide en panne, donc régions des fiches perdues).
+Vérifié dans un Dockware 6.7.2.2 jetable (`epic-sw-ci`, supprimé après la recette) : `tests/run.php`,
+`storefront.php` et `cache.php` verts ; le nouveau scénario de `cache.php` (un seul appel
+au Delivery en panne, puis deux pages en 0,26 s sans appel, reprise par webhook) échoue
+bien avec l’ancien client. **Non vérifié** : la 6.6.10.0 (la CI le fera au prochain push)
+et la copie de secours de `shopPaths` (aucun scénario ne la couvre). `cache.php` n’est
+rejouable qu’après `cache:pool:clear --all`.
+**PrestaShop** : la copie de secours est vérifiée (`var/p3/ps-outage.mjs`, 7/7, panne simulée
+par `/etc/hosts` du conteneur), mais une page attend ~4 s pendant une panne : la même pause
+reste à porter dans `src/Delivery.php`.
+
+**Suite proposée pour les boutiques** : porter la pause sur PrestaShop,
 une vraie multiboutique PrestaShop, puis les autres plateformes (décision du
 20 décembre : Shopware d’abord, PrestaShop ensuite, les autres plus tard).
 
