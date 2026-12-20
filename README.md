@@ -84,6 +84,16 @@ fiches produits et aux catégories et affiche les cartes du thème dès l’aper
 <tr><td><img src="docs/recette/captures/37-shopware-fiche.png" alt="Fiche produit"><br><sub>Guide d’entretien sur la fiche</sub></td><td><img src="docs/recette/captures/38-shopware-categorie.png" alt="Page catégorie"><br><sub>Bandeau éditorial sur la catégorie</sub></td></tr>
 </table>
 
+### Dans une boutique PrestaShop 9
+
+Avec le [module PrestaShop](docs/integration/prestashop.md), composez l’accueil dans
+EpicCMS à partir du catalogue. L’aperçu affiche les cartes du thème Classic.
+Après publication, PrestaShop continue de calculer les prix et les remises.
+
+<table>
+<tr><td width="50%"><img src="docs/recette/captures/41-prestashop-apercu.png" alt="Éditeur EpicCMS avec les nouveautés PrestaShop dans l’aperçu"><br><sub>Sélection de saison dans l’éditeur</sub></td><td width="50%"><img src="docs/recette/captures/43-prestashop-accueil.png" alt="Accueil PrestaShop avec quatre nouveautés et deux vêtements à prix réduit"><br><sub>La même sélection publiée sur l’accueil PrestaShop</sub></td></tr>
+</table>
+
 ### Et aussi
 
 <table>

@@ -24,6 +24,8 @@ une région sur l’accueil (`displayHome`) et un aperçu dans l’éditeur.
    des produits ou une catégorie, puis publier. L’accueil lit la version publiée.
    Les brouillons sont transmis à l’iframe par le pont d’aperçu.
 
+![Nouveautés et remises sur l’accueil PrestaShop après publication](../recette/captures/43-prestashop-accueil.png)
+
 Les identifiants PrestaShop sont des chaînes décimales positives. Le rendu
 préfixe les références par `ps-` pour éviter toute confusion avec Shopware.
 Les prix et les liens viennent des miniatures du thème. Les listes automatiques

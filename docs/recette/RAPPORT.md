@@ -58,7 +58,21 @@ et EpicCMS construit depuis l’arbre de travail, base `epiccms_p3` isolée :
 Écarts corrigés pendant la recette : langue du domaine lue dans `_locale`
 (`SalesChannelRequest::ATTRIBUTE_DOMAIN_LOCALE`), étiquettes HTTP par `CacheTagCollector`
 en 6.7, réglage « URL publique » pour un CMS joint par une adresse interne, état de
-chargement du sélecteur de produits. Non vérifiés : Shopware 6.6, cache HTTP de production.
+chargement du sélecteur de produits.
+
+Sur un second banc 6.7.2.2 en mode production, le webhook a renouvelé la page
+ciblée sur les deux canaux (anglais et allemand). L’autre page est restée en
+cache. La dernière copie du fragment a été servie pendant la panne simulée de
+Delivery. Playwright a vérifié que changer de traduction conserve le canal
+sélectionné et renouvelle la session. Le ZIP a passé le contrôle local de conformité.
+
+## PrestaShop 9.0.2 — 20 décembre 2026
+
+Avec le [module EpicCMS](../integration/prestashop.md) et le thème Classic,
+la recherche authentifiée renvoie produits et catégories. Sans clé, elle répond
+HTTP 403. La sélection de saison affiche neuf cartes dans [l’aperçu](captures/41-prestashop-apercu.png)
+et sur [l’accueil publié](captures/43-prestashop-accueil.png). La boutique de
+démonstration n’avait aucune meilleure vente à afficher.
 
 ## Thème des quatre exemples et import Storyblok — 20 décembre 2026
 
