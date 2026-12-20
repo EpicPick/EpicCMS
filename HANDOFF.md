@@ -58,7 +58,7 @@ canonique, vraie 404), `controllers/front/webhook.php` (signature `epic-signatur
 origines sont autorisées (`crates/admin/src/editor/preview.rs`).
 Vérifié : `var/p3/ps-e2e.mjs` 9/9 (webhook refusé sans signature, campagne avec SEO,
 404, régions fiche 1 et catégorie 3, retouche visible via webhook, dépublication),
-`integrations/prestashop/test.mjs` OK, `integrations/prestashop/tests/run.php` 7/7
+`test.mjs` (devenu `epiccms/tests/smoke.mjs`) OK, `tests/run.php` 7/7
 (ajouté à la CI), Playwright `commerce.spec.ts` « PrestaShop : choisir la boutique »
 vert sur le banc, clippy admin vert. **Non vérifié** : la copie de secours en cas de
 panne de Delivery (le serveur P3 n’a pas été arrêté) et une vraie multiboutique (le
@@ -107,11 +107,16 @@ des marques `mark-<hash>` horodatées (une entrée plus ancienne qu’une de ses
 périmée, sans copie de secours) ; génération nouvelle seulement pour le thème global, un
 événement sans chemin ou l’enregistrement des réglages. Les marques ne sont jamais purgées
 (un petit fichier par chemin ou contenu publié) : à surveiller sur un gros catalogue.
-Vérifié : `integrations/prestashop/tests/run.php` 19/19 (faux Delivery `tests/fake-delivery.php`
+Vérifié : `integrations/prestashop/epiccms/tests/run.php` 19/19 (faux Delivery `tests/fake-delivery.php`
 sous `php -S` : cache, ciblage, absence, déplacement par identifiant, thème, pause, retrait),
 `var/p3/ps-e2e.mjs` 9/9, `var/p3/ps-outage.mjs` 9/9 (première page en panne 2,2 s contre
 4,2 s, puis 0,2 s pendant la pause), `test.mjs` OK. Non testé : la course entre un rendu en
 cours et le webhook (couverte par conception, pas par un test). ZIP local reconstruit.
+
+**Miroir PrestaShop** : dépôt privé `EpicPick/epiccms-prestashop`, `git subtree split` de
+`integrations/prestashop/epiccms` (commandes dans le guide PrestaShop, section Distribution).
+Les tests sont désormais dans le module (`epiccms/tests/`, refusés par `.htaccess`, CLI
+seulement) ; `epiccms/package.php` produit le ZIP sans eux (10 fichiers vérifiés).
 
 **Suite proposée pour les boutiques** : une vraie multiboutique PrestaShop, puis les autres plateformes (décision du
 20 décembre : Shopware d’abord, PrestaShop ensuite, les autres plus tard).

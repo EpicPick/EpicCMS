@@ -41,8 +41,8 @@ jobs:
             'find src tests -name "*.php" -print0 | xargs -0 -n1 php -l > /dev/null && php tests/run.php'
       - name: PrestaShop module (pure helpers and PHP syntax)
         run: |
-          docker run --rm -v "$PWD/integrations/prestashop:/p" -w /p php:8.4-cli sh -c \
-            'find epiccms tests -name "*.php" -print0 | xargs -0 -n1 php -l > /dev/null && php tests/run.php'
+          docker run --rm -v "$PWD/integrations/prestashop/epiccms:/p" -w /p php:8.4-cli sh -c \
+            'find . -name "*.php" -print0 | xargs -0 -n1 php -l > /dev/null && php tests/run.php'
       - name: Build the four framework examples used by Playwright
         env:
           NEXT_TELEMETRY_DISABLED: "1"

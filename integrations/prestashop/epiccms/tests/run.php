@@ -1,8 +1,12 @@
 <?php
-// Pure checks of the module helpers: php tests/run.php (PHP 8.1+, no PrestaShop needed).
+// Checks of the module helpers without PrestaShop: php tests/run.php (PHP 8.1+, curl).
+// Not shipped in the module ZIP (package.php) and refused by tests/.htaccess.
+if (PHP_SAPI !== 'cli') {
+    exit(1);
+}
 define('_PS_VERSION_', 'test');
 define('_PS_CACHE_DIR_', sys_get_temp_dir() . '/');
-require __DIR__ . '/../epiccms/src/Delivery.php';
+require __DIR__ . '/../src/Delivery.php';
 
 use EpicPick\Presta\Delivery;
 

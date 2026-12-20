@@ -1,4 +1,5 @@
-// Read-only smoke test against a configured PrestaShop 9 demo with active products.
+// Read-only smoke test against a configured PrestaShop 9 demo with active products:
+//   PRESTA_URL=… EPIC_CATALOG_KEY=… node tests/smoke.mjs
 import assert from 'node:assert/strict';
 
 const { PRESTA_URL, EPIC_CATALOG_KEY } = process.env;

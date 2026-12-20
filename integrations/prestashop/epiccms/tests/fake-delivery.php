@@ -1,5 +1,8 @@
 <?php
 // Fake Delivery API for run.php: `php -S`, state and hit count in EPIC_FAKE_STATE(.hits).
+if (PHP_SAPI !== 'cli-server' || !getenv('EPIC_FAKE_STATE')) {
+    exit(1);
+}
 $state = getenv('EPIC_FAKE_STATE');
 file_put_contents($state . '.hits', '.', FILE_APPEND);
 $version = file_get_contents($state);

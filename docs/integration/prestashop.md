@@ -8,8 +8,9 @@ signé et un aperçu dans l’éditeur.
 
 ![Aperçu de la sélection de saison avec le thème Classic](../recette/captures/41-prestashop-apercu.png)
 
-1. Compresser le dossier `epiccms` avec son nom à la racine du ZIP. Dans le
-   gestionnaire de modules, importer le ZIP et ouvrir **Configurer**.
+1. Construire le ZIP avec `php integrations/prestashop/epiccms/package.php epiccms.zip`
+   (voir [Distribution](#distribution)). Dans le gestionnaire de modules, importer
+   le ZIP et ouvrir **Configurer**.
 2. Dans EpicCMS, installer le kit de démarrage et créer un jeton Delivery
    limité à `content:read`. Renseigner dans le module l’origine accessible à
    PHP, l’origine publique d’EpicCMS, le slug de l’espace, le chemin de la
@@ -99,7 +100,23 @@ origines d’aperçu sont autorisées pour l’URL du module.
 
 Avec des produits actifs et une région publiée contenant des cartes, définir
 `PRESTA_URL` (sans barre finale) et `EPIC_CATALOG_KEY` dans l’environnement,
-puis lancer `node integrations/prestashop/test.mjs`. Le test vérifie le refus
+puis lancer `node integrations/prestashop/epiccms/tests/smoke.mjs`. Le test vérifie le refus
 sans clé, les recherches, les cartes, la limite de requête et la région publique.
-`php integrations/prestashop/tests/run.php` vérifie la signature des webhooks
-sans PrestaShop. La CI l’exécute.
+`php integrations/prestashop/epiccms/tests/run.php` vérifie la signature, le cache,
+le vidage ciblé et la pause contre un faux Delivery, sans PrestaShop. La CI l’exécute.
+
+## Distribution
+
+`php integrations/prestashop/epiccms/package.php epiccms.zip` produit le ZIP du
+gestionnaire de modules, avec les seuls fichiers d’exécution (ni `tests/`, ni
+`package.php`). Si le dossier est copié tel quel, `tests/.htaccess` refuse l’accès web
+aux tests et les scripts de test refusent de s’exécuter hors de la ligne de commande.
+
+Le module est aussi publié sur le dépôt privé
+[EpicPick/epiccms-prestashop](https://github.com/EpicPick/epiccms-prestashop), miroir en
+lecture seule mis à jour depuis le dépôt EpicCMS :
+
+```powershell
+git subtree split --prefix=integrations/prestashop/epiccms -b prestashop-split
+git push https://github.com/EpicPick/epiccms-prestashop.git prestashop-split:main
+```
