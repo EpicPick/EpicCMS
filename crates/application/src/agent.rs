@@ -626,9 +626,39 @@ async fn preview_page(
     locale: &str,
     doc: &Document,
 ) {
-    let theme = space_theme(app, access, locale).await;
-    let fields = json!(doc.fields);
-    let assets = site::preview_assets(app, access, &[&fields], locale)
+    // Theme changes style the staged pages; a global is not itself a page.
+    let editing_theme = key == site::THEME_PATH && doc.component == "site_theme";
+    let theme = if editing_theme {
+        if !site::theme_applies(&access.space, doc.schema_version) {
+            return;
+        }
+        Some(json!(doc.fields))
+    } else {
+        space_theme(app, access, locale).await
+    };
+    let sample = if editing_theme {
+        // A theme-only proposal needs a real page for review. Never replace
+        // a staged home page with the original draft.
+        if let Ok(Some((id, _))) = repo::active_path(&app.db, access.id(), locale, "/").await
+            && let Ok(home) = contents::get(app, access, id, Some(locale)).await
+        {
+            Some(PageSample {
+                key: "/".into(),
+                name: home.name,
+                fields: json!(home.document.fields),
+            })
+        } else {
+            None
+        }
+    } else {
+        Some(PageSample {
+            key,
+            name,
+            fields: json!(doc.fields),
+        })
+    };
+    let fields = sample.as_ref().map(|p| &p.fields).unwrap_or(&Value::Null);
+    let assets = site::preview_assets(app, access, &[fields], locale)
         .await
         .ok()
         .flatten();
@@ -646,21 +676,25 @@ async fn preview_page(
             theme: None,
             assets: None,
         });
-        p.theme = theme;
+        if editing_theme || p.theme.is_none() {
+            p.theme = theme;
+        }
         if let Some(Value::Object(new)) = assets {
             let all = p.assets.get_or_insert_with(|| json!({}));
             if let Some(map) = all.as_object_mut() {
                 map.extend(new);
             }
         }
-        let sample = PageSample {
-            key: key.clone(),
-            name,
-            fields: json!(doc.fields),
-        };
-        match p.pages.iter_mut().find(|x| x.key == key) {
-            Some(x) => *x = sample,
-            None => p.pages.push(sample),
+        if let Some(sample) = sample
+            && (!editing_theme || p.pages.is_empty())
+        {
+            match p.pages.iter_mut().find(|x| x.key == sample.key) {
+                Some(x) => *x = sample,
+                None => p.pages.push(sample),
+            }
+        }
+        if p.pages.is_empty() {
+            return;
         }
         p.clone()
     };

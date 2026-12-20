@@ -206,6 +206,8 @@
   .epic-theme:is(.t-motion-lively, .t-motion-bold):not(.t-cards-brutal) :is(.card, .step, .feature):hover { transform: translateY(-6px); }
   .epic-theme.t-motion-bold:not(.t-cards-brutal) .card:hover { transform: translateY(-8px) rotate(-1deg); }
 }
+.epic-theme.t-motion-none .marquee-track { animation: none; white-space: normal; flex-wrap: wrap; }
+.epic-theme.t-motion-none .marquee-item[aria-hidden] { display: none; }
 @media (prefers-reduced-motion: reduce) {
   .marquee-track { animation: none !important; flex-wrap: wrap; }
 }

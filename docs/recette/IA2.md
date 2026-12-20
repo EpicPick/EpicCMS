@@ -1,12 +1,26 @@
 # IA2 — du brief aux brouillons personnalisés
 
-**Recette incomplète au 20 décembre 2026.** Sur le plan conservé du premier essai
-Maison Ferrand, les 4 pages de `plan.preview` passent les 15 contrôles de la
-proposition. La relecture des 4 brouillons via l’API confirme les 15 contrôles et
-ne détecte aucun des trois marqueurs du modèle. Ces vérifications du premier
-essai ne couvrent ni les retouches ni la duplication.
-La nouvelle exécution a reçu HTTP 503 « Quota Claude Code atteint » dès le premier
-brief. Aucun temps ni nombre de corrections validé pour le parcours complet.
+**Recette réussie le 20 décembre 2026** avec Claude Code, sur la démo locale
+(`5e99763`, série `mxvyhat9`). Après l’essai interrompu par le quota, les deux
+briefs ont produit quatre pages chacun et passé la grille dès le premier tour.
+Les brouillons ont été relus après application et après retouche, sans publication.
+
+| Scénario | Premier aperçu | Tour complet | Corrections | Retouche (premier aperçu / total) | Grille avant et après |
+|---|---:|---:|---:|---:|---:|
+| Maison Ferrand, modèle vitrine | 43,6 s | 81,5 s | 0 | 13,1 s / 34,2 s | 16/16 |
+| Clinique des Tilleuls, duplication | 46,8 s | 59,3 s | 0 | 9,0 s / 17,2 s | 19/19 |
+
+Une seule exécution complète, résultats locaux dans `var/ia2-phase4/ia2-results.json`.
+Chaque brief a appliqué sept actions. Chaque retouche a rencontré un refus d’outil
+avant de produire un plan applicable (deux actions puis une). Aucun marqueur du
+modèle ou du précédent client recherché par la grille ne subsiste.
+
+La vérification du rendu Chromium des brouillons confirme le bandeau clair et
+le fond `#FCFAF6` de Maison Ferrand. Pour la clinique, le thème passe de `subtle`
+à `none` et de `aurora` à `none`. Deux écarts observés pendant cette recette
+ont été corrigés séparément : le plan de retouche affichait l’ancien thème et
+le bandeau défilant restait animé. Après correction CSS, Chromium compte zéro
+animation sur l’accueil de la clinique. Les temps ci-dessus précèdent ces correctifs.
 
 ## Reproduire
 

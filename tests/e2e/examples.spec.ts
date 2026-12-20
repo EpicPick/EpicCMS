@@ -112,3 +112,10 @@ test.describe.serial('Exemples de frameworks', () => {
     }
   });
 });
+test('Un thème sans animations immobilise le bandeau et masque les copies', async ({page}) => {
+  await page.setContent('<html class="epic-theme t-motion-none"><body><div class="marquee-track"><span class="marquee-item">Accueil</span><span class="marquee-item" aria-hidden="true">Accueil</span></div></body></html>');
+  await page.addStyleTag({path:'examples/demo-site/blocks.css'});
+  await page.addStyleTag({path:'examples/demo-site/theme.css'});
+  await expect(page.locator('.marquee-track')).toHaveCSS('animation-name','none');
+  await expect(page.locator('.marquee-item:visible')).toHaveCount(1);
+});

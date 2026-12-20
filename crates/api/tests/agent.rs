@@ -77,6 +77,8 @@ impl Scripted {
             bad["pages"][0]["sections"][0]["image"] = json!({"asset": asset});
             record("image without text", call(&c, "propose_site", bad).await);
             record("propose_site", call(&c, "propose_site", site(asset)).await);
+        } else if let Some(id) = text.strip_prefix("theme-only:") {
+            record("propose_changes",call(&c,"propose_changes",json!({"content_id":id,"operations":[{"op":"set_field","field":"motion","value":"none"}]})).await);
         } else if text == "retouche" {
             // removing /contact would break the home page's call to action
             record(
@@ -368,6 +370,18 @@ async fn whole_site_revision_and_approval(pool: sqlx::PgPool) {
         .await;
     assert_eq!(theme["path"], "/globals/theme");
     assert_eq!(theme["document"]["fields"]["mood"], "dark");
+    let edit = admin
+        .ok(
+            Method::POST,
+            &chat,
+            say(&format!("theme-only:{}", theme["id"].as_str().unwrap())),
+        )
+        .await;
+    let preview = &edit["plan"]["preview"];
+    assert_eq!(preview["theme"]["motion"], "none", "{edit}");
+    assert_eq!(preview["pages"][0]["key"], "/");
+    assert_eq!(preview["pages"][0]["fields"], home["document"]["fields"]);
+    assert_eq!(preview["pages"].as_array().unwrap().len(), 1);
     let old = admin.ok(Method::POST, &chat, say("site:initial")).await;
     let newer = admin.ok(Method::POST, &chat, say("site:initial")).await;
     assert_eq!(old["plan"]["actions"][0]["destructive"], true);
