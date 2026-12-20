@@ -778,7 +778,7 @@ paths:
         - {name: space, in: path, required: true, schema: {type: string}}
       responses: {"200": {description: OK}, "4XX": {$ref: "#/components/responses/Problem"}}
     put:
-      summary: "PUT /spaces/{space}/commerce — connect a Shopware sales channel"
+      summary: "PUT /spaces/{space}/commerce — connect Shopware or PrestaShop"
       description: "Body {provider, storeUrl, accessKey?, allowPrivateNetwork?}. Omitting accessKey keeps the key only for the same provider and URL. Same SSRF rules as webhooks: https and public addresses only, unless allowPrivateNetwork (members:write). Audited without the key."
       x-required-scope: "settings:write"
       parameters:

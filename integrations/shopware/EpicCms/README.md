@@ -39,9 +39,15 @@ de 6.6 et de 6.7 diffèrent.
   Les publications suivantes conservent leur chemin et leurs métadonnées SEO.
 - **Fiches et catégories** : publier à `/shopware/products/{référence-en-slug}` ou
   `/shopware/categories/{id}`. Le bloc « Produits d’une catégorie » affiche jusqu’à
-  24 cartes de la boutique.
+  24 cartes de la boutique. Depuis la fiche dans l’administration Shopware, le
+  lien **Éditer dans EpicCMS** ouvre la région publiée si le compte peut lire
+  la configuration du plugin.
+- **Listes automatiques** : installer les blocs Nouveautés, Promotions et Meilleures
+  ventes depuis le kit de démarrage. Les cartes suivent le canal courant.
 - **Aperçu** : déclarer `https://votre-boutique/epiccms/preview` dans EpicCMS ; seule
   l’origine du CMS peut l’encadrer, et la page n’est jamais mise en cache.
+  Ajouter les autres origines de confiance dans l’espace pour changer de canal
+  dans l’éditeur.
 - **Webhook** : dans EpicCMS, créer un webhook vers `https://votre-boutique/epiccms/webhook`
   et copier son secret dans la configuration du plugin.
 
@@ -52,6 +58,9 @@ Guide complet, captures et recette : `docs/integration/shopware.md` du dépôt E
 `tests/storefront.php` utilise les données de démonstration Dockware.
 `tests/cache.php` remplace les réglages du plugin : uniquement en CI dans un
 conteneur jetable avec `tests/epic-cache.yaml` installé dans `config/packages/`.
+`tests/production.php` remplace également la configuration. Il exige une boutique
+jetable en production avec cache HTTP et deux domaines (`localhost:8897` en
+anglais et `127.0.0.1:8897` en allemand).
 
 ```powershell
 docker run --rm -v "${PWD}:/p" -w /p php:8.4-cli php tests/run.php
