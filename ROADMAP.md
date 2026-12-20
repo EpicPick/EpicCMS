@@ -2,7 +2,7 @@
 
 Légende : ✅ fait et testé · 🟡 en cours · ⬜ à faire · ⏭️ reporté
 
-**Prochaine priorité : [IA dans l’éditeur](#p0--ia-dans-léditeur)**, puis réutilisation des projets et intégration frontend. Les identifiants historiques sont conservés ; l’ordre de réalisation est celui des priorités ci-dessous.
+**Priorité produit : [usage de l’IA avec Epic](#p0--ia-dans-léditeur)**. Viennent ensuite les modèles réutilisables, la duplication d’espaces et l’intégration frontend. Les identifiants historiques sont conservés.
 
 Le MVP livré couvre les phases 0 à 3 de l'ADR-001. Chaque ligne n'est cochée qu'après
 exécution réelle des tests correspondants.
@@ -96,17 +96,19 @@ exécution réelle des tests correspondants.
 
 ## P0 — IA dans l’éditeur
 
-Premier scénario proposé : sélectionner une section, demander « Adapte cette présentation aux artisans de Lyon », comparer les modifications puis accepter ou refuser la proposition. Une acceptation crée une révision du brouillon dans la langue active.
+Prochain parcours agence proposé : partir d’un modèle ou d’une copie d’espace, fournir le brief d’un nouveau client à Epic, contrôler le rendu sur ordinateur et mobile, demander une retouche ciblée puis accepter les brouillons. Vérifier que les données du client d’origine ne figurent pas dans le résultat.
 
 | ID | Travail à réaliser | Statut |
 |---|---|---|
+| IA1 | Autorisation par espace et quota individuel : vérifier l’activation, le retrait, les refus et les limites dans l’interface et l’API | 🟡 |
+| IA2 | Recette agence proposée : du brief au site personnalisé avec Epic, sur modèle et sur espace dupliqué. Mesurer le temps jusqu’au premier aperçu et le nombre de retouches avant acceptation | ⬜ |
 | F1 | [Assistant dans l’éditeur](docs/api/assistant.md) : contexte limité au bloc sélectionné, consignes du projet, réécriture, comparaison et confirmation. Fournisseurs simulé, Claude Code ou opencode ([ADR-003](docs/adr/ADR-003-editor-assistant.md)) ; tests d’intégration et Playwright verts | ✅ |
 | F0 | [Epic, assistant conversationnel](docs/api/assistant.md) sur tout le CMS : plans de pages, blocs, traductions et composants, appliqués par la personne ; Claude Code ou opencode installés sur l’hôte ([ADR-004](docs/adr/ADR-004-epic-chat-cli.md)). Tests d’intégration et Playwright verts ; essai réel réussi avec Claude Code ; connecteur opencode expérimental | ✅ |
 | F3 | [Créer un site vitrine avec Epic](docs/api/assistant.md) : brief, retouches, aperçu navigable, HTML autonome, 2 à 8 pages, navigation, pied de page, SEO et validation des brouillons. Direction artistique propre à chaque site (thème `/globals/theme`, 10 types de sections, bandeau défilant, animations CSS sans script, [ADR-008](docs/adr/ADR-008-site-art-direction.md)) ; trois sites réels générés avec Claude Code le 20 décembre. [Relecture visuelle](docs/api/assistant.md#epic-regarde-ce-quil-fait) : Epic capture ses propositions et les brouillons sur le vrai site, puis corrige ([ADR-009](docs/adr/ADR-009-epic-visual-review.md)) | ✅ |
 | F2 | [Proposer une traduction](docs/api/assistant.md#traduire-une-page) qui conserve la structure, les médias et les liens par construction ; textes déjà traduits protégés ; création à la version source attendue. Tests d’intégration et Playwright verts | ✅ |
 | F4 | [Suggérer le titre SEO et la métadescription](docs/api/assistant.md#suggérer-le-titre-seo-et-la-métadescription) depuis le texte de la page, comparaison et acceptation explicite (`set_seo`, autres réglages SEO conservés). Tests d’intégration et Playwright verts | ✅ |
 
-Le [serveur MCP](docs/adr/ADR-001-EpicCMS.md#7-serveur-mcp-natif) permet déjà à des agents externes d’agir sur les contenus. L’assistant intégré reste à construire. Aucun fournisseur imposé ni appel externe par défaut. Toute proposition doit respecter les droits, les schémas, le contrôle de version et le circuit de publication.
+Epic est intégré à l’administration. Le [serveur MCP](docs/adr/ADR-001-EpicCMS.md#7-serveur-mcp-natif) permet aussi à des agents externes d’agir sur les contenus. Aucun fournisseur imposé ni appel externe par défaut. Toute proposition doit respecter les droits, les schémas, le contrôle de version et le circuit de publication.
 
 ## P1 — Réutilisation des projets en agence
 

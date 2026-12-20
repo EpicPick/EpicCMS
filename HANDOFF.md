@@ -45,11 +45,14 @@
 
 ## Reprendre ici
 
-Tout ce qui précède est commité et poussé sur `main` (dernier commit `722b0de`). Résultat de la CI
-GitHub Actions non suivi : à vérifier avec `gh run list`.
+**Priorité : l’usage d’Epic en agence.** Voir [P0 dans la roadmap](ROADMAP.md#p0--ia-dans-léditeur).
+Les modèles, la duplication et les outils frontend existent déjà. Après IA1, le scénario
+IA2 proposé les réunit : partir du brief d’un autre client, adapter les pages, contrôler
+le rendu et mesurer les retouches nécessaires. Utiliser des données fictives et un espace
+isolé. Résultat de la CI à vérifier avec `gh run list`.
 
-**1. Travail en cours mis de côté : `git stash list` → « wip: accord par espace, quota, Dockerfile
-Chromium ».** `git stash pop` pour le reprendre. Contenu :
+**1. IA1 — accord par espace, quota, Dockerfile Chromium.** Au 20 décembre, le travail
+est présent dans l’arbre de travail. Vérifier `git status` avant toute reprise. Contenu :
 - migration `0009_assistant_consent.sql` (`spaces.assistant_consent_at/by`, index d'audit) ;
 - `assistant::require_consent` et `check_quota` (appelés par Epic, réécriture, SEO, traduction),
   `set_consent` ; routes `PUT`/`DELETE /api/v1/spaces/{space}/assistant/consent` ; `AssistantStatusDto`
@@ -58,13 +61,10 @@ Chromium ».** `git stash pop` pour le reprendre. Contenu :
   `audit_events` `assistant.chat` et `assistant.proposed`), erreur `AppError::QuotaExceeded` (429) ;
 - **correctif indispensable du Dockerfile** (copier `theme.js` et `theme.css`, sinon la construction de
   l'admin échoue) et option `--build-arg REVIEW_BROWSER=true` (Chromium), `EPICCMS_REVIEW_NO_SANDBOX`.
-Reste à faire : (a) donner l'accord dans les tests d'Epic (10 échouent sans), par exemple dans les
-helpers de `crates/api/tests/agent.rs` et `assistant.rs`, plus un test de refus sans accord et un test
-de quota ; (b) ajouter `PUT`/`DELETE …/consent` à `docs/api/openapi.yaml` (le test `openapi` l'exige) ;
-(c) dans le panneau Epic, une carte d'accord à la place du chat quand `consent` est faux (bouton si
-`canConsent`) ; (d) `seed-demo` donne l'accord aux espaces de démo ; sur la base de démo existante,
-le donner via l'API ; (e) recette Playwright `epic.spec.ts` (cliquer l'accord dans l'espace vide) ;
-(f) documenter (assistant.md, déploiement, ADR-004).
+Les tests de refus et de quota, les routes OpenAPI et une première interface d’accord
+sont présents. Vérifier les tests Rust, le parcours Playwright `epic.spec.ts` (accord,
+retrait, espace sans autorisation), le comportement des démos et la construction Docker.
+Documenter les réglages dans `assistant.md`, le guide de déploiement et l’ADR-004.
 
 **2. Dette** : remplacement de `chrono` (RUSTSEC-2026-0543, voir le runbook de développement) et
 mesures de sauvegarde sous charge.
