@@ -3,6 +3,9 @@
 namespace EpicPick\EpicCms\Controller;
 
 use EpicPick\EpicCms\Region\Markup;
+use EpicPick\EpicCms\Twig\EpicRegionExtension;
+use Symfony\Component\HttpFoundation\JsonResponse;
+use Twig\Environment;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Criteria;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\ContainsFilter;
 use Shopware\Core\System\SalesChannel\Entity\SalesChannelRepository;
@@ -24,7 +27,39 @@ final class PreviewController extends StorefrontController
     public function __construct(
         private readonly GenericPageLoaderInterface $pages,
         private readonly SalesChannelRepository $products,
+        private readonly EpicRegionExtension $regions,
+        private readonly Environment $twig,
     ) {
+    }
+
+    #[Route(path: '/epiccms/boxes', name: 'frontend.epiccms.boxes', methods: ['POST'], defaults: ['_httpCache' => false])]
+    public function boxes(Request $request, SalesChannelContext $context): JsonResponse
+    {
+        $body = $request->getContent();
+        if (strlen($body) > 32768 || $request->getContentTypeFormat() !== 'json') {
+            return new JsonResponse([], 400);
+        }
+        $items = json_decode($body, true, 5);
+        if (!is_array($items) || count($items) > 48) {
+            return new JsonResponse([], 400);
+        }
+        $products = $categories = [];
+        foreach ($items as $slot => $item) {
+            $id = $item['id'] ?? null;
+            if (!is_string($id) || !preg_match('/^[0-9a-f]{32}$/D', $id)
+                || !preg_match('/^(product|category)-[A-Za-z0-9-]{1,64}$/D', (string) $slot)) {
+                return new JsonResponse([], 400);
+            }
+            if (str_starts_with($slot, 'product-')) {
+                $products[$slot] = $id;
+            } elseif (count($categories) < 4) {
+                $categories[$slot] = [$id, max(1, min(24, (int) ($item['limit'] ?? 8))), $item['order'] ?? null];
+            } else {
+                return new JsonResponse([], 400);
+            }
+        }
+
+        return new JsonResponse((object) $this->regions->boxes($this->twig, $products, $categories, $context), 200, ['Cache-Control' => 'private, no-store']);
     }
 
     #[Route(path: '/epiccms/preview', name: 'frontend.epiccms.preview', methods: ['GET'], defaults: ['_httpCache' => false])]

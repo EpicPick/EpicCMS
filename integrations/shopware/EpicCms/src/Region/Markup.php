@@ -26,6 +26,18 @@ final class Markup
         return $slots;
     }
 
+    /** @return array<string,array{string,int,string}> */
+    public static function categorySlots(string $html): array
+    {
+        preg_match_all('/<div class="category-products" data-epic-category="([0-9a-f]{32})" data-epic-limit="([0-9]{1,2})" data-epic-order="([a-z-]+)"><slot name="(category-[A-Za-z0-9-]{1,64})">/', $html, $matches, PREG_SET_ORDER);
+        $slots = [];
+        foreach ($matches as [, $id, $limit, $order, $slot]) {
+            $slots[$slot] = [$id, max(1, min(24, (int) $limit)), $order];
+        }
+
+        return $slots;
+    }
+
     /**
      * Appends the shop's product boxes to the region's light DOM, where the browser
      * projects each into its slot. Boxes keep the storefront's styles and scripts.
@@ -40,7 +52,7 @@ final class Markup
         }
         $light = '';
         foreach ($boxes as $slot => $box) {
-            if (!preg_match('/^product-[A-Za-z0-9-]{1,64}$/', $slot)) {
+            if (!preg_match('/^(product|category)-[A-Za-z0-9-]{1,64}$/D', $slot)) {
                 continue;
             }
             $light .= '<div slot="' . $slot . '" class="epic-product-box">' . $box . '</div>';

@@ -17,6 +17,15 @@ async fn fake_shop() -> String {
         if headers.get("sw-access-key").and_then(|v| v.to_str().ok()) != Some(KEY) {
             return (AxStatus::UNAUTHORIZED, Json(json!({"errors": []})));
         }
+        if body["includes"]["category"].is_array() {
+            assert_eq!(body["filter"][0]["value"], "bol");
+            return (
+                AxStatus::OK,
+                Json(
+                    json!({"elements":[{"id":BOL,"name":"Bols","breadcrumb":["Root","Cuisine","Bols"]}]}),
+                ),
+            );
+        }
         let all = [
             json!({"id": BOL, "productNumber": "SW-BOL", "translated": {"name": "Bol en grès"},
                    "cover": {"media": {"url": "https://shop.test/bol.jpg"}}}),
@@ -39,6 +48,7 @@ async fn fake_shop() -> String {
     }
     let app = axum::Router::new()
         .route("/store-api/search", post(listing))
+        .route("/store-api/category", post(listing))
         .route("/store-api/product", post(listing));
     let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
     let addr = listener.local_addr().unwrap();
@@ -116,6 +126,11 @@ async fn shopware_connector_and_product_search(pool: sqlx::PgPool) {
     );
     assert!(!audit.to_string().contains(KEY));
 
+    let categories = editor.json(&format!("{base}/categories?q=bol")).await;
+    assert_eq!(
+        categories,
+        json!([{"id":BOL,"provider":"shopware","name":"Bols","path":"Cuisine › Bols"}])
+    );
     let found = editor.json(&format!("{base}/products?q=bol")).await;
     assert_eq!(found.as_array().unwrap().len(), 1, "{found}");
     assert_eq!(found[0]["id"], BOL);

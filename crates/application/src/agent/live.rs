@@ -86,6 +86,7 @@ impl Sessions {
             "list_components" => "Consulte la bibliothèque de composants".to_string(),
             "get_component_schema" => "Lit le schéma d’un composant".into(),
             "search_contents" => "Cherche dans les contenus".into(),
+            "search_products" => "Recherche des produits dans la boutique".into(),
             "get_content" => "Lit un contenu".into(),
             "list_templates" => "Consulte les modèles de pages".into(),
             "list_assets" => "Parcourt la médiathèque".into(),

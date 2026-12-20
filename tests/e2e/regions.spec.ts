@@ -16,9 +16,9 @@ const list = [
   { id: '0190aaaa-0000-7000-8000-000000000003', component: 'products', fields: { heading: 'Nos bols', items: [
     { id: '0190aaaa-0000-7000-8000-000000000004', component: 'product_item', fields: { product: { provider: 'shopware', id: BOL, label: 'Bol' } } }] } },
 ];
-const region = (items: unknown[]) => `<epic-region data-epic-space="shop" data-epic-content="c1" data-epic-field="body" data-epic-path="/ateliers">`
+const region = (items: unknown[]) => `<epic-region data-epic-boxes="/epiccms/boxes" data-epic-space="shop" data-epic-content="c1" data-epic-field="body" data-epic-path="/ateliers">`
   + `<template shadowrootmode="open"><link rel="stylesheet" href="${CMS}/sdk/epic-region.css"><div class="epic-root">${toHtml(blocks(items, {}))}</div></template>`
-  + `<div slot="product-0190aaaa-0000-7000-8000-000000000004" class="card product-box">Bol en grès · 24 €</div></epic-region>`;
+  + `<div slot="product-0190aaaa-0000-7000-8000-000000000004" class="epic-product-box card product-box">Bol en grès · 24 €</div></epic-region>`;
 
 async function serve(page: Page) {
   await page.route(`${CMS}/sdk/**`, (route) => {
@@ -69,6 +69,11 @@ test('Une région isole ses styles et reçoit les vignettes produits de la bouti
 test('L’aperçu redessine la région du brouillon et sélectionne ses blocs', async ({ page }) => {
   await serve(page);
   const session = 'session-1';
+  await page.route(`${SHOP}/epiccms/boxes`, (route) => {
+    const items = route.request().postDataJSON();
+    return route.fulfill({ json: Object.fromEntries(Object.entries(items).map(([key, item]: [string, any]) =>
+      [key, `<div class="product-box">${item.order || item.id}</div>`])) });
+  });
   await page.route(`${CMS}/preview/v1/**`, (route) => route.fulfill({
     contentType: 'application/json', headers: { 'access-control-allow-origin': SHOP },
     body: JSON.stringify({ data: { id: 'c1', path: '/ateliers', content: { body: list }, references: { contents: {}, assets: {} } } }),
@@ -90,9 +95,14 @@ test('L’aperçu redessine la région du brouillon et sélectionne ses blocs', 
   expect(ready.space).toBe('shop');
   expect(ready.siteBlocks.product_item).toEqual([1]);
 
+  const cards = page.frameLocator('#f').locator('epic-region .product-box');
+  await expect(cards).toHaveText(BOL);
   const edited = structuredClone(list);
   (edited[0].fields.items as any)[0].fields.title = 'Tournage du grès';
-  await page.evaluate((doc) => (window as any).update({ fields: { body: doc } }), edited);
+  await page.evaluate((doc) => (window as any).update({ fields: { body: [...doc, {
+    id: 'category1', component: 'category_products', fields: { category: { id: '0123456789abcdef0123456789abcdef' }, order: 'newest' },
+  }] } }), edited);
+  await expect(cards).toHaveText([BOL, 'newest']);
   const frame = page.frameLocator('#f');
   await expect(frame.locator('epic-region .cards .card')).toHaveText('Tournage du grès');
 

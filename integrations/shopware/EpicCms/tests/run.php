@@ -26,6 +26,9 @@ $region = '<epic-region data-epic-space="shop" data-epic-content="c1"><template 
     . '</div></template></epic-region>';
 
 check(Markup::productSlots($region) === ['product-0190-a' => $bol], 'product slots with a valid id only');
+$grid = '<div class="category-products" data-epic-category="' . $bol . '" data-epic-limit="99" data-epic-order="price-asc"><slot name="category-abc">';
+check(Markup::categorySlots($grid) === ['category-abc' => [$bol, 24, 'price-asc']], 'bounded category listing');
+check(str_contains(Markup::withSlots($region, ['category-abc' => 'cards']), 'slot="category-abc"'), 'category projection');
 $filled = Markup::withSlots($region, ['product-0190-a' => '<div class="card product-box">Bol 12 €</div>', 'bad"slot' => 'x']);
 check(str_ends_with($filled, '</template><div slot="product-0190-a" class="epic-product-box"><div class="card product-box">Bol 12 €</div></div></epic-region>'), 'boxes go to the light DOM before </epic-region>');
 check(!str_contains($filled, 'bad"slot'), 'invalid slot names are dropped');

@@ -49,6 +49,39 @@ class EpicRegion extends HTMLElement {
 }
 if (!customElements.get('epic-region')) customElements.define('epic-region', EpicRegion);
 
+// Only the shop can supply HTML. Draft fields supply identifiers and sort hints.
+async function refreshBoxes(region, wrapper, signal) {
+  const path = region.dataset.epicBoxes;
+  if (!path) return;
+  const url = new URL(path, location.href);
+  if (url.origin !== location.origin) return;
+  const items = [];
+  for (const slot of wrapper.querySelectorAll('[data-epic-product] > slot, [data-epic-category] > slot')) {
+    const { epicProduct, epicCategory, epicLimit, epicOrder } = slot.parentElement.dataset;
+    items.push([slot.name, { id: epicProduct || epicCategory, limit: epicLimit, order: epicOrder }]);
+  }
+  region.querySelectorAll(':scope > .epic-product-box').forEach((box) => box.remove());
+  for (let i = 0; i < items.length; i += 4) {
+    const batch = Object.fromEntries(items.slice(i, i + 4));
+    const response = await fetch(url, {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      redirect: 'error', body: JSON.stringify(batch), signal,
+    });
+    if (!response.ok) continue;
+    const boxes = await response.json();
+    if (signal.aborted) return;
+    for (const name of Object.keys(batch)) {
+      if (typeof boxes[name] !== 'string') continue;
+      const box = document.createElement('div');
+      box.className = 'epic-product-box';
+      box.slot = name;
+      box.append(...new DOMParser().parseFromString(boxes[name], 'text/html').body.childNodes);
+      region.append(box);
+    }
+  }
+  if (items.length) await window.PluginManager?.initializePlugins();
+}
+
 async function preview() {
   const regions = [...document.querySelectorAll('epic-region')];
   if (!regions.length) return;
@@ -56,6 +89,7 @@ async function preview() {
   const space = regions[0].getAttribute('data-epic-space') || '';
   const site = createEpicCMS({ space, components: { ...renderers, site_theme: () => {} } });
   let target = null;
+  let boxes;
   let refs = { contents: {}, assets: {} };
   const draw = (fields) => {
     if (!target) return [];
@@ -63,6 +97,9 @@ async function preview() {
     const wrapper = root.querySelector('.epic-root');
     const field = target.getAttribute('data-epic-field') || 'body';
     wrapper.replaceChildren(...toDom(blocks(fields?.[field] || [], refs)));
+    boxes?.abort();
+    boxes = new AbortController();
+    refreshBoxes(target, wrapper, boxes.signal).catch(() => { /* Keep fallback links. */ });
     return [...wrapper.querySelectorAll('[data-asset-pending]')];
   };
   const bridge = site.preview({

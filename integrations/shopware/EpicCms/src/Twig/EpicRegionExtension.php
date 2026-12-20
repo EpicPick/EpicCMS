@@ -6,12 +6,16 @@ use EpicPick\EpicCms\Region\Markup;
 use EpicPick\EpicCms\Region\RegionClient;
 use EpicPick\EpicCms\Region\Settings;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Criteria;
+use Shopware\Core\Content\Product\SalesChannel\ProductAvailableFilter;
+use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\EqualsFilter;
+use Shopware\Core\Framework\DataAbstractionLayer\Search\Sorting\FieldSorting;
 use Shopware\Core\PlatformRequest;
 use Shopware\Core\SalesChannelRequest;
 use Shopware\Core\System\SalesChannel\Entity\SalesChannelRepository;
 use Shopware\Core\System\SalesChannel\SalesChannelContext;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\RequestStack;
+use Symfony\Component\Routing\Generator\UrlGeneratorInterface;
 use Twig\Environment;
 use Twig\Extension\AbstractExtension;
 use Twig\Markup as TwigMarkup;
@@ -30,6 +34,7 @@ final class EpicRegionExtension extends AbstractExtension
         private readonly Settings $settings,
         private readonly RequestStack $requests,
         private readonly SalesChannelRepository $products,
+        private readonly UrlGeneratorInterface $router,
         private readonly ?object $cacheTags = null,
     ) {
     }
@@ -108,8 +113,12 @@ final class EpicRegionExtension extends AbstractExtension
         } else {
             $html = Markup::withPath($html, $path);
             if ($context instanceof SalesChannelContext) {
-                $html = Markup::withSlots($html, $this->boxes($twig, $html, $context));
+                $html = Markup::withSlots($html, $this->boxes($twig, Markup::productSlots($html), Markup::categorySlots($html), $context));
             }
+        }
+        if ($preview && $html !== '') {
+            $endpoint = htmlspecialchars($this->router->generate('frontend.epiccms.boxes'), ENT_QUOTES, 'UTF-8');
+            $html = '<epic-region data-epic-boxes="' . $endpoint . '"' . substr($html, strlen('<epic-region'));
         }
         if ($html !== '' && !$this->scriptAdded) {
             $this->scriptAdded = true;
@@ -121,17 +130,36 @@ final class EpicRegionExtension extends AbstractExtension
     }
 
     /** @return array<string, string> slot => product box rendered by the theme */
-    private function boxes(Environment $twig, string $html, SalesChannelContext $context): array
+    public function boxes(Environment $twig, array $slots, array $categories, SalesChannelContext $context): array
     {
-        $slots = Markup::productSlots($html);
+        $boxes = [];
+        foreach ($categories as $slot => [$id, $limit, $order]) {
+            [$field, $direction] = match ($order) {
+                'newest' => ['createdAt', 'DESC'],
+                'price-asc' => ['cheapestPrice', 'ASC'],
+                'price-desc' => ['cheapestPrice', 'DESC'],
+                'name-asc' => ['name', 'ASC'],
+                default => ['sales', 'DESC'],
+            };
+            $criteria = (new Criteria())->setLimit($limit);
+            $criteria->addFilter(new ProductAvailableFilter($context->getSalesChannelId()), new EqualsFilter('categoriesRo.id', $id));
+            $criteria->addSorting(new FieldSorting($field, $direction), new FieldSorting('id'));
+            $criteria->addAssociation('cover.media')->addAssociation('options.group');
+            $cards = '';
+            foreach ($this->products->search($criteria, $context)->getEntities() as $product) {
+                $cards .= '<div class="col">' . $twig->render('@EpicCms/storefront/epic-region/product.html.twig', compact('product', 'context')) . '</div>';
+            }
+            if ($cards !== '') {
+                $boxes[$slot] = '<div class="row row-cols-1 row-cols-sm-2 row-cols-lg-4 g-3">' . $cards . '</div>';
+            }
+        }
         if ($slots === []) {
-            return [];
+            return $boxes;
         }
         $criteria = new Criteria(array_values(array_unique($slots)));
         $criteria->addAssociation('cover.media');
         $criteria->addAssociation('options.group');
         $found = $this->products->search($criteria, $context)->getEntities();
-        $boxes = [];
         foreach ($slots as $slot => $id) {
             $product = $found->get($id);
             if ($product === null) {
