@@ -167,6 +167,25 @@ kbd { font-family: var(--ec-font-mono); font-size: 11px; padding: 1px 5px; borde
 .card { background: var(--ec-surface); border: 1px solid var(--ec-border); border-radius: var(--ec-radius); box-shadow: var(--ec-shadow-1); }
 .card-head { display: flex; align-items: center; gap: var(--ec-sp-2); padding: var(--ec-sp-4) var(--ec-sp-5); border-bottom: 1px solid var(--ec-border); }
 .card-body { padding: var(--ec-sp-5); }
+.shop-settings { container-type: inline-size; }
+.shop-settings .card-head, .shop-actions { flex-wrap: wrap; gap: var(--ec-sp-4); padding: var(--ec-sp-5) var(--ec-sp-6); }
+.shop-settings .card-head .grow { flex: 1 1 16rem; }
+.shop-settings p { margin: var(--ec-sp-1) 0 0; }
+.shop-symbol { display: grid; place-items: center; width: 2.75rem; height: 2.75rem; color: var(--ec-accent); background: var(--ec-accent-soft); border-radius: var(--ec-radius); }
+.shop-fields { display: grid; grid-template-columns: 1fr 2fr 2fr; gap: var(--ec-sp-4); padding: var(--ec-sp-6); }
+.shop-fields .field { min-width: 0; margin: 0; }
+.shop-fields .field + .field { margin: 0; }
+.shop-fields .input { margin-top: auto; }
+.shop-private { display: flex; align-items: flex-start; gap: var(--ec-sp-3); margin: 0 var(--ec-sp-6) var(--ec-sp-6); cursor: pointer; }
+.shop-private input { accent-color: var(--ec-accent); margin: var(--ec-sp-1) 0 0; }
+.shop-private .muted { display: block; margin-top: var(--ec-sp-1); }
+.shop-actions { display: flex; background: var(--ec-surface-2); border-top: 1px solid var(--ec-border); border-radius: 0 0 var(--ec-radius) var(--ec-radius); }
+.shop-actions .btn-primary { margin-left: auto; }
+@container (max-width: 47rem) {
+  .shop-fields { grid-template-columns: minmax(0, 1fr); padding: var(--ec-sp-4); }
+  .shop-settings .card-head, .shop-actions { padding: var(--ec-sp-4); gap: var(--ec-sp-2); }
+  .shop-private { margin: 0 var(--ec-sp-4) var(--ec-sp-4); }
+}
 .card-body.flush { padding: 0; }
 .grid-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--ec-sp-5); }
 .grid-3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--ec-sp-5); }
@@ -304,6 +323,7 @@ epic-template-preview.template-thumb { pointer-events:none; height:56px; overflo
 .resizer:hover::after, .resizer.dragging::after, .resizer:focus-visible::after { background: var(--ec-accent); }
 .stage { flex: 1; display: flex; flex-direction: column; min-width: 0; background: var(--ec-surface-sunken); background-image: radial-gradient(var(--ec-border) 1px, transparent 1px); background-size: 18px 18px; }
 .stage-bar { display: flex; align-items: center; gap: var(--ec-sp-2); padding: var(--ec-sp-2) var(--ec-sp-4); border-bottom: 1px solid var(--ec-border); background: var(--ec-surface-2); }
+.stage-bar .shop-channel { width: auto; max-width: 32%; min-width: 0; font-size: var(--ec-fs-xs); }
 .url-pill { flex: 1; min-width: 0; height: 28px; display: flex; align-items: center; gap: 6px; padding: 0 10px; border-radius: 999px; background: var(--ec-surface); border: 1px solid var(--ec-border); color: var(--ec-text-muted); font-size: var(--ec-fs-xs); font-family: var(--ec-font-mono); }
 .stage-canvas { flex: 1; overflow: auto; display: flex; justify-content: center; padding: var(--ec-sp-5); }
 .device { background: #fff; border-radius: 10px; box-shadow: var(--ec-shadow-2); overflow: hidden; width: 100%; height: 100%; transition: width var(--ec-transition); border: 1px solid var(--ec-border); display: flex; }

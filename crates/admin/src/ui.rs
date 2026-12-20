@@ -4,6 +4,9 @@ use time::OffsetDateTime;
 
 pub fn icon_path(name: &str) -> &'static str {
     match name {
+        "shop" => {
+            "M4 10v10h16V10 M2 9l2-6h16l2 6a3 3 0 0 1-5 2 3 3 0 0 1-5 0 3 3 0 0 1-5 0 3 3 0 0 1-5-2z M9 20v-6h6v6"
+        }
         "home" => "M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z",
         "content" => "M4 4h16v16H4z M8 9h8 M8 13h8 M8 17h5",
         "schema" => "M3 3h7v7H3z M14 3h7v7h-7z M3 14h7v7H3z M17.5 14v7 M14 17.5h7",
