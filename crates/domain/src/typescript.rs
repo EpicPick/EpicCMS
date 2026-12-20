@@ -20,6 +20,11 @@ interface EpicLinkBase {
   anchor?: string;
   newTab?: boolean;
 }
+export interface EpicProduct {
+  provider: "shopware";
+  id: string;
+  label?: string;
+}
 export type EpicLink =
   | (EpicLinkBase & { kind: "url"; url: string })
   | (EpicLinkBase & { kind: "content"; contentId: string });
@@ -154,6 +159,7 @@ fn ty(out: &mut String, kind: &FieldKind, names: &BTreeMap<String, String>, dept
         FieldKind::Asset { .. } => out.push_str("EpicAsset"),
         FieldKind::Assets { .. } => out.push_str("EpicAsset[]"),
         FieldKind::Link {} => out.push_str("EpicLink"),
+        FieldKind::Product {} => out.push_str("EpicProduct"),
         FieldKind::Relation { .. } => out.push_str("EpicRelation"),
         FieldKind::Relations { .. } => out.push_str("EpicRelation[]"),
         FieldKind::Blocks { allow, .. } => {

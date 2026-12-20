@@ -185,6 +185,7 @@ pub fn field_editor(
         FieldKind::Asset { accept } => asset_field(model, value, on_change, accept, readonly),
         FieldKind::Assets { accept, .. } => assets_field(model, value, on_change, accept, readonly),
         FieldKind::Link {} => link_field(model, value, on_change, readonly),
+        FieldKind::Product {} => product_field(model, value, on_change, readonly),
         FieldKind::Relation { to } => relation_field(model, value, on_change, to, false, readonly),
         FieldKind::Relations { to, .. } => relation_field(model, value, on_change, to, true, readonly),
         FieldKind::Object { fields } => {
@@ -488,6 +489,80 @@ fn relation_field(
         }})}
     }
     .into_any()
+}
+
+/// A product of the connected shop (ADR-010): only `{provider, id, label}` is stored.
+fn product_field(
+    model: Model,
+    value: Signal<Option<Value>>,
+    on_change: Callback<Value>,
+    readonly: bool,
+) -> AnyView {
+    let picking = RwSignal::new(false);
+    let label = move || {
+        value.get().and_then(|v| {
+            let id = v.get("id").and_then(Value::as_str)?.to_string();
+            let name = v
+                .get("label")
+                .and_then(Value::as_str)
+                .unwrap_or("")
+                .to_string();
+            Some((name, id))
+        })
+    };
+    view! {
+        <div class="col" data-testid="product-field">
+            {move || label().map(|(name, id)| view! {
+                <div class="row nested-box"><span class="grow"><strong>{name}</strong><div class="xs muted mono truncate">{id}</div></span>
+                    <button type="button" class="btn btn-sm btn-ghost btn-icon" aria-label="Retirer le produit" disabled=readonly on:click=move |_| on_change.run(Value::Null)><Icon name="close" class="nav-icon"/></button></div>
+            })}
+            <button type="button" class="btn btn-sm" disabled=readonly on:click=move |_| picking.set(true)>{move || if label().is_some() { "Changer de produit" } else { "Choisir un produit" }}</button>
+        </div>
+        {move || picking.get().then(|| view! {
+            <ProductPicker model on_pick=Callback::new(move |p: CommerceProductDto| {
+                on_change.run(json!({"provider": p.provider, "id": p.id, "label": p.name}));
+                picking.set(false);
+            }) on_close=Callback::new(move |_| picking.set(false))/>
+        })}
+    }
+    .into_any()
+}
+
+#[component]
+pub fn ProductPicker(
+    model: Model,
+    on_pick: Callback<CommerceProductDto>,
+    on_close: Callback<()>,
+) -> impl IntoView {
+    let q = RwSignal::new(String::new());
+    let slug = model.slug();
+    let results = LocalResource::new(move || {
+        let url = format!(
+            "spaces/{slug}/commerce/products?limit=24&q={}",
+            api::enc(&q.get())
+        );
+        async move { api::get::<Vec<CommerceProductDto>>(&url).await }
+    });
+    view! {
+        <Modal title="Choisir un produit" on_close=on_close>
+            <div class="dialog-body">
+                <div class="search" style="margin-bottom:12px"><Icon name="search" class="nav-icon"/><input class="input" placeholder="Rechercher dans la boutique" autofocus prop:value=move || q.get() on:input=move |ev| q.set(event_target_value(&ev))/></div>
+                {move || match results.get() {
+                    None => view! { <p class="muted small">"Recherche dans la boutique…"</p> }.into_any(),
+                    Some(r) => match r {
+                    Err(e) if e.status == 404 => view! { <div class="banner">"Aucune boutique connectée : Paramètres → Boutique."</div> }.into_any(),
+                    Err(e) => view! { <div class="banner banner-error">{e.message()}</div> }.into_any(),
+                    Ok(list) if list.is_empty() => view! { <p class="muted small">"Aucun produit trouvé."</p> }.into_any(),
+                    Ok(list) => view! { <ul class="list">
+                        {list.into_iter().map(|p| { let name = p.name.clone(); let number = p.product_number.clone().unwrap_or_default(); let pick = p.clone(); view! {
+                            <li class="list-item" style="padding:8px 4px"><span class="grow"><strong>{name}</strong><div class="xs muted mono">{number}</div></span>
+                                <button class="btn btn-sm" on:click=move |_| on_pick.run(pick.clone())>"Choisir"</button></li>
+                        }}).collect::<Vec<_>>()}
+                    </ul> }.into_any(),
+                }}}
+            </div>
+        </Modal>
+    }
 }
 
 #[component]

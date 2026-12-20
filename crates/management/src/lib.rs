@@ -136,6 +136,11 @@ pub fn router(state: ApiState) -> Router {
             get(assistant_stream),
         )
         .route(
+            "/spaces/{space}/commerce",
+            get(get_commerce).put(put_commerce).delete(delete_commerce),
+        )
+        .route("/spaces/{space}/commerce/products", get(commerce_products))
+        .route(
             "/spaces/{space}/assistant/consent",
             put(give_assistant_consent).delete(withdraw_assistant_consent),
         )
@@ -951,6 +956,56 @@ async fn assistant_chat(
     let access = s.app.access(&auth.actor, &space).await?;
     Ok(Json(
         appl::agent::chat(&s.app, &auth.actor, &access, req).await?,
+    ))
+}
+
+async fn get_commerce(
+    State(s): State<ApiState>,
+    auth: Auth,
+    Path(space): Path<String>,
+) -> R<Json<Option<CommerceDto>>> {
+    let access = s.app.access(&auth.actor, &space).await?;
+    Ok(Json(appl::commerce::get(&s.app, &access).await?))
+}
+
+async fn put_commerce(
+    State(s): State<ApiState>,
+    auth: Auth,
+    Path(space): Path<String>,
+    Json(req): Json<PutCommerceRequest>,
+) -> R<Json<CommerceDto>> {
+    let access = s.app.access(&auth.actor, &space).await?;
+    Ok(Json(
+        appl::commerce::put(&s.app, &auth.actor, &access, req).await?,
+    ))
+}
+
+async fn delete_commerce(
+    State(s): State<ApiState>,
+    auth: Auth,
+    Path(space): Path<String>,
+) -> R<StatusCode> {
+    let access = s.app.access(&auth.actor, &space).await?;
+    appl::commerce::delete(&s.app, &auth.actor, &access).await?;
+    Ok(StatusCode::NO_CONTENT)
+}
+
+#[derive(Deserialize)]
+struct ProductQuery {
+    #[serde(default)]
+    q: String,
+    limit: Option<u32>,
+}
+
+async fn commerce_products(
+    State(s): State<ApiState>,
+    auth: Auth,
+    Path(space): Path<String>,
+    Query(q): Query<ProductQuery>,
+) -> R<Json<Vec<CommerceProductDto>>> {
+    let access = s.app.access(&auth.actor, &space).await?;
+    Ok(Json(
+        appl::commerce::search_products(&s.app, &access, &q.q, q.limit).await?,
     ))
 }
 

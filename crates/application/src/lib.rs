@@ -14,6 +14,7 @@ pub mod assistant;
 pub mod audit;
 pub mod auth;
 pub mod cache;
+pub mod commerce;
 pub mod contents;
 pub mod delivery;
 pub mod discussion;

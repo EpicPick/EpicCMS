@@ -369,3 +369,29 @@ pub async fn set_assistant_consent<'e>(
     .await?;
     Ok(())
 }
+
+/// Shop connected to the space (ADR-010), as stored.
+pub async fn commerce<'e>(
+    db: impl PgExecutor<'e>,
+    space_id: Uuid,
+) -> Result<Option<serde_json::Value>, sqlx::Error> {
+    sqlx::query_scalar::<_, Option<serde_json::Value>>("SELECT commerce FROM spaces WHERE id = $1")
+        .bind(space_id)
+        .fetch_optional(db)
+        .await
+        .map(Option::flatten)
+}
+
+/// Connects (or, with `None`, disconnects) the space's shop.
+pub async fn set_commerce<'e>(
+    db: impl PgExecutor<'e>,
+    space_id: Uuid,
+    commerce: Option<&serde_json::Value>,
+) -> Result<(), sqlx::Error> {
+    sqlx::query("UPDATE spaces SET commerce = $2 WHERE id = $1")
+        .bind(space_id)
+        .bind(commerce)
+        .execute(db)
+        .await?;
+    Ok(())
+}

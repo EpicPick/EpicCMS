@@ -99,6 +99,9 @@
 .toc { font-family: system-ui, sans-serif; } .toc ol { line-height: 1.9; }
 .link-list { list-style: none; padding: 0; display: grid; gap: 10px; font-family: system-ui, sans-serif; }
 .link-list li { display: flex; flex-direction: column; }
+/* commerce (ADR-010): the shop's own product box fills the slot */
+.product { display: flex; flex-direction: column; min-width: 0; }
+.product-link { display: block; padding: 18px; border: 1px solid var(--line, #e4dacd); border-radius: 12px; font: 600 15px system-ui, sans-serif; text-decoration: none; }
 .unknown { margin: 16px 6vw; padding: 16px; border: 2px dashed #c9302c; color: #c9302c; font: 14px system-ui; }
 @media (max-width: 760px) {
   .split, .text-image, .cols-2, .cols-3, .cols-4 { grid-template-columns: 1fr; }

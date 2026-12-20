@@ -38,7 +38,8 @@
   "divider",
   "breadcrumb",
   "toc",
-  "link_list"
+  "link_list",
+  "products"
  ],
  "components": [
   {
@@ -611,6 +612,78 @@
       "maxLength": 200
      }
     ]
+   }
+  },
+  {
+   "category": "Conversion",
+   "icon": "grid",
+   "tags": [
+    "élément",
+    "produit"
+   ],
+   "schema": {
+    "key": "product_item",
+    "kind": "nested",
+    "name": "Produit",
+    "fields": [
+     {
+      "key": "product",
+      "type": "product",
+      "label": "Produit de la boutique",
+      "required": true
+     }
+    ],
+    "previewField": "product"
+   }
+  },
+  {
+   "category": "Conversion",
+   "icon": "grid",
+   "tags": [
+    "produits",
+    "boutique",
+    "shopware"
+   ],
+   "schema": {
+    "key": "products",
+    "kind": "nested",
+    "name": "Produits",
+    "fields": [
+     {
+      "key": "heading",
+      "type": "text",
+      "label": "Titre de section",
+      "maxLength": 120
+     },
+     {
+      "key": "intro",
+      "type": "textarea",
+      "label": "Introduction",
+      "maxLength": 300
+     },
+     {
+      "key": "columns",
+      "type": "select",
+      "label": "Colonnes",
+      "options": [
+       "2",
+       "3",
+       "4"
+      ],
+      "default": "4"
+     },
+     {
+      "key": "items",
+      "type": "blocks",
+      "label": "Produits",
+      "allow": [
+       "product_item"
+      ],
+      "minItems": 1,
+      "maxItems": 12
+     }
+    ],
+    "previewField": "heading"
    }
   },
   {
@@ -2079,7 +2152,8 @@
        "divider",
        "breadcrumb",
        "toc",
-       "link_list"
+       "link_list",
+       "products"
       ]
      },
      {
@@ -2183,7 +2257,8 @@
        "divider",
        "breadcrumb",
        "toc",
-       "link_list"
+       "link_list",
+       "products"
       ]
      }
     ],

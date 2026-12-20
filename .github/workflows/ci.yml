@@ -33,6 +33,12 @@ jobs:
         with: { node-version: 24 }
       - run: npm ci && npm run build:bridge
       - run: node --test tests/recette/ia2.test.mjs examples/storyblok-migration/adapter.test.mjs
+      # ADR-010: the Rust renderer's references come from render-core.js
+      - run: node crates/delivery/tests/golden/generate.mjs --check
+      - name: Shopware plugin (pure helpers and PHP syntax)
+        run: |
+          docker run --rm -v "$PWD/integrations/shopware/EpicCms:/p" -w /p php:8.4-cli sh -c \
+            'find src tests -name "*.php" -print0 | xargs -0 -n1 php -l > /dev/null && php tests/run.php'
       - name: Build the four framework examples used by Playwright
         env:
           NEXT_TELEMETRY_DISABLED: "1"

@@ -5,10 +5,10 @@ RUN rustup target add wasm32-unknown-unknown && cargo install trunk --locked \
 WORKDIR /src
 COPY package*.json ./
 COPY packages/preview-bridge packages/preview-bridge
+COPY examples/demo-site/render-core.js examples/demo-site/styles.css examples/demo-site/blocks.css examples/demo-site/theme.js examples/demo-site/theme.css examples/demo-site/
 RUN npm ci && npm run build:bridge
 COPY Cargo.toml Cargo.lock ./
 COPY crates crates
-COPY examples/demo-site/render-core.js examples/demo-site/styles.css examples/demo-site/blocks.css examples/demo-site/theme.js examples/demo-site/theme.css examples/demo-site/
 RUN cd crates/admin && trunk build --release
 COPY migrations migrations
 COPY docs/api/openapi.yaml docs/api/openapi.yaml

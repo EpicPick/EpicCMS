@@ -6,6 +6,8 @@
 //!   `Cache-Control: no-store`, CORS restricted to the space's preview origins.
 #![forbid(unsafe_code)]
 
+pub mod render;
+
 use axum::extract::{Path, Query, Request, State};
 use axum::http::{HeaderMap, HeaderValue, Method, StatusCode, header};
 use axum::middleware::{self, Next};
@@ -79,6 +81,7 @@ fn cached_response(c: Cached, headers: &HeaderMap) -> Response {
 pub fn delivery_router(app: App) -> Router {
     Router::new()
         .route("/{space}/content", get(by_slug))
+        .route("/{space}/render", get(render_region))
         .route("/{space}/contents", get(list))
         .route("/{space}/contents/{id}", get(by_id))
         .route("/{space}/sitemap", get(sitemap))
@@ -166,6 +169,120 @@ async fn by_id(
     let actor = delivery_actor(&app, &headers, q.token.as_deref()).await?;
     let c = delivery::content(&app, &actor, &space, Lookup::Id(id), options(&q)?).await?;
     Ok(cached_response(c, &headers))
+}
+
+#[derive(Deserialize, Default)]
+struct RenderQuery {
+    slug: Option<String>,
+    locale: Option<String>,
+    fallback: Option<String>,
+    token: Option<String>,
+    /// `0` ignores the published `/globals/theme`.
+    theme: Option<u8>,
+    /// `0` renders plain markup instead of a declarative shadow root.
+    shadow: Option<u8>,
+    /// Blocks field to render (default `body`).
+    field: Option<String>,
+}
+
+/// Bumped whenever the markup changes, so cached fragments are not reused.
+const RENDER_VERSION: &str = "1";
+
+/// HTML fragment of a published content (ADR-010).
+async fn render_region(
+    State(app): State<App>,
+    headers: HeaderMap,
+    Path(space): Path<String>,
+    Query(q): Query<RenderQuery>,
+) -> R<Response> {
+    let actor = delivery_actor(&app, &headers, q.token.as_deref()).await?;
+    let slug = q
+        .slug
+        .clone()
+        .ok_or_else(|| AppError::bad("`slug` query parameter is required"))?;
+    let field = q.field.clone().unwrap_or_else(|| "body".into());
+    if !(1..=64).contains(&field.len())
+        || !field.starts_with(|c: char| c.is_ascii_lowercase())
+        || !field
+            .bytes()
+            .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'_')
+    {
+        return Err(AppError::bad("invalid `field`").into());
+    }
+    let opts = Options {
+        locale: q.locale.clone(),
+        fallback: match &q.fallback {
+            Some(f) => f.parse()?,
+            None => Fallback::Chain,
+        },
+        resolve_depth: 1,
+    };
+    let page = delivery::content(&app, &actor, &space, Lookup::Path(slug), opts.clone()).await?;
+    let theme = if q.theme == Some(0) {
+        None
+    } else {
+        match delivery::content(
+            &app,
+            &actor,
+            &space,
+            Lookup::Path("/globals/theme".into()),
+            opts,
+        )
+        .await
+        {
+            Ok(t) => Some(t),
+            Err(AppError::NotFound(_)) => None,
+            Err(e) => return Err(e.into()),
+        }
+    };
+    let parse = |c: &Cached| -> Result<serde_json::Value, AppError> {
+        serde_json::from_slice::<serde_json::Value>(&c.body)
+            .map(|mut v| v["data"].take())
+            .map_err(|e| AppError::Internal(e.to_string()))
+    };
+    let data = parse(&page)?;
+    let theme_fields = theme
+        .as_ref()
+        .map(|t| parse(t).map(|mut v| v["content"].take()))
+        .transpose()?;
+    let shadow = q.shadow != Some(0);
+    let cms = app.url("");
+    let etag = format!(
+        "\"{}\"",
+        epiccms_domain::hash::sha256_hex(
+            format!(
+                "{RENDER_VERSION}|{}|{}|{field}|{shadow}|{cms}",
+                page.etag,
+                theme.as_ref().map(|t| t.etag.as_str()).unwrap_or("-")
+            )
+            .as_bytes()
+        )
+    );
+    let html = render::region(&render::Region {
+        cms: &cms,
+        space: &space,
+        content: &data,
+        theme: theme_fields.as_ref(),
+        field: &field,
+        shadow,
+    });
+    let mut res = cached_response(
+        Cached {
+            body: html.into_bytes(),
+            etag,
+            cache_hit: page.cache_hit,
+        },
+        &headers,
+    );
+    res.headers_mut().insert(
+        header::CONTENT_TYPE,
+        HeaderValue::from_static("text/html; charset=utf-8"),
+    );
+    res.headers_mut().insert(
+        header::X_CONTENT_TYPE_OPTIONS,
+        HeaderValue::from_static("nosniff"),
+    );
+    Ok(res)
 }
 
 #[derive(Deserialize, Default)]

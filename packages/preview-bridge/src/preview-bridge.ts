@@ -145,9 +145,25 @@ function makeOverlay(kind: 'hover' | 'select'): HTMLDivElement {
   return box;
 }
 
+/** Open shadow roots of `<epic-region>` elements (server-rendered regions, ADR-010). */
+function regionRoots(): ParentNode[] {
+  return [document, ...Array.from(document.querySelectorAll('epic-region'))
+    .map(r => r.shadowRoot).filter((r): r is ShadowRoot => !!r)];
+}
+
 function blockElement(id: string | null): HTMLElement | null {
   if (!id) return null;
-  return document.querySelector<HTMLElement>(`[data-epic-block-id="${CSS.escape(id)}"]`);
+  const selector = `[data-epic-block-id="${CSS.escape(id)}"]`;
+  for (const root of regionRoots()) {
+    const el = root.querySelector<HTMLElement>(selector);
+    if (el) return el;
+  }
+  return null;
+}
+
+/** The event target inside open shadow roots (events are retargeted to the host). */
+function innerTarget(e: Event): EventTarget | null {
+  return e.composedPath?.()[0] ?? e.target;
 }
 
 function place(box: HTMLDivElement, el: HTMLElement | null, label?: string) {
@@ -269,14 +285,15 @@ export function createBridge(options: BridgeOptions): Bridge | null {
 
   const findBlock = (target: EventTarget | null) => (target instanceof Element ? target.closest<HTMLElement>('[data-epic-block-id]') : null);
   const onClick = (e: MouseEvent) => {
-    const anchor = e.target instanceof Element ? e.target.closest('a[href]') : null;
-    const block = findBlock(e.target);
+    const target = innerTarget(e);
+    const anchor = target instanceof Element ? target.closest('a[href]') : null;
+    const block = findBlock(target);
     if (block) {
       e.preventDefault();
       e.stopPropagation();
       const id = block.getAttribute('data-epic-block-id');
       select(id);
-      send('block_selected', { blockId: id, field: e.target instanceof Element ? e.target.closest('[data-epic-field]')?.getAttribute('data-epic-field') ?? null : null });
+      send('block_selected', { blockId: id, field: target instanceof Element ? target.closest('[data-epic-field]')?.getAttribute('data-epic-field') ?? null : null });
     } else if (anchor && options.interceptNavigation !== false) {
       const href = (anchor as HTMLAnchorElement).href;
       const url = new URL(href, window.location.href);
@@ -285,7 +302,7 @@ export function createBridge(options: BridgeOptions): Bridge | null {
     }
   };
   const onMove = (e: MouseEvent) => {
-    const el = findBlock(e.target);
+    const el = findBlock(innerTarget(e));
     place(hover, el && el.getAttribute('data-epic-block-id') !== selected ? el : null);
   };
   const onLeave = () => place(hover, null);

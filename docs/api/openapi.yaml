@@ -769,6 +769,49 @@ paths:
       parameters:
         - {name: space, in: path, required: true, schema: {type: string}}
       responses: {"200": {description: OK}, "4XX": {$ref: "#/components/responses/Problem"}}
+  /api/v1/spaces/{space}/commerce:
+    get:
+      summary: "GET /spaces/{space}/commerce — connected shop (ADR-010), or null"
+      description: "Returns provider, storeUrl, hasAccessKey and allowPrivateNetwork. The Store API access key is write-only and never returned."
+      x-required-scope: "spaces:read"
+      parameters:
+        - {name: space, in: path, required: true, schema: {type: string}}
+      responses: {"200": {description: OK}, "4XX": {$ref: "#/components/responses/Problem"}}
+    put:
+      summary: "PUT /spaces/{space}/commerce — connect a Shopware sales channel"
+      description: "Body {provider: shopware, storeUrl, accessKey?, allowPrivateNetwork?}. accessKey omitted keeps the current key. Same SSRF rules as webhooks: https and public addresses only, unless allowPrivateNetwork (members:write). Audited (space.commerce_connected), without the key."
+      x-required-scope: "settings:write"
+      parameters:
+        - {name: space, in: path, required: true, schema: {type: string}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [provider, storeUrl]
+              properties:
+                provider: {type: string, enum: [shopware]}
+                storeUrl: {type: string, format: uri}
+                accessKey: {type: string, pattern: "^[A-Za-z0-9]{8,128}$"}
+                allowPrivateNetwork: {type: boolean}
+      responses: {"200": {description: OK}, "4XX": {$ref: "#/components/responses/Problem"}}
+    delete:
+      summary: "DELETE /spaces/{space}/commerce — disconnect the shop (product references in content are kept)"
+      x-required-scope: "settings:write"
+      parameters:
+        - {name: space, in: path, required: true, schema: {type: string}}
+      responses: {"204": {description: Disconnected}, "4XX": {$ref: "#/components/responses/Problem"}}
+  /api/v1/spaces/{space}/commerce/products:
+    get:
+      summary: "GET /spaces/{space}/commerce/products?q=&limit= — search products of the connected shop"
+      description: "Calls the Store API of the shop (search, or listing without q; limit 1-24, default 12). Returns [{provider, id, name, productNumber, imageUrl}]. 404 without a connected shop, 503 when the shop does not answer."
+      x-required-scope: "content:write"
+      parameters:
+        - {name: space, in: path, required: true, schema: {type: string}}
+        - {name: q, in: query, schema: {type: string, maxLength: 100}}
+        - {name: limit, in: query, schema: {type: integer, minimum: 1, maximum: 24}}
+      responses: {"200": {description: OK}, "4XX": {$ref: "#/components/responses/Problem"}, "503": {$ref: "#/components/responses/Problem"}}
   /api/v1/spaces/{space}/assistant/streams/{stream}:
     get:
       summary: "GET /spaces/{space}/assistant/streams/{stream} — follow Epic live (Server-Sent Events)"
@@ -1170,6 +1213,18 @@ paths:
       parameters:
         - {name: space, in: path, required: true, schema: {type: string}}
       responses: {"200": {description: OK}, "304": {description: Not modified}, "4XX": {$ref: "#/components/responses/Problem"}}
+  /delivery/v1/{space}/render:
+    get:
+      summary: "HTML fragment of a published content (ADR-010): <epic-region> with a declarative shadow root."
+      description: "?slug (required), locale, fallback, field (blocks field, default body), theme=0 (ignore /globals/theme), shadow=0 (plain markup). Same blocks and escaping as render-core.js; styles at /sdk/epic-region.css. text/html, ETag/304, public cache. Drafts are never rendered."
+      security: [{bearer: []}]
+      parameters:
+        - {name: space, in: path, required: true, schema: {type: string}}
+        - {name: slug, in: query, required: true, schema: {type: string}}
+        - {name: field, in: query, schema: {type: string, pattern: "^[a-z][a-z0-9_]{0,63}$"}}
+        - {name: theme, in: query, schema: {type: integer, enum: [0, 1]}}
+        - {name: shadow, in: query, schema: {type: integer, enum: [0, 1]}}
+      responses: {"200": {description: OK, content: {text/html: {schema: {type: string}}}}, "304": {description: Not modified}, "4XX": {$ref: "#/components/responses/Problem"}}
   /delivery/v1/{space}/contents:
     get:
       summary: "Published list (?type, locale, path, cursor, limit)."

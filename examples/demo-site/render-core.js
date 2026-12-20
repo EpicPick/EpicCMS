@@ -21,6 +21,7 @@ export const LABELS = {
   newsletter: "Lettre d'information", media: 'Média', video: 'Vidéo', map: "Plan d'accès", embed: 'Contenu externe',
   faq: 'FAQ', faq_item: 'Question', tabs: 'Onglets', tab_item: 'Onglet', accordion: 'Accordéon', accordion_item: 'Panneau',
   table: 'Tableau', divider: 'Séparateur', breadcrumb: "Fil d'Ariane", toc: 'Sommaire', link_list: 'Liste de liens', link_item: 'Lien',
+  products: 'Produits', product_item: 'Produit',
 };
 
 export function safeHref(href) {
@@ -201,6 +202,14 @@ export const renderers = {
   toc: (f, refs, ctx) => h('nav', { class: 'section toc', 'aria-label': f.title || 'Sommaire' }, h('strong', { 'data-epic-field': 'title' }, f.title || 'Sommaire'),
     h('ol', {}, (ctx?.headings || []).map((x) => h('li', {}, h('a', { href: `#${x.anchor}` }, x.label))))),
   link_list: (f, refs) => h('section', { class: 'section' }, heading(f), h('ul', { class: 'link-list' }, blocks(f.items, refs))),
+  // ---------------------------------------------------------------- commerce (ADR-010)
+  // The shop plugin fills the slot with its own product box; the link is the fallback.
+  product_item: (f, refs, ctx) => {
+    const id = /^[0-9a-f]{32}$/.test(f.product?.id || '') ? f.product.id : null;
+    return h('article', { class: 'product', 'data-epic-product': id },
+      h('slot', { name: `product-${ctx?.id || ''}` }, id ? h('a', { class: 'product-link', href: `/detail/${id}` }, f.product.label || 'Voir le produit') : null));
+  },
+  products: (f, refs) => h('section', { class: 'section' }, heading(f), field('intro', 'p', f.intro, { class: 'lead' }), h('div', { class: `grid cols-${f.columns || '4'}` }, blocks(f.items, refs))),
 };
 
 /** Renders a list of blocks. `ctx` is passed to the renderers (tabs group, table of contents). */

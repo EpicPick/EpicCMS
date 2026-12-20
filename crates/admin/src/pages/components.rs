@@ -34,6 +34,7 @@ fn type_short(t: &str) -> &'static str {
         "select" => "SEL",
         "multiselect" => "MSL",
         "color" => "COL",
+        "product" => "PRD",
         "asset" => "IMG",
         "assets" => "IMGS",
         "link" => "LNK",

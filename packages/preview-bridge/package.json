@@ -7,6 +7,6 @@
   "main": "dist/preview-bridge.js",
   "types": "dist/preview-bridge.d.ts",
   "bin": {"epiccms": "./check.mjs"},
-  "files": ["dist", "check.mjs"],
-  "scripts": { "build": "tsc -p tsconfig.json" }
+  "files": ["dist", "check.mjs", "region"],
+  "scripts": { "build": "tsc -p tsconfig.json && node region/build.mjs" }
 }

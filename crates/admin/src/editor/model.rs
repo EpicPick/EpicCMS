@@ -286,7 +286,11 @@ impl Model {
         pf.and_then(|k| {
             fields
                 .and_then(|f| f.get(&k))
-                .and_then(Value::as_str)
+                // a product shows the label saved when it was picked
+                .and_then(|v| {
+                    v.as_str()
+                        .or_else(|| v.get("label").and_then(Value::as_str))
+                })
                 .map(str::to_string)
         })
         .filter(|s| !s.is_empty())

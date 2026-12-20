@@ -1427,3 +1427,43 @@ mod tests {
         assert!(r.dry_run);
     }
 }
+
+// ---------------------------------------------------------------- commerce (ADR-010)
+
+/// Shop connected to a space. The access key is write-only.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct CommerceDto {
+    pub provider: String,
+    pub store_url: String,
+    pub has_access_key: bool,
+    #[serde(default)]
+    pub allow_private_network: bool,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct PutCommerceRequest {
+    /// Only `shopware` for now.
+    pub provider: String,
+    /// Storefront base URL, e.g. `https://shop.example.com`.
+    pub store_url: String,
+    /// Store API access key of the sales channel. Omitted: keep the current one.
+    #[serde(default)]
+    pub access_key: Option<String>,
+    #[serde(default)]
+    pub allow_private_network: bool,
+}
+
+/// A product found in the connected shop, for the product picker.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct CommerceProductDto {
+    pub provider: String,
+    pub id: String,
+    pub name: String,
+    #[serde(default)]
+    pub product_number: Option<String>,
+    #[serde(default)]
+    pub image_url: Option<String>,
+}

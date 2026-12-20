@@ -146,6 +146,8 @@ pub enum FieldKind {
         max_items: Option<usize>,
     },
     Link {},
+    /// A product of the connected shop (ADR-010): only its reference is stored.
+    Product {},
     Relation {
         /// Allowed content types (root/global component keys). Empty = any.
         #[serde(default, skip_serializing_if = "Vec::is_empty")]
@@ -188,6 +190,7 @@ impl FieldKind {
             FieldKind::Asset { .. } => "asset",
             FieldKind::Assets { .. } => "assets",
             FieldKind::Link {} => "link",
+            FieldKind::Product {} => "product",
             FieldKind::Relation { .. } => "relation",
             FieldKind::Relations { .. } => "relations",
             FieldKind::Blocks { .. } => "blocks",
@@ -196,7 +199,7 @@ impl FieldKind {
     }
 
     /// All field type names supported by the MVP.
-    pub const TYPE_NAMES: [&'static str; 18] = [
+    pub const TYPE_NAMES: [&'static str; 19] = [
         "text",
         "textarea",
         "richtext",
@@ -211,6 +214,7 @@ impl FieldKind {
         "asset",
         "assets",
         "link",
+        "product",
         "relation",
         "relations",
         "blocks",

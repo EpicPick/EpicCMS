@@ -413,6 +413,61 @@ fn validate_relation(v: &Value, path: &str, to: &[String], ctx: &mut Ctx) {
     }
 }
 
+/// Shop providers a product reference may point to (ADR-010).
+pub const PRODUCT_PROVIDERS: [&str; 1] = ["shopware"];
+
+/// `true` for a Shopware identifier: 32 lowercase hexadecimal characters.
+pub fn valid_product_id(id: &str) -> bool {
+    id.len() == 32 && id.bytes().all(|b| matches!(b, b'0'..=b'9' | b'a'..=b'f'))
+}
+
+fn validate_product(v: &Value, path: &str, ctx: &mut Ctx) {
+    let Some(o) = v.as_object() else {
+        ctx.issue(path, "invalid_type", "expected a product reference");
+        return;
+    };
+    for k in o.keys() {
+        if !matches!(k.as_str(), "provider" | "id" | "label") {
+            ctx.issue(
+                path,
+                "unknown_property",
+                format!("property `{k}` is not allowed on a product"),
+            );
+        }
+    }
+    if !o
+        .get("provider")
+        .and_then(Value::as_str)
+        .is_some_and(|p| PRODUCT_PROVIDERS.contains(&p))
+    {
+        ctx.issue(
+            format!("{path}/provider"),
+            "invalid_provider",
+            "provider must be `shopware`",
+        );
+    }
+    if !o
+        .get("id")
+        .and_then(Value::as_str)
+        .is_some_and(valid_product_id)
+    {
+        ctx.issue(
+            format!("{path}/id"),
+            "invalid_product",
+            "id must be a product identifier (32 lowercase hexadecimal characters)",
+        );
+    }
+    if let Some(l) = o.get("label")
+        && !l.as_str().is_some_and(|s| s.chars().count() <= 200)
+    {
+        ctx.issue(
+            format!("{path}/label"),
+            "invalid_label",
+            "label must be a string of at most 200 characters",
+        );
+    }
+}
+
 fn validate_link(v: &Value, path: &str, ctx: &mut Ctx) {
     let Some(o) = v.as_object() else {
         ctx.issue(path, "invalid_type", "expected a link object");
@@ -574,6 +629,7 @@ fn validate_value(def: &FieldDef, v: &Value, path: &str, depth: usize, ctx: &mut
             }
         },
         FieldKind::Link {} => validate_link(v, path, ctx),
+        FieldKind::Product {} => validate_product(v, path, ctx),
         FieldKind::Relation { to } => validate_relation(v, path, to, ctx),
         FieldKind::Relations { to, max_items } => match v.as_array() {
             None => ctx.issue(path, "invalid_type", "expected an array of relations"),
