@@ -49,24 +49,17 @@ Le test contrôle le statut, le type MIME, le schéma JSON et la cohérence des 
 `ETag` ou `X-Request-Id`. Les variantes de chaque opération de bloc restent validées
 par le domaine.
 
-### Plan de remplacement de chrono (RUSTSEC-2026-0543)
+### Dates et suivi de chrono (RUSTSEC-2026-0543)
 
-Inventaire du 19 décembre : 24 fichiers Rust utilisent `chrono::`. Les dépendances
-directes concernent le domaine, les contrats, la persistance, l’application, Management,
-le worker, l’API et l’admin. `cargo tree -i chrono --depth 1` signale aussi SQLx et
-`object_store` ; la suppression des imports seuls laisserait la dépendance transitive.
+Le domaine, les contrats, SQLx et l’admin utilisent `time`. Pour les instants,
+utiliser `OffsetDateTime` et `#[serde(with = "time::serde::rfc3339")]` (variante
+`::option` avec `default` pour un champ facultatif). Dans `json!`, formater
+explicitement en RFC 3339. PostgreSQL conserve les colonnes `timestamptz` et
+leur précision à la microseconde ; aucune réécriture des révisions.
 
-1. Figer les cas limites avant migration : RFC 3339 en UTC avec fractions et décalages,
-   aller-retour PostgreSQL `timestamptz` à la microseconde, dates sans heure, expiration
-   de jetons, délais du worker et conversion locale du navigateur. Vérifier les exports
-   et les contrats REST/MCP sur des données de test existantes.
-2. Évaluer `time` (déjà transitif côté serveur) avec SQLx et WASM. Exiger une
-   sérialisation RFC 3339 explicite pour les instants, préserver le format des dates
-   civiles et valider sur les deux cibles avant de décider de la dépendance.
-3. Migrer ensemble les DTO et leurs conversions SQLx, puis les calculs applicatifs
-   et l’admin. Ne pas modifier les colonnes PostgreSQL ni réécrire les révisions.
-4. Réexaminer les fonctionnalités Cargo et versions de `object_store` et SQLx.
-   Vérifier les deux verrous par `cargo tree -i chrono` et
-   `cargo tree --manifest-path crates/admin/Cargo.toml --target wasm32-unknown-unknown -i chrono`.
-   Retirer la dérogation quand les deux graphes sont exempts de `chrono`, puis relancer
-   `cargo deny check`, les tests PostgreSQL, la compilation WASM et Playwright.
+Au 20 décembre, `cargo tree -i chrono --depth 2` montre encore `object_store`
+0.14.3, qui exige `chrono` sans option de désactivation. L’admin en est exempt :
+`cargo tree --manifest-path crates/admin/Cargo.toml --target wasm32-unknown-unknown -i chrono`
+ne trouve aucun paquet correspondant. `cargo deny check` passe sans dérogation :
+son contrôle des dépendances non maintenues est limité par défaut aux dépendances
+directes du workspace. Vérifier les deux graphes à chaque mise à jour du stockage.

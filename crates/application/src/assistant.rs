@@ -191,7 +191,7 @@ pub(crate) async fn check_quota(app: &App, actor: &Actor) -> AppResult<()> {
     let Some(id) = actor.id else {
         return Ok(());
     };
-    let since = chrono::Utc::now() - chrono::Duration::hours(24);
+    let since = time::OffsetDateTime::now_utc() - time::Duration::hours(24);
     let used = epiccms_persistence::audit::count_assistant_requests(&app.db, id, since).await?;
     if used >= limit {
         return Err(AppError::QuotaExceeded(format!(
@@ -215,7 +215,7 @@ pub async fn set_consent(
     let user = actor
         .user_id
         .ok_or_else(|| AppError::forbidden("only a person can agree to this"))?;
-    let consent = give.then(|| (chrono::Utc::now(), user));
+    let consent = give.then(|| (time::OffsetDateTime::now_utc(), user));
     epiccms_persistence::spaces::set_assistant_consent(&app.db, access.id(), consent).await?;
     crate::audit::record(
         &app.db,

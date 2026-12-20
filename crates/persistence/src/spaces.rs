@@ -1,9 +1,9 @@
 //! Organizations, spaces and memberships.
-use chrono::{DateTime, Utc};
 use serde_json::Value;
 use sqlx::types::Json;
 use sqlx::{FromRow, PgExecutor};
 use std::collections::BTreeMap;
+use time::OffsetDateTime;
 use uuid::Uuid;
 
 type SiteBlocks = Json<BTreeMap<String, Vec<i32>>>;
@@ -13,7 +13,7 @@ pub struct OrganizationRow {
     pub id: Uuid,
     pub name: String,
     pub slug: String,
-    pub created_at: DateTime<Utc>,
+    pub created_at: OffsetDateTime,
 }
 
 pub async fn insert_org<'e>(
@@ -60,7 +60,7 @@ pub async fn list_orgs<'e>(db: impl PgExecutor<'e>) -> Result<Vec<OrganizationRo
 pub struct SpaceRow {
     pub site_blocks: Option<SiteBlocks>,
     /// When and by whom sending content to the assistant model was agreed (NULL: never).
-    pub assistant_consent_at: Option<DateTime<Utc>>,
+    pub assistant_consent_at: Option<OffsetDateTime>,
     pub assistant_consent_by: Option<Uuid>,
     pub id: Uuid,
     pub organization_id: Uuid,
@@ -74,8 +74,8 @@ pub struct SpaceRow {
     pub agent_publish_policy: String,
     pub guidelines: String,
     pub delivery_generation: i64,
-    pub created_at: DateTime<Utc>,
-    pub archived_at: Option<DateTime<Utc>>,
+    pub created_at: OffsetDateTime,
+    pub archived_at: Option<OffsetDateTime>,
     pub is_template: bool,
 }
 
@@ -231,7 +231,7 @@ pub struct MemberRow {
     pub email: String,
     pub display_name: String,
     pub role: String,
-    pub created_at: DateTime<Utc>,
+    pub created_at: OffsetDateTime,
 }
 
 pub async fn upsert_membership<'e>(
@@ -306,7 +306,7 @@ pub struct RedirectRow {
     pub from_path: String,
     pub to_path: String,
     pub status_code: i32,
-    pub created_at: DateTime<Utc>,
+    pub created_at: OffsetDateTime,
 }
 
 pub async fn insert_redirect<'e>(
@@ -357,7 +357,7 @@ pub async fn delete_redirect<'e>(
 pub async fn set_assistant_consent<'e>(
     db: impl PgExecutor<'e>,
     space_id: Uuid,
-    consent: Option<(DateTime<Utc>, Uuid)>,
+    consent: Option<(OffsetDateTime, Uuid)>,
 ) -> Result<(), sqlx::Error> {
     sqlx::query(
         "UPDATE spaces SET assistant_consent_at = $2, assistant_consent_by = $3 WHERE id = $1",

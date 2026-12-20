@@ -5,7 +5,6 @@ use crate::error::{AppError, AppResult};
 use crate::outbox::{self, events};
 use crate::{App, SpaceAccess, audit, security};
 use bytes::Bytes;
-use chrono::{Duration, Utc};
 use epiccms_domain::auth::Scope;
 use epiccms_domain::hash::sha256_hex;
 use epiccms_persistence::assets::{self as repo, AssetFilter, AssetRow};
@@ -14,6 +13,7 @@ use epiccms_persistence::cursor::{Cursor, page_size};
 use epiccms_shared_contracts::*;
 use serde_json::json;
 use std::collections::BTreeMap;
+use time::{Duration, OffsetDateTime};
 use uuid::Uuid;
 
 pub mod variants;
@@ -114,7 +114,7 @@ pub async fn prepare(
     }
     let id = Uuid::now_v7();
     let token = security::random_secret();
-    let expires_at = Utc::now() + Duration::minutes(app.config.upload_ttl_minutes);
+    let expires_at = OffsetDateTime::now_utc() + Duration::minutes(app.config.upload_ttl_minutes);
     let row = repo::insert_pending(
         &app.db,
         id,

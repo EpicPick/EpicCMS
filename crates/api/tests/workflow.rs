@@ -17,7 +17,8 @@ fn transition(from: &str, to: &str) -> Value {
     json!({"from":from,"to":to,"locale":"fr-FR","expectedVersion":2,"workflowVersion":1})
 }
 fn schedule() -> Value {
-    json!({"revision":2,"publishAt":chrono::Utc::now()+chrono::Duration::hours(1)})
+    let future = time::OffsetDateTime::now_utc() + time::Duration::hours(1);
+    json!({"revision":2,"publishAt":future.format(&time::format_description::well_known::Rfc3339).unwrap()})
 }
 
 #[sqlx::test(migrator = "epiccms_persistence::MIGRATOR")]

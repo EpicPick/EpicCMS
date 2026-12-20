@@ -1,8 +1,8 @@
 //! Read models for the Content Delivery API (published only) and the Preview API (drafts).
 use crate::cursor::Cursor;
-use chrono::{DateTime, Utc};
 use serde_json::Value;
 use sqlx::{FromRow, PgExecutor, Postgres, QueryBuilder};
+use time::OffsetDateTime;
 use uuid::Uuid;
 
 #[derive(Debug, Clone, FromRow)]
@@ -16,8 +16,8 @@ pub struct ResolvedRow {
     pub revision_number: i32,
     pub content: Value,
     pub content_hash: String,
-    pub published_at: Option<DateTime<Utc>>,
-    pub updated_at: DateTime<Utc>,
+    pub published_at: Option<OffsetDateTime>,
+    pub updated_at: OffsetDateTime,
 }
 
 /// The internal item name tracks the latest draft. Derive public names from
@@ -119,7 +119,7 @@ pub struct SitemapRow {
     pub item_id: Uuid,
     pub locale: String,
     pub path: String,
-    pub published_at: Option<DateTime<Utc>>,
+    pub published_at: Option<OffsetDateTime>,
     pub robots: Option<String>,
 }
 

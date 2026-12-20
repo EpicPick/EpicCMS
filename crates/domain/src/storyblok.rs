@@ -206,11 +206,18 @@ impl Converter {
                 }
                 FieldKind::Datetime {} if v.is_string() => {
                     let s = v.as_str().unwrap();
-                    if let Ok(date) = chrono::NaiveDateTime::parse_from_str(s, "%Y-%m-%d %H:%M") {
+                    if let Ok(date) = time::PrimitiveDateTime::parse(
+                        s,
+                        time::macros::format_description!("[year]-[month]-[day] [hour]:[minute]"),
+                    ) {
                         self.warnings.insert(format!(
                             "{name}.{k} : heure sans fuseau interprétée en UTC."
                         ));
-                        json!(date.and_utc())
+                        json!(
+                            date.assume_utc()
+                                .format(&time::format_description::well_known::Rfc3339)
+                                .map_err(|e| e.to_string())?
+                        )
                     } else {
                         v.clone()
                     }

@@ -30,7 +30,7 @@ fn viewport(name: Option<&str>) -> AppResult<(u32, u32)> {
 }
 
 /// Pending jobs by ticket hash, with their expiry.
-type Jobs = HashMap<Vec<u8>, (DateTime<Utc>, Value)>;
+type Jobs = HashMap<Vec<u8>, (OffsetDateTime, Value)>;
 
 #[derive(Default)]
 pub struct Tickets {
@@ -40,7 +40,7 @@ pub struct Tickets {
 impl Tickets {
     fn issue(&self, job: Value) -> String {
         let ticket = new_token(TICKET_PREFIX);
-        let now = Utc::now();
+        let now = OffsetDateTime::now_utc();
         let mut map = self.inner.lock().unwrap_or_else(|e| e.into_inner());
         map.retain(|_, (exp, _)| *exp > now);
         map.insert(
@@ -54,7 +54,11 @@ impl Tickets {
     pub fn redeem(&self, ticket: &str) -> AppResult<Value> {
         let mut map = self.inner.lock().unwrap_or_else(|e| e.into_inner());
         match map.remove(&token_hash(ticket)) {
-            Some((exp, job)) if exp > Utc::now() && ticket.starts_with(TICKET_PREFIX) => Ok(job),
+            Some((exp, job))
+                if exp > OffsetDateTime::now_utc() && ticket.starts_with(TICKET_PREFIX) =>
+            {
+                Ok(job)
+            }
             _ => Err(AppError::not_found("review ticket")),
         }
     }
@@ -325,7 +329,7 @@ mod tests {
             .lock()
             .unwrap()
             .values_mut()
-            .for_each(|(exp, _)| *exp = Utc::now() - Duration::seconds(1));
+            .for_each(|(exp, _)| *exp = OffsetDateTime::now_utc() - Duration::seconds(1));
         assert!(t.redeem(&old).is_err(), "expired tickets are refused");
     }
 

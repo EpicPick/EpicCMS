@@ -1,7 +1,7 @@
 //! Page templates of a space (every query is scoped by `space_id`).
-use chrono::{DateTime, Utc};
 use serde_json::Value;
 use sqlx::{FromRow, PgExecutor};
+use time::OffsetDateTime;
 use uuid::Uuid;
 
 #[derive(Debug, Clone, FromRow)]
@@ -15,8 +15,8 @@ pub struct TemplateRow {
     pub content_type: String,
     pub document: Value,
     pub created_by: Option<Uuid>,
-    pub created_at: DateTime<Utc>,
-    pub updated_at: DateTime<Utc>,
+    pub created_at: OffsetDateTime,
+    pub updated_at: OffsetDateTime,
 }
 
 const COLS: &str = "id, space_id, key, name, description, category, content_type, document, created_by, created_at, updated_at";

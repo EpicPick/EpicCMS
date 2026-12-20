@@ -276,7 +276,9 @@ async fn login(
         .and_then(|v| v.to_str().ok())
         .map(|v| v.split(',').next().unwrap_or("").trim().to_string());
     let out = appl::auth::login(&s.app, &req.email, &req.password, ua, ip.as_deref()).await?;
-    let max_age = (out.expires_at - chrono::Utc::now()).num_seconds().max(0);
+    let max_age = (out.expires_at - time::OffsetDateTime::now_utc())
+        .whole_seconds()
+        .max(0);
     let info = appl::auth::session_info(&s.app, &out.actor, &out.csrf_token).await?;
     let mut res = Json(info).into_response();
     res.headers_mut().insert(

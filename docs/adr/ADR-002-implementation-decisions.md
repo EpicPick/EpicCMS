@@ -152,8 +152,8 @@ RLS PostgreSQL (défense en profondeur à valider), OIDC.
 |---|---|
 | axum, tokio, tower, tower-http | Serveur HTTP, middlewares (trace, request-id, limites, compression) |
 | serde, serde_json | Sérialisation DTO / JSONB |
-| sqlx (postgres, uuid, chrono, json, migrate) | Accès PostgreSQL, migrations versionnées |
-| uuid (v7), chrono | Identifiants et dates UTC |
+| sqlx (postgres, uuid, time, json, migrate) | Accès PostgreSQL, migrations versionnées |
+| uuid (v7), time | Identifiants et instants UTC. `time` remplace les usages directs de `chrono` (RUSTSEC-2026-0543), prend en charge `timestamptz`, les dates civiles, la sérialisation explicite RFC 3339 et l’horloge WASM via `wasm-bindgen`. |
 | thiserror, anyhow (binaires uniquement) | Erreurs |
 | argon2, rand, sha2, hmac, base64, subtle | Mots de passe, jetons, signatures webhook, comparaison constante |
 | object_store (aws) | Stockage S3-compatible et système de fichiers |

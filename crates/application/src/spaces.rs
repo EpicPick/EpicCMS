@@ -2,7 +2,6 @@
 use crate::actor::Actor;
 use crate::error::{AppError, AppResult};
 use crate::{App, SpaceAccess, audit, mappers, security};
-use chrono::{Duration, Utc};
 use epiccms_domain::auth::{AgentPublishPolicy, Role, Scope, TokenKind};
 use epiccms_domain::text::{normalize_email, normalize_locale, normalize_path, slugify};
 use epiccms_persistence::spaces::{self as repo, NewSpace, SpaceRow, SpaceUpdate};
@@ -12,6 +11,7 @@ use serde_json::json;
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::sync::RwLock;
 use std::time::Instant;
+use time::{Duration, OffsetDateTime};
 use uuid::Uuid;
 
 /// Small in-process cache of space rows by slug/id for the read-heavy Delivery API.
@@ -586,7 +586,7 @@ pub async fn create_token(
         }
     }
     let expires_at = match req.expires_in_days {
-        Some(d) if (1..=3650).contains(&d) => Some(Utc::now() + Duration::days(d)),
+        Some(d) if (1..=3650).contains(&d) => Some(OffsetDateTime::now_utc() + Duration::days(d)),
         Some(_) => {
             return Err(AppError::invalid(
                 "/expiresInDays",
@@ -595,7 +595,7 @@ pub async fn create_token(
             ));
         }
         None if kind == TokenKind::Delivery => None,
-        None => Some(Utc::now() + Duration::days(90)),
+        None => Some(OffsetDateTime::now_utc() + Duration::days(90)),
     };
     let secret = security::new_token(kind.prefix());
     let prefix: String = secret.chars().take(kind.prefix().len() + 6).collect();

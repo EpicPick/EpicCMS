@@ -1,6 +1,6 @@
 //! Content folders (tree without cycles, materialised path).
-use chrono::{DateTime, Utc};
 use sqlx::{FromRow, PgExecutor};
+use time::OffsetDateTime;
 use uuid::Uuid;
 
 #[derive(Debug, Clone, FromRow)]
@@ -11,7 +11,7 @@ pub struct FolderRow {
     pub name: String,
     pub slug: String,
     pub path: String,
-    pub created_at: DateTime<Utc>,
+    pub created_at: OffsetDateTime,
 }
 
 const COLS: &str = "id, space_id, parent_id, name, slug, path, created_at";

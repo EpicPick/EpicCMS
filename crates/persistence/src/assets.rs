@@ -1,8 +1,8 @@
 //! Media assets and asset folders.
 use crate::cursor::Cursor;
-use chrono::{DateTime, Utc};
 use serde_json::Value;
 use sqlx::{FromRow, PgExecutor, Postgres, QueryBuilder};
+use time::OffsetDateTime;
 use uuid::Uuid;
 
 #[derive(Debug, Clone, FromRow)]
@@ -24,9 +24,9 @@ pub struct AssetRow {
     pub attribution: Option<String>,
     pub status: String,
     pub rejection_reason: Option<String>,
-    pub upload_expires_at: Option<DateTime<Utc>>,
-    pub created_at: DateTime<Utc>,
-    pub updated_at: DateTime<Utc>,
+    pub upload_expires_at: Option<OffsetDateTime>,
+    pub created_at: OffsetDateTime,
+    pub updated_at: OffsetDateTime,
 }
 
 const COLS: &str = "id, space_id, folder_id, object_key, filename, declared_mime, mime, size_bytes, max_bytes, sha256, \
@@ -81,7 +81,7 @@ pub async fn insert_pending<'e>(
     declared_mime: Option<&str>,
     max_bytes: i64,
     upload_token_hash: &[u8],
-    upload_expires_at: DateTime<Utc>,
+    upload_expires_at: OffsetDateTime,
     created_by: Option<Uuid>,
 ) -> Result<AssetRow, sqlx::Error> {
     sqlx::query_as(crate::sql!(
@@ -299,7 +299,7 @@ pub struct AssetFolderRow {
     pub id: Uuid,
     pub parent_id: Option<Uuid>,
     pub name: String,
-    pub created_at: DateTime<Utc>,
+    pub created_at: OffsetDateTime,
 }
 
 pub async fn insert_folder<'e>(

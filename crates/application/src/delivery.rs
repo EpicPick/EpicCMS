@@ -159,7 +159,7 @@ pub fn public_asset_url(app: &App, space_slug: &str, id: Uuid, filename: &str) -
 }
 
 pub fn signed_asset_url(app: &App, space_slug: &str, id: Uuid, filename: &str) -> String {
-    let exp = chrono::Utc::now().timestamp() + 3600;
+    let exp = time::OffsetDateTime::now_utc().unix_timestamp() + 3600;
     let sig = security::asset_signature(&app.config.secret_key, id, exp);
     format!(
         "{}?exp={exp}&sig={sig}",

@@ -1,7 +1,7 @@
 //! Idempotency keys, preview sessions and publication requests (agent approvals).
-use chrono::{DateTime, Utc};
 use serde_json::Value;
 use sqlx::{FromRow, PgExecutor};
+use time::OffsetDateTime;
 use uuid::Uuid;
 
 pub async fn editorial<'e>(
@@ -85,7 +85,7 @@ pub struct PreviewSessionRow {
     pub space_id: Uuid,
     pub item_id: Uuid,
     pub locale: String,
-    pub expires_at: DateTime<Utc>,
+    pub expires_at: OffsetDateTime,
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -98,7 +98,7 @@ pub async fn insert_preview_session<'e>(
     token_hash: &[u8],
     created_by_kind: &str,
     created_by: Option<Uuid>,
-    expires_at: DateTime<Utc>,
+    expires_at: OffsetDateTime,
 ) -> Result<(), sqlx::Error> {
     sqlx::query(
         "INSERT INTO preview_sessions (id, space_id, item_id, locale, token_hash, created_by_kind, created_by, expires_at)
@@ -154,9 +154,9 @@ pub struct PublicationRequestRow {
     pub note: Option<String>,
     pub status: String,
     pub decided_by: Option<Uuid>,
-    pub decided_at: Option<DateTime<Utc>>,
-    pub expires_at: DateTime<Utc>,
-    pub created_at: DateTime<Utc>,
+    pub decided_at: Option<OffsetDateTime>,
+    pub expires_at: OffsetDateTime,
+    pub created_at: OffsetDateTime,
 }
 
 const PR_SELECT: &str = "SELECT p.id, p.space_id, p.item_id, i.name AS item_name, p.locale, p.revision_id, p.revision_number,
@@ -176,7 +176,7 @@ pub struct NewPublicationRequest<'a> {
     pub requested_by: Option<Uuid>,
     pub requested_label: &'a str,
     pub note: Option<&'a str>,
-    pub expires_at: DateTime<Utc>,
+    pub expires_at: OffsetDateTime,
 }
 
 pub async fn insert_publication_request<'e>(

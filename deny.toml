@@ -1,9 +1,3 @@
-[advisories]
-ignore = [
-    # No maintained chrono release; track migration of SQLx and domain timestamps.
-    { id = "RUSTSEC-2026-0543", reason = "Unmaintained chrono; pending timestamp migration" },
-]
-
 [licenses]
 exceptions = [
     { crate = "rav1e", allow = ["BSD-2-Clause"] },

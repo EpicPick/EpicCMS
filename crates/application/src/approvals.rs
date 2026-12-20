@@ -4,12 +4,12 @@ use crate::actor::Actor;
 use crate::error::{AppError, AppResult};
 use crate::outbox::{self, events};
 use crate::{App, SpaceAccess, audit, contents, mappers};
-use chrono::{Duration, Utc};
 use epiccms_domain::auth::Scope;
 use epiccms_persistence::contents as content_repo;
 use epiccms_persistence::workflow::{self as repo, NewPublicationRequest};
 use epiccms_shared_contracts::*;
 use serde_json::json;
+use time::{Duration, OffsetDateTime};
 use uuid::Uuid;
 
 pub async fn request(
@@ -66,7 +66,7 @@ pub async fn request(
             requested_by: actor.id,
             requested_label: &actor.label,
             note: req.note.as_deref(),
-            expires_at: Utc::now() + Duration::hours(app.config.approval_ttl_hours),
+            expires_at: OffsetDateTime::now_utc() + Duration::hours(app.config.approval_ttl_hours),
         },
     )
     .await?;

@@ -1,7 +1,7 @@
 //! Transactional outbox, webhooks and webhook deliveries.
-use chrono::{DateTime, Utc};
 use serde_json::Value;
 use sqlx::{FromRow, PgExecutor};
+use time::OffsetDateTime;
 use uuid::Uuid;
 
 #[derive(Debug, Clone, FromRow)]
@@ -11,7 +11,7 @@ pub struct OutboxRow {
     pub event_type: String,
     pub payload: Value,
     pub attempts: i32,
-    pub created_at: DateTime<Utc>,
+    pub created_at: OffsetDateTime,
 }
 
 pub async fn enqueue<'e>(
@@ -111,7 +111,7 @@ pub struct WebhookRow {
     pub secret_version: i32,
     pub active: bool,
     pub allow_private_network: bool,
-    pub created_at: DateTime<Utc>,
+    pub created_at: OffsetDateTime,
 }
 
 const WH_COLS: &str =
@@ -238,11 +238,11 @@ pub struct DeliveryRow {
     pub payload: Value,
     pub status: String,
     pub attempts: i32,
-    pub next_attempt_at: DateTime<Utc>,
+    pub next_attempt_at: OffsetDateTime,
     pub last_status_code: Option<i32>,
     pub last_error: Option<String>,
-    pub created_at: DateTime<Utc>,
-    pub delivered_at: Option<DateTime<Utc>>,
+    pub created_at: OffsetDateTime,
+    pub delivered_at: Option<OffsetDateTime>,
 }
 
 const DL_COLS: &str = "id, space_id, webhook_id, event_id, event_type, payload, status, attempts, next_attempt_at, \

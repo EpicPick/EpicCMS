@@ -1,6 +1,6 @@
 //! Users, sessions and API credentials.
-use chrono::{DateTime, Utc};
 use sqlx::{FromRow, PgExecutor};
+use time::OffsetDateTime;
 use uuid::Uuid;
 
 #[derive(Debug, Clone, FromRow)]
@@ -11,8 +11,8 @@ pub struct UserRow {
     pub password_hash: Option<String>,
     pub is_instance_admin: bool,
     pub status: String,
-    pub created_at: DateTime<Utc>,
-    pub last_login_at: Option<DateTime<Utc>>,
+    pub created_at: OffsetDateTime,
+    pub last_login_at: Option<OffsetDateTime>,
 }
 
 const USER_COLS: &str =
@@ -95,8 +95,8 @@ pub struct SessionRow {
     pub id: Uuid,
     pub user_id: Uuid,
     pub csrf_token: String,
-    pub expires_at: DateTime<Utc>,
-    pub last_seen_at: DateTime<Utc>,
+    pub expires_at: OffsetDateTime,
+    pub last_seen_at: OffsetDateTime,
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -106,7 +106,7 @@ pub async fn insert_session<'e>(
     token_hash: &[u8],
     user_id: Uuid,
     csrf_token: &str,
-    expires_at: DateTime<Utc>,
+    expires_at: OffsetDateTime,
     user_agent: Option<&str>,
     ip: Option<&str>,
 ) -> Result<(), sqlx::Error> {
@@ -143,7 +143,7 @@ pub async fn find_session<'e>(
 pub async fn touch_session<'e>(
     db: impl PgExecutor<'e>,
     id: Uuid,
-    expires_at: DateTime<Utc>,
+    expires_at: OffsetDateTime,
 ) -> Result<(), sqlx::Error> {
     sqlx::query("UPDATE sessions SET last_seen_at = now(), expires_at = $2 WHERE id = $1")
         .bind(id)
@@ -179,10 +179,10 @@ pub struct CredentialRow {
     pub token_prefix: String,
     pub scopes: Vec<String>,
     pub created_by: Option<Uuid>,
-    pub created_at: DateTime<Utc>,
-    pub expires_at: Option<DateTime<Utc>>,
-    pub revoked_at: Option<DateTime<Utc>>,
-    pub last_used_at: Option<DateTime<Utc>>,
+    pub created_at: OffsetDateTime,
+    pub expires_at: Option<OffsetDateTime>,
+    pub revoked_at: Option<OffsetDateTime>,
+    pub last_used_at: Option<OffsetDateTime>,
 }
 
 const CRED_COLS: &str = "id, space_id, kind, name, token_prefix, scopes, created_by, created_at, expires_at, revoked_at, last_used_at";
@@ -198,7 +198,7 @@ pub async fn insert_credential<'e>(
     token_prefix: &str,
     scopes: &[String],
     created_by: Option<Uuid>,
-    expires_at: Option<DateTime<Utc>>,
+    expires_at: Option<OffsetDateTime>,
 ) -> Result<CredentialRow, sqlx::Error> {
     sqlx::query_as(crate::sql!(
         "INSERT INTO api_credentials (id, space_id, kind, name, token_hash, token_prefix, scopes, created_by, expires_at)

@@ -1,6 +1,6 @@
 //! Design-system components (see crates/admin/style).
-use chrono::{DateTime, Utc};
 use leptos::prelude::*;
+use time::OffsetDateTime;
 
 pub fn icon_path(name: &str) -> &'static str {
     match name {
@@ -58,14 +58,16 @@ pub fn state_badge(state: &str) -> AnyView {
     view! { <span class=class>{label}</span> }.into_any()
 }
 
-pub fn relative(ts: &DateTime<Utc>) -> String {
-    let secs = (Utc::now() - *ts).num_seconds();
+pub fn relative(ts: &OffsetDateTime) -> String {
+    let secs = (OffsetDateTime::now_utc() - *ts).whole_seconds();
     match secs {
         s if s < 45 => "à l'instant".into(),
         s if s < 3600 => format!("il y a {} min", (s / 60).max(1)),
         s if s < 86_400 => format!("il y a {} h", s / 3600),
         s if s < 7 * 86_400 => format!("il y a {} j", s / 86_400),
-        _ => ts.format("%d/%m/%Y").to_string(),
+        _ => ts
+            .format(time::macros::format_description!("[day]/[month]/[year]"))
+            .unwrap_or_default(),
     }
 }
 

@@ -1,7 +1,7 @@
 //! Component definitions and immutable versions.
-use chrono::{DateTime, Utc};
 use serde_json::Value;
 use sqlx::{FromRow, PgExecutor};
+use time::OffsetDateTime;
 use uuid::Uuid;
 
 #[derive(Debug, Clone, FromRow)]
@@ -13,9 +13,9 @@ pub struct DefinitionRow {
     pub description: Option<String>,
     pub kind: String,
     pub latest_version: i32,
-    pub created_at: DateTime<Utc>,
-    pub updated_at: DateTime<Utc>,
-    pub archived_at: Option<DateTime<Utc>>,
+    pub created_at: OffsetDateTime,
+    pub updated_at: OffsetDateTime,
+    pub archived_at: Option<OffsetDateTime>,
     pub category: Option<String>,
     pub icon: Option<String>,
     pub tags: Vec<String>,
@@ -167,7 +167,7 @@ pub struct VersionRow {
     pub version: i32,
     pub schema: Value,
     pub created_by: Option<Uuid>,
-    pub created_at: DateTime<Utc>,
+    pub created_at: OffsetDateTime,
 }
 
 pub async fn insert_version<'e>(

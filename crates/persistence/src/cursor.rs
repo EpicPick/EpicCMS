@@ -1,18 +1,24 @@
 //! Opaque pagination cursors: base64url("<rfc3339 timestamp>|<uuid>").
 use base64::Engine;
 use base64::engine::general_purpose::URL_SAFE_NO_PAD;
-use chrono::{DateTime, Utc};
+use time::OffsetDateTime;
 use uuid::Uuid;
 
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Cursor {
-    pub ts: DateTime<Utc>,
+    pub ts: OffsetDateTime,
     pub id: Uuid,
 }
 
 impl Cursor {
     pub fn encode(&self) -> String {
-        URL_SAFE_NO_PAD.encode(format!("{}|{}", self.ts.to_rfc3339(), self.id))
+        URL_SAFE_NO_PAD.encode(format!(
+            "{}|{}",
+            self.ts
+                .format(&time::format_description::well_known::Rfc3339)
+                .expect("database timestamp in RFC 3339 range"),
+            self.id
+        ))
     }
 
     pub fn decode(s: &str) -> Option<Self> {
@@ -20,7 +26,9 @@ impl Cursor {
         let text = String::from_utf8(raw).ok()?;
         let (ts, id) = text.split_once('|')?;
         Some(Cursor {
-            ts: DateTime::parse_from_rfc3339(ts).ok()?.with_timezone(&Utc),
+            ts: OffsetDateTime::parse(ts, &time::format_description::well_known::Rfc3339)
+                .ok()?
+                .to_offset(time::UtcOffset::UTC),
             id: Uuid::parse_str(id).ok()?,
         })
     }
@@ -37,11 +45,11 @@ mod tests {
     #[test]
     fn roundtrip() {
         let c = Cursor {
-            ts: Utc::now(),
+            ts: OffsetDateTime::now_utc(),
             id: Uuid::now_v7(),
         };
         let d = Cursor::decode(&c.encode()).unwrap();
-        assert_eq!(d.id, c.id);
+        assert_eq!(d, c);
         assert!(Cursor::decode("garbage!").is_none());
         assert_eq!(page_size(Some(10_000), 20, 100), 100);
         assert_eq!(page_size(Some(0), 20, 100), 1);

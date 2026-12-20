@@ -515,18 +515,18 @@ fn validate_value(def: &FieldDef, v: &Value, path: &str, depth: usize, ctx: &mut
             }
         }
         FieldKind::Date {} => {
-            if !v
-                .as_str()
-                .is_some_and(|s| chrono::NaiveDate::parse_from_str(s, "%Y-%m-%d").is_ok())
-            {
+            if !v.as_str().is_some_and(|s| {
+                time::Date::parse(s, time::macros::format_description!("[year]-[month]-[day]"))
+                    .is_ok()
+            }) {
                 ctx.issue(path, "invalid_date", "expected a date YYYY-MM-DD");
             }
         }
         FieldKind::Datetime {} => {
-            if !v
-                .as_str()
-                .is_some_and(|s| chrono::DateTime::parse_from_rfc3339(s).is_ok())
-            {
+            if !v.as_str().is_some_and(|s| {
+                time::OffsetDateTime::parse(s, &time::format_description::well_known::Rfc3339)
+                    .is_ok()
+            }) {
                 ctx.issue(path, "invalid_datetime", "expected an RFC 3339 date-time");
             }
         }
@@ -778,6 +778,22 @@ pub(crate) mod tests {
             "seo":{"title":"Services","description":"Nos services"}
         }))
         .unwrap()
+    }
+
+    #[test]
+    fn civil_dates_require_a_real_calendar_day() {
+        let reg = registry();
+        let mut doc = sample_doc();
+        for (date, valid) in [
+            ("2024-02-29", true),
+            ("2025-02-29", false),
+            ("2024-04-31", false),
+        ] {
+            doc.fields.get_mut("body").unwrap()[1]["fields"]["items"][0]["fields"]["meta"]["date"] =
+                json!(date);
+            let (issues, _) = validate_document(&doc, &reg);
+            assert_eq!(issues.is_empty(), valid, "{date}: {issues:?}");
+        }
     }
 
     #[test]

@@ -28,10 +28,10 @@ pub struct TransitionRequest {
     pub to: String,
 }
 
-use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use std::collections::BTreeMap;
+use time::OffsetDateTime;
 use uuid::Uuid;
 
 /// Cursor-paginated list.
@@ -126,7 +126,8 @@ pub struct SpaceDto {
     pub role: Option<String>,
     /// Effective scopes of the caller in this space.
     pub scopes: Vec<String>,
-    pub created_at: DateTime<Utc>,
+    #[serde(with = "time::serde::rfc3339")]
+    pub created_at: OffsetDateTime,
     /// The space can be duplicated to start a new project.
     #[serde(default)]
     pub is_template: bool,
@@ -184,7 +185,8 @@ pub struct TemplateDto {
     /// Names of the top-level sections, in order (for previews).
     pub sections: Vec<String>,
     pub document: Document,
-    pub updated_at: DateTime<Utc>,
+    #[serde(with = "time::serde::rfc3339")]
+    pub updated_at: OffsetDateTime,
 }
 
 /// Saves a template from an existing content (`from`) or from a document.
@@ -276,10 +278,14 @@ pub struct TokenDto {
     pub name: String,
     pub prefix: String,
     pub scopes: Vec<String>,
-    pub created_at: DateTime<Utc>,
-    pub expires_at: Option<DateTime<Utc>>,
-    pub revoked_at: Option<DateTime<Utc>>,
-    pub last_used_at: Option<DateTime<Utc>>,
+    #[serde(with = "time::serde::rfc3339")]
+    pub created_at: OffsetDateTime,
+    #[serde(default, with = "time::serde::rfc3339::option")]
+    pub expires_at: Option<OffsetDateTime>,
+    #[serde(default, with = "time::serde::rfc3339::option")]
+    pub revoked_at: Option<OffsetDateTime>,
+    #[serde(default, with = "time::serde::rfc3339::option")]
+    pub last_used_at: Option<OffsetDateTime>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -331,7 +337,8 @@ pub struct ComponentDto {
     pub kind: String,
     pub latest_version: i32,
     pub schema: ComponentSchema,
-    pub updated_at: DateTime<Utc>,
+    #[serde(with = "time::serde::rfc3339")]
+    pub updated_at: OffsetDateTime,
     /// Folder of the component library (e.g. "En-têtes"); none = unsorted.
     #[serde(default)]
     pub category: Option<String>,
@@ -346,7 +353,8 @@ pub struct ComponentDto {
 pub struct ComponentVersionDto {
     pub version: i32,
     pub schema: ComponentSchema,
-    pub created_at: DateTime<Utc>,
+    #[serde(with = "time::serde::rfc3339")]
+    pub created_at: OffsetDateTime,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -491,8 +499,10 @@ pub struct ContentSummaryDto {
     pub state: String,
     pub workflow_state: String,
     pub published_version: Option<i32>,
-    pub published_at: Option<DateTime<Utc>>,
-    pub updated_at: DateTime<Utc>,
+    #[serde(default, with = "time::serde::rfc3339::option")]
+    pub published_at: Option<OffsetDateTime>,
+    #[serde(with = "time::serde::rfc3339")]
+    pub updated_at: OffsetDateTime,
     pub last_author: String,
     pub last_author_kind: String,
 }
@@ -527,9 +537,11 @@ pub struct ContentDto {
     pub state: String,
     pub workflow_state: String,
     pub published_version: Option<i32>,
-    pub published_at: Option<DateTime<Utc>>,
+    #[serde(default, with = "time::serde::rfc3339::option")]
+    pub published_at: Option<OffsetDateTime>,
     pub locales: Vec<LocaleStatus>,
-    pub updated_at: DateTime<Utc>,
+    #[serde(with = "time::serde::rfc3339")]
+    pub updated_at: OffsetDateTime,
     pub archived: bool,
 }
 
@@ -733,7 +745,8 @@ pub struct AssistantPlanDto {
     pub preview: Option<SitePreview>,
     pub id: Uuid,
     pub actions: Vec<AssistantPlanAction>,
-    pub expires_at: DateTime<Utc>,
+    #[serde(with = "time::serde::rfc3339")]
+    pub expires_at: OffsetDateTime,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
@@ -832,7 +845,8 @@ pub struct AssistantProposalDto {
 pub struct ScheduleRequest {
     pub locale: Option<String>,
     pub revision: i32,
-    pub publish_at: DateTime<Utc>,
+    #[serde(with = "time::serde::rfc3339")]
+    pub publish_at: OffsetDateTime,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -841,7 +855,8 @@ pub struct PublicationSchedule {
     pub id: Uuid,
     pub locale: String,
     pub revision: i32,
-    pub publish_at: DateTime<Utc>,
+    #[serde(with = "time::serde::rfc3339")]
+    pub publish_at: OffsetDateTime,
     pub failure: Option<String>,
 }
 
@@ -862,7 +877,8 @@ pub struct PublishResult {
     pub content_id: Uuid,
     pub locale: String,
     pub published_version: Option<i32>,
-    pub published_at: Option<DateTime<Utc>>,
+    #[serde(default, with = "time::serde::rfc3339::option")]
+    pub published_at: Option<OffsetDateTime>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, Default)]
@@ -891,7 +907,8 @@ pub struct RevisionSummaryDto {
     pub author_kind: String,
     pub author: String,
     pub message: Option<String>,
-    pub created_at: DateTime<Utc>,
+    #[serde(with = "time::serde::rfc3339")]
+    pub created_at: OffsetDateTime,
     pub is_draft: bool,
     pub is_published: bool,
 }
@@ -906,7 +923,8 @@ pub struct RevisionDto {
     pub author_kind: String,
     pub author: String,
     pub message: Option<String>,
-    pub created_at: DateTime<Utc>,
+    #[serde(with = "time::serde::rfc3339")]
+    pub created_at: OffsetDateTime,
     pub document: Document,
 }
 
@@ -953,7 +971,8 @@ pub struct DeliveryContent {
     pub locale: String,
     pub path: String,
     pub revision: i32,
-    pub published_at: Option<DateTime<Utc>>,
+    #[serde(default, with = "time::serde::rfc3339::option")]
+    pub published_at: Option<OffsetDateTime>,
     pub content: serde_json::Map<String, Value>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub seo: Option<Seo>,
@@ -1012,7 +1031,8 @@ pub struct SitemapEntry {
     pub id: Uuid,
     pub locale: String,
     pub path: String,
-    pub updated_at: Option<DateTime<Utc>>,
+    #[serde(default, with = "time::serde::rfc3339::option")]
+    pub updated_at: Option<OffsetDateTime>,
     pub alternates: Vec<Alternate>,
 }
 
@@ -1048,7 +1068,8 @@ pub struct AssetDto {
     pub rejection_reason: Option<String>,
     /// Authenticated management URL of the original.
     pub url: String,
-    pub created_at: DateTime<Utc>,
+    #[serde(with = "time::serde::rfc3339")]
+    pub created_at: OffsetDateTime,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, Default)]
@@ -1071,7 +1092,8 @@ pub struct UploadTicket {
     pub upload_url: String,
     pub upload_token: String,
     pub max_bytes: i64,
-    pub expires_at: DateTime<Utc>,
+    #[serde(with = "time::serde::rfc3339")]
+    pub expires_at: OffsetDateTime,
     /// Then `POST` here to verify and finalise.
     pub complete_url: String,
 }
@@ -1119,7 +1141,8 @@ pub struct PreviewSessionDto {
     pub session_id: Uuid,
     /// Short-lived bearer token for `/preview/v1`. Sent to the site by postMessage only.
     pub token: String,
-    pub expires_at: DateTime<Utc>,
+    #[serde(with = "time::serde::rfc3339")]
+    pub expires_at: OffsetDateTime,
     pub space_id: Uuid,
     pub space: String,
     pub content_id: Uuid,
@@ -1142,7 +1165,8 @@ pub struct WebhookDto {
     pub active: bool,
     pub secret_version: i32,
     pub allow_private_network: bool,
-    pub created_at: DateTime<Utc>,
+    #[serde(with = "time::serde::rfc3339")]
+    pub created_at: OffsetDateTime,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -1183,9 +1207,12 @@ pub struct WebhookDeliveryDto {
     pub attempts: i32,
     pub last_status_code: Option<i32>,
     pub last_error: Option<String>,
-    pub next_attempt_at: DateTime<Utc>,
-    pub created_at: DateTime<Utc>,
-    pub delivered_at: Option<DateTime<Utc>>,
+    #[serde(with = "time::serde::rfc3339")]
+    pub next_attempt_at: OffsetDateTime,
+    #[serde(with = "time::serde::rfc3339")]
+    pub created_at: OffsetDateTime,
+    #[serde(default, with = "time::serde::rfc3339::option")]
+    pub delivered_at: Option<OffsetDateTime>,
 }
 
 // ---------------------------------------------------------------- audit, approvals, dashboard
@@ -1202,7 +1229,8 @@ pub struct AuditEventDto {
     pub target_id: Option<Uuid>,
     pub request_id: Option<String>,
     pub changes: Value,
-    pub created_at: DateTime<Utc>,
+    #[serde(with = "time::serde::rfc3339")]
+    pub created_at: OffsetDateTime,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
@@ -1219,9 +1247,12 @@ pub struct PublicationRequestDto {
     pub requested_by: String,
     pub note: Option<String>,
     pub status: String,
-    pub decided_at: Option<DateTime<Utc>>,
-    pub expires_at: DateTime<Utc>,
-    pub created_at: DateTime<Utc>,
+    #[serde(default, with = "time::serde::rfc3339::option")]
+    pub decided_at: Option<OffsetDateTime>,
+    #[serde(with = "time::serde::rfc3339")]
+    pub expires_at: OffsetDateTime,
+    #[serde(with = "time::serde::rfc3339")]
+    pub created_at: OffsetDateTime,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]

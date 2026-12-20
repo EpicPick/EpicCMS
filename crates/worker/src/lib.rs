@@ -7,12 +7,12 @@
 //!    redirects not followed, bounded timeouts, exponential backoff and dead-letter.
 #![forbid(unsafe_code)]
 
-use chrono::Utc;
 use epiccms_application::{App, security, webhooks};
 use epiccms_persistence::outbox as repo;
 use serde_json::json;
 use std::net::SocketAddr;
 use std::time::Duration;
+use time::OffsetDateTime;
 use tokio::sync::watch;
 
 #[derive(Debug, Clone)]
@@ -130,7 +130,8 @@ async fn process_outbox(app: &App, cfg: &WorkerConfig) -> Result<usize, sqlx::Er
             "id": ev.id,
             "type": ev.event_type,
             "spaceId": space_id,
-            "createdAt": ev.created_at,
+            "createdAt": ev.created_at.format(&time::format_description::well_known::Rfc3339)
+                .map_err(|e| sqlx::Error::Encode(Box::new(e)))?,
             "data": ev.payload,
         });
         for h in hooks {
@@ -234,7 +235,7 @@ async fn send(
         .build()
         .map_err(|e| (None, e.to_string(), false))?;
     let body = serde_json::to_vec(&d.payload).unwrap_or_default();
-    let ts = Utc::now().timestamp();
+    let ts = OffsetDateTime::now_utc().unix_timestamp();
     let secret = security::webhook_secret(&app.config.secret_key, hook.id, hook.secret_version);
     let res = client
         .post(url)

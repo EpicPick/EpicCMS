@@ -67,7 +67,7 @@ pub async fn create(
         .await?
         .ok_or_else(|| AppError::not_found("revision"))?;
     validate_publication(app, &mut tx, space, rev.content).await?;
-    if req.publish_at <= chrono::Utc::now() {
+    if req.publish_at <= time::OffsetDateTime::now_utc() {
         return Err(AppError::invalid(
             "/publishAt",
             "past",

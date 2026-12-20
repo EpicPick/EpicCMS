@@ -142,5 +142,5 @@ Epic est intégré à l’administration. Le [serveur MCP](docs/adr/ADR-001-Epic
 
 - 0.9 : confirmer la CI GitHub après réduction des artefacts de test (disque saturé lors de l’édition de liens le 20 décembre).
 - 4.3 : valider la [migration Storyblok](docs/api/storyblok.md) sur un espace réel et son frontend, y compris les médias, les traductions et la protection des modifications locales.
-- Remplacer `chrono` (dérogation RUSTSEC-2026-0543 dans `deny.toml`).
+- Migration directe vers `time` terminée ; suivre [la dépendance transitive de `object_store` à `chrono`](docs/runbooks/development.md#dates-et-suivi-de-chrono-rustsec-2026-0543).
 - [Sauvegardes concurrentes](docs/recette/RAPPORT.md#écritures-concurrentes--20-décembre-2026) : 1 200 écritures, p95 de 62,70 ms. Reste à suivre la mémoire sur plusieurs heures sous charge et à vérifier les autres parcours clavier et contrats HTTP.

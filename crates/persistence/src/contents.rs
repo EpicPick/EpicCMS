@@ -1,8 +1,8 @@
 //! Content items, per-locale pointers, immutable revisions and references.
 use crate::cursor::Cursor;
-use chrono::{DateTime, Utc};
 use serde_json::Value;
 use sqlx::{FromRow, PgExecutor, Postgres, QueryBuilder};
+use time::OffsetDateTime;
 use uuid::Uuid;
 
 #[derive(Debug, Clone, FromRow)]
@@ -14,9 +14,9 @@ pub struct ItemRow {
     pub content_type: String,
     pub name: String,
     pub external_id: Option<String>,
-    pub created_at: DateTime<Utc>,
-    pub updated_at: DateTime<Utc>,
-    pub archived_at: Option<DateTime<Utc>>,
+    pub created_at: OffsetDateTime,
+    pub updated_at: OffsetDateTime,
+    pub archived_at: Option<OffsetDateTime>,
 }
 
 const ITEM_COLS: &str = "i.id, i.space_id, i.folder_id, i.content_type_id, d.key AS content_type, i.name, i.external_id, \
@@ -137,7 +137,7 @@ pub struct Schedule {
     pub item_id: Uuid,
     pub locale: String,
     pub revision: i32,
-    pub publish_at: DateTime<Utc>,
+    pub publish_at: OffsetDateTime,
     pub user_id: Uuid,
     pub failure: Option<String>,
 }
@@ -225,7 +225,7 @@ pub struct RevisionRow {
     pub author_id: Option<Uuid>,
     pub author_label: String,
     pub message: Option<String>,
-    pub created_at: DateTime<Utc>,
+    pub created_at: OffsetDateTime,
 }
 
 const REV_COLS: &str = "id, item_id, locale, revision_number, schema_versions, content, content_hash, author_kind, \
@@ -311,7 +311,7 @@ pub struct RevisionSummaryRow {
     pub author_kind: String,
     pub author_label: String,
     pub message: Option<String>,
-    pub created_at: DateTime<Utc>,
+    pub created_at: OffsetDateTime,
 }
 
 pub async fn list_revisions<'e>(
@@ -358,9 +358,9 @@ pub struct LocaleRow {
     pub published_revision_id: Option<Uuid>,
     pub version: i32,
     pub workflow_state: String,
-    pub published_at: Option<DateTime<Utc>>,
+    pub published_at: Option<OffsetDateTime>,
     pub published_version: Option<i32>,
-    pub updated_at: DateTime<Utc>,
+    pub updated_at: OffsetDateTime,
 }
 
 const LOC_COLS: &str = "item_id, locale, path, archived, draft_revision_id, published_revision_id, version, \
@@ -624,8 +624,8 @@ pub struct ContentSummaryRow {
     pub version: i32,
     pub workflow_state: String,
     pub published_version: Option<i32>,
-    pub published_at: Option<DateTime<Utc>>,
-    pub updated_at: DateTime<Utc>,
+    pub published_at: Option<OffsetDateTime>,
+    pub updated_at: OffsetDateTime,
     pub archived: bool,
     pub author_label: String,
     pub author_kind: String,

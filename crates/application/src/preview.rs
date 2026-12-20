@@ -2,11 +2,11 @@
 use crate::actor::Actor;
 use crate::error::{AppError, AppResult};
 use crate::{App, SpaceAccess, audit, contents, delivery, security};
-use chrono::{Duration, Utc};
 use epiccms_domain::auth::Scope;
 use epiccms_persistence::{contents as content_repo, delivery as repo, workflow};
 use epiccms_shared_contracts::*;
 use serde_json::json;
+use time::{Duration, OffsetDateTime};
 use uuid::Uuid;
 
 pub const TOKEN_PREFIX: &str = "ecms_prv_";
@@ -25,7 +25,7 @@ pub async fn create_session(
         .ok_or_else(|| AppError::not_found("content"))?;
     let token = security::new_token(TOKEN_PREFIX);
     let id = Uuid::now_v7();
-    let expires_at = Utc::now() + Duration::minutes(app.config.preview_ttl_minutes);
+    let expires_at = OffsetDateTime::now_utc() + Duration::minutes(app.config.preview_ttl_minutes);
     workflow::insert_preview_session(
         &app.db,
         id,

@@ -14,7 +14,26 @@ async fn due(env: &Env, space: Uuid) {
 }
 
 fn request() -> Value {
-    json!({"revision":2,"publishAt":chrono::Utc::now()+chrono::Duration::hours(1)})
+    let future = time::OffsetDateTime::now_utc() + time::Duration::hours(1);
+    json!({"revision":2,"publishAt":future.format(&time::format_description::well_known::Rfc3339).unwrap()})
+}
+
+#[sqlx::test(migrator = "epiccms_persistence::MIGRATOR")]
+async fn schedule_preserves_microseconds_and_normalizes_offset(pool: sqlx::PgPool) {
+    let env = start(pool).await;
+    env.space("alpha", None).await;
+    let page = env.page("alpha", "Date", "/date").await;
+    let id = page["id"].as_str().unwrap();
+    let url = format!("/api/v1/spaces/alpha/contents/{id}/schedule");
+    let input = json!({"revision":2,"publishAt":"2099-01-01T00:30:00.123456+01:00"});
+    assert_eq!(
+        env.admin.post(&url, input).await.status(),
+        StatusCode::CREATED
+    );
+    assert_eq!(
+        env.admin.json(&url).await["publishAt"],
+        "2098-12-31T23:30:00.123456Z"
+    );
 }
 
 #[sqlx::test(migrator = "epiccms_persistence::MIGRATOR")]

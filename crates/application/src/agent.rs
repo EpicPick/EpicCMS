@@ -15,7 +15,6 @@ use crate::error::{AppError, AppResult};
 use crate::schemas::{self, Registry, registry};
 use crate::security::{constant_time_eq, new_token, token_hash};
 use crate::{App, SpaceAccess, audit};
-use chrono::{DateTime, Duration, Utc};
 use epiccms_domain::auth::{ActorKind, Scope};
 use epiccms_domain::diff::diff_documents;
 use epiccms_domain::document::default_fields;
@@ -31,6 +30,7 @@ use std::collections::HashMap;
 use std::future::Future;
 use std::pin::Pin;
 use std::sync::Mutex;
+use time::{Duration, OffsetDateTime};
 use uuid::Uuid;
 pub mod live;
 pub mod review;
@@ -198,14 +198,14 @@ fn french_summary(summary: &str) -> String {
 
 struct Session {
     token_hash: Option<Vec<u8>>,
-    token_expires: DateTime<Utc>,
+    token_expires: OffsetDateTime,
     actor: Actor,
     space_id: Uuid,
     space_slug: String,
     plan: Vec<Staged>,
     previous_site: Option<Value>,
     site: Option<SitePreview>,
-    expires_at: DateTime<Utc>,
+    expires_at: OffsetDateTime,
     /// Live stream of the admin that sent the request, if it opened one.
     stream: Option<Uuid>,
     /// Pages of a page plan as they will look once applied (keyed by page key).
@@ -228,10 +228,10 @@ impl Sessions {
     }
 
     fn open(&self, actor: &Actor, access: &SpaceAccess) -> (Uuid, String) {
-        let now = Utc::now();
+        let now = OffsetDateTime::now_utc();
         let mut map = self.lock();
         map.retain(|_, s| s.expires_at > now);
-        let mine: Vec<(Uuid, DateTime<Utc>)> = map
+        let mine: Vec<(Uuid, OffsetDateTime)> = map
             .iter()
             .filter(|(_, s)| s.actor.user_id == actor.user_id)
             .map(|(id, s)| (*id, s.expires_at))
@@ -265,7 +265,7 @@ impl Sessions {
     /// Resolves a session token (used by the assistant MCP endpoint).
     pub fn authenticate(&self, token: &str) -> AppResult<Uuid> {
         let hash = token_hash(token);
-        let now = Utc::now();
+        let now = OffsetDateTime::now_utc();
         self.lock()
             .iter()
             .find(|(_, s)| {
@@ -288,7 +288,7 @@ impl Sessions {
         let map = self.lock();
         let s = map
             .get(&id)
-            .filter(|s| s.expires_at > Utc::now())
+            .filter(|s| s.expires_at > OffsetDateTime::now_utc())
             .ok_or_else(|| AppError::not_found("assistant plan"))?;
         Ok((s.actor.clone(), s.space_slug.clone()))
     }
@@ -1251,7 +1251,7 @@ fn own_session(app: &App, actor: &Actor, access: &SpaceAccess, plan: Uuid) -> Ap
     let map = app.agent.lock();
     let s = map
         .get(&plan)
-        .filter(|s| s.expires_at > Utc::now())
+        .filter(|s| s.expires_at > OffsetDateTime::now_utc())
         .ok_or_else(|| AppError::not_found("assistant plan"))?;
     if s.actor.user_id != actor.user_id || s.space_id != access.id() {
         return Err(AppError::not_found("assistant plan"));

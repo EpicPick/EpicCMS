@@ -14,7 +14,7 @@ const STREAM_TTL_MINUTES: i64 = 20;
 struct Stream {
     user: Uuid,
     tx: broadcast::Sender<Value>,
-    expires_at: DateTime<Utc>,
+    expires_at: OffsetDateTime,
 }
 
 #[derive(Default)]
@@ -29,7 +29,7 @@ impl Live {
 
     /// The stream `id` of `user`, created if needed. Another user's id is unknown.
     fn get_or_create(&self, user: Uuid, id: Uuid) -> AppResult<broadcast::Sender<Value>> {
-        let now = Utc::now();
+        let now = OffsetDateTime::now_utc();
         let mut map = self.lock();
         map.retain(|_, s| s.expires_at > now || s.tx.receiver_count() > 0);
         let s = map.entry(id).or_insert_with(|| Stream {

@@ -56,7 +56,7 @@ pub fn Schedule(model: Model) -> impl IntoView {
         if let Some(Ok(Some(s))) = job.get()
             && s.failure.is_none()
         {
-            let ms = (s.publish_at.timestamp_millis() - chrono::Utc::now().timestamp_millis())
+            let ms = ((s.publish_at - time::OffsetDateTime::now_utc()).whole_milliseconds())
                 .clamp(3000, 60000);
             timer.set_value(Some(gloo_timers::callback::Timeout::new(
                 ms as u32,
@@ -67,8 +67,16 @@ pub fn Schedule(model: Model) -> impl IntoView {
     let submit = move |_| {
         let input = date.get_untracked();
         let d = js_sys::Date::new(&input.clone().into());
-        let Some(publish_at) = chrono::DateTime::from_timestamp_millis(d.get_time() as i64)
-            .filter(|t| *t > chrono::Utc::now() && iso_to_local(&t.to_rfc3339()) == input)
+        let Some(publish_at) =
+            time::OffsetDateTime::from_unix_timestamp_nanos(d.get_time() as i128 * 1_000_000)
+                .ok()
+                .filter(|t| {
+                    *t > time::OffsetDateTime::now_utc()
+                        && iso_to_local(
+                            &t.format(&time::format_description::well_known::Rfc3339)
+                                .unwrap_or_default(),
+                        ) == input
+                })
         else {
             state().error("Choisis une date future valide dans ton fuseau horaire.");
             return;
@@ -112,7 +120,7 @@ pub fn Schedule(model: Model) -> impl IntoView {
                             let url = format!("{}/schedule/{}?locale={}",path(model),s.id,api::enc(&s.locale));
                             let failed = s.failure.is_some();
                             view! {
-                                <p>{format!("Révision {} · {} · {} (heure locale)",s.revision,s.locale,iso_to_local(&s.publish_at.to_rfc3339()).replace('T'," "))}</p>
+                                <p>{format!("Révision {} · {} · {} (heure locale)",s.revision,s.locale,iso_to_local(&s.publish_at.format(&time::format_description::well_known::Rfc3339).unwrap_or_default()).replace('T'," "))}</p>
                                 {s.failure.map(|code|view! { <p role="alert">{format!("Publication impossible ({code}). Vérifie les droits et le contenu avant de reprogrammer.")}</p> })}
                                 <p class="help">"Publier ou dépublier manuellement annule la programmation de cette langue."</p>
                                 <button class="btn" disabled=move || busy.get() on:click=move |_| {

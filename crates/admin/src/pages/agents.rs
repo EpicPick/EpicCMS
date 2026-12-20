@@ -110,7 +110,7 @@ pub fn Agents() -> impl IntoView {
                             <tr><td><a href=format!("/s/{s}/edit/{}?locale={}", r.content_id, r.locale)><strong>{r.content_name.clone()}</strong></a><div class="xs muted">{r.note.clone().unwrap_or_default()}</div></td>
                                 <td class="small">{format!("rév. {} · ", r.revision)}<code class="xs">{r.content_hash[..12].to_string()}</code></td>
                                 <td class="small"><span class="tag">{r.requested_by_kind.clone()}</span>" "{r.requested_by.clone()}</td>
-                                <td><span class="badge plain">{r.status.clone()}</span></td><td class="small muted">{r.expires_at.format("%d/%m %H:%M").to_string()}</td>
+                                <td><span class="badge plain">{r.status.clone()}</span></td><td class="small muted">{r.expires_at.format(time::macros::format_description!("[day]/[month] [hour]:[minute]")).unwrap_or_default()}</td>
                                 <td class="row">{pending.then(|| view! {
                                     <button class="btn btn-sm btn-success" disabled=move || !can(&space.get(), "content:publish") on:click=move |_| decide(id, "approve", false)>"Approuver"</button>
                                     <button class="btn btn-sm" disabled=move || !can(&space.get(), "content:publish") on:click=move |_| decide(id, "approve", true)>"Approuver et publier"</button>

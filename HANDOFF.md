@@ -65,8 +65,9 @@ Base de démo existante : `epiccms migrate`, puis activer `atelier` (panneau ou 
 Le quota Claude Code a bloqué B au premier essai et A au suivant. Après réinitialisation,
 relancer la commande documentée, compléter les mesures et valider les deux scénarios.
 
-**2. Dette** : remplacement de `chrono` (RUSTSEC-2026-0543, voir le runbook de développement) et
-mesures de sauvegarde sous charge.
+**2. Dette** : migration directe vers `time` réalisée. `chrono` reste imposé par `object_store`
+(RUSTSEC-2026-0543, voir le runbook de développement). Mesure sur dix brouillons dans le
+rapport de recette ; reste à suivre la mémoire sur plusieurs heures.
 
 **3. Ensuite** : faire lire `/globals/theme` aux exemples Next.js, Nuxt, Astro et Symfony (non
 prioritaire selon la personne).

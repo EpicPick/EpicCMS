@@ -112,7 +112,7 @@ pub fn verify_asset_signature(
     exp: i64,
     sig: &str,
 ) -> bool {
-    exp > chrono::Utc::now().timestamp()
+    exp > time::OffsetDateTime::now_utc().unix_timestamp()
         && constant_time_eq(
             asset_signature(server_key, asset_id, exp).as_bytes(),
             sig.as_bytes(),
@@ -142,7 +142,7 @@ mod tests {
         assert_ne!(s1, webhook_secret(b"k", id, 2));
         let sig = webhook_signature(&s1, 1700000000, b"{}");
         assert!(sig.starts_with("t=1700000000,v1="));
-        let exp = chrono::Utc::now().timestamp() + 60;
+        let exp = time::OffsetDateTime::now_utc().unix_timestamp() + 60;
         let a = asset_signature(b"k", id, exp);
         assert!(verify_asset_signature(b"k", id, exp, &a));
         assert!(!verify_asset_signature(

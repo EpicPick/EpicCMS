@@ -29,7 +29,8 @@ pub mod storyblok;
 pub struct Manifest {
     pub format: String,
     pub version: u32,
-    pub exported_at: chrono::DateTime<chrono::Utc>,
+    #[serde(with = "time::serde::rfc3339")]
+    pub exported_at: time::OffsetDateTime,
     pub space: Value,
     pub counts: BTreeMap<String, usize>,
     pub checksums: BTreeMap<String, String>,
@@ -309,7 +310,7 @@ pub async fn export_zip_with(
     let manifest = Manifest {
         format: FORMAT.into(),
         version: FORMAT_VERSION,
-        exported_at: chrono::Utc::now(),
+        exported_at: time::OffsetDateTime::now_utc(),
         space: space_meta(access),
         counts: BTreeMap::from([
             ("components".into(), comps.len()),

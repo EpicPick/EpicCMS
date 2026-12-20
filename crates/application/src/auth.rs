@@ -2,18 +2,18 @@
 use crate::actor::{Actor, TokenGrant};
 use crate::error::{AppError, AppResult};
 use crate::{App, audit, mappers, security};
-use chrono::{DateTime, Duration, Utc};
 use epiccms_domain::auth::{ActorKind, Scope, TokenKind};
 use epiccms_domain::text::normalize_email;
 use epiccms_persistence::identity;
 use epiccms_shared_contracts::{CreateUserRequest, SessionInfo, UserDto};
 use serde_json::json;
+use time::{Duration, OffsetDateTime};
 use uuid::Uuid;
 
 pub struct LoginOutcome {
     pub session_token: String,
     pub csrf_token: String,
-    pub expires_at: DateTime<Utc>,
+    pub expires_at: OffsetDateTime,
     pub user: UserDto,
     pub actor: Actor,
 }
@@ -73,7 +73,7 @@ pub async fn login(
     }
     let token = security::random_secret();
     let csrf = security::random_secret();
-    let expires_at = Utc::now() + Duration::hours(app.config.session_ttl_hours);
+    let expires_at = OffsetDateTime::now_utc() + Duration::hours(app.config.session_ttl_hours);
     let mut tx = app.db.begin().await?;
     identity::insert_session(
         &mut *tx,
@@ -130,11 +130,11 @@ pub async fn authenticate_session(app: &App, token: &str) -> AppResult<Option<Se
     if user.status != "active" {
         return Ok(None);
     }
-    if Utc::now() - s.last_seen_at > Duration::minutes(5) {
+    if OffsetDateTime::now_utc() - s.last_seen_at > Duration::minutes(5) {
         identity::touch_session(
             &app.db,
             s.id,
-            Utc::now() + Duration::hours(app.config.session_ttl_hours),
+            OffsetDateTime::now_utc() + Duration::hours(app.config.session_ttl_hours),
         )
         .await?;
     }

@@ -1,8 +1,8 @@
 //! Append-only audit log.
 use crate::cursor::Cursor;
-use chrono::{DateTime, Utc};
 use serde_json::Value;
 use sqlx::{FromRow, PgExecutor, Postgres, QueryBuilder};
+use time::OffsetDateTime;
 use uuid::Uuid;
 
 #[derive(Debug, Clone, FromRow)]
@@ -17,7 +17,7 @@ pub struct AuditRow {
     pub target_id: Option<Uuid>,
     pub request_id: Option<String>,
     pub changes: Value,
-    pub created_at: DateTime<Utc>,
+    pub created_at: OffsetDateTime,
 }
 
 pub struct NewAudit<'a> {
@@ -96,7 +96,7 @@ pub async fn list<'e>(
 pub async fn count_assistant_requests<'e>(
     db: impl PgExecutor<'e>,
     actor_id: Uuid,
-    since: chrono::DateTime<chrono::Utc>,
+    since: time::OffsetDateTime,
 ) -> Result<i64, sqlx::Error> {
     sqlx::query_scalar(
         "SELECT count(*) FROM audit_events WHERE actor_id = $1 AND created_at >= $2 \

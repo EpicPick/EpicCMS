@@ -689,7 +689,7 @@ impl EpicMcp {
                 .await?;
                 Ok(json!({
                     "sessionId": session.session_id,
-                    "expiresAt": session.expires_at,
+                    "expiresAt": session.expires_at.format(&time::format_description::well_known::Rfc3339).expect("session expiry in RFC 3339 range"),
                     "previewUrl": session.preview_url,
                     "note": "Open previewUrl through the EpicCMS editor for a visual preview; the draft below is what the site receives.",
                     "draft": draft,

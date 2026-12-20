@@ -241,7 +241,7 @@ pub async fn seed_demo(app: &App, output: &str) -> anyhow::Result<()> {
         epiccms_persistence::spaces::set_assistant_consent(
             &app.db,
             id,
-            Some((chrono::Utc::now(), admin.id)),
+            Some((time::OffsetDateTime::now_utc(), admin.id)),
         )
         .await?;
     }

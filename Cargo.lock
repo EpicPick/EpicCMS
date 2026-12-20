@@ -818,6 +818,9 @@ name = "deranged"
 version = "0.5.9"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "9e9de72ce2ad1f90dc62fa25f0f430ef85eb4b0d8fa0be4f30373bc40a21d28e"
+dependencies = [
+ "serde_core",
+]
 
 [[package]]
 name = "digest"
@@ -895,7 +898,6 @@ dependencies = [
  "axum",
  "base64 0.22.1",
  "bytes",
- "chrono",
  "clap",
  "epiccms-application",
  "epiccms-delivery",
@@ -917,6 +919,7 @@ dependencies = [
  "serde_json",
  "sha2",
  "sqlx",
+ "time",
  "tokio",
  "tower",
  "tower-http 0.7.1",
@@ -934,7 +937,6 @@ dependencies = [
  "axum",
  "base64 0.22.1",
  "bytes",
- "chrono",
  "epiccms-domain",
  "epiccms-persistence",
  "epiccms-shared-contracts",
@@ -953,6 +955,7 @@ dependencies = [
  "sqlx",
  "subtle",
  "thiserror",
+ "time",
  "tokio",
  "tracing",
  "url",
@@ -977,11 +980,11 @@ dependencies = [
 name = "epiccms-domain"
 version = "0.1.0"
 dependencies = [
- "chrono",
  "serde",
  "serde_json",
  "sha2",
  "thiserror",
+ "time",
  "uuid",
 ]
 
@@ -991,7 +994,6 @@ version = "0.1.0"
 dependencies = [
  "axum",
  "bytes",
- "chrono",
  "epiccms-application",
  "epiccms-domain",
  "epiccms-shared-contracts",
@@ -999,6 +1001,7 @@ dependencies = [
  "http",
  "serde",
  "serde_json",
+ "time",
  "tokio",
  "tracing",
  "uuid",
@@ -1018,6 +1021,7 @@ dependencies = [
  "rmcp",
  "serde",
  "serde_json",
+ "time",
  "tracing",
  "uuid",
 ]
@@ -1027,11 +1031,11 @@ name = "epiccms-persistence"
 version = "0.1.0"
 dependencies = [
  "base64 0.22.1",
- "chrono",
  "serde",
  "serde_json",
  "sqlx",
  "thiserror",
+ "time",
  "tracing",
  "uuid",
 ]
@@ -1040,10 +1044,10 @@ dependencies = [
 name = "epiccms-shared-contracts"
 version = "0.1.0"
 dependencies = [
- "chrono",
  "epiccms-domain",
  "serde",
  "serde_json",
+ "time",
  "uuid",
 ]
 
@@ -1062,7 +1066,6 @@ dependencies = [
 name = "epiccms-worker"
 version = "0.1.0"
 dependencies = [
- "chrono",
  "epiccms-application",
  "epiccms-domain",
  "epiccms-persistence",
@@ -1070,6 +1073,7 @@ dependencies = [
  "reqwest",
  "serde_json",
  "sqlx",
+ "time",
  "tokio",
  "tracing",
  "url",
@@ -3501,7 +3505,6 @@ dependencies = [
  "base64 0.22.1",
  "bytes",
  "cfg-if",
- "chrono",
  "crc",
  "crossbeam-queue",
  "either",
@@ -3522,6 +3525,7 @@ dependencies = [
  "sha2",
  "smallvec",
  "thiserror",
+ "time",
  "tokio",
  "tokio-stream",
  "tracing",
@@ -3578,7 +3582,6 @@ dependencies = [
  "bitflags",
  "byteorder",
  "bytes",
- "chrono",
  "crc",
  "digest 0.11.3",
  "dotenvy",
@@ -3593,6 +3596,7 @@ dependencies = [
  "sha2",
  "sqlx-core",
  "thiserror",
+ "time",
  "tracing",
  "uuid",
 ]
@@ -3607,7 +3611,6 @@ dependencies = [
  "base64 0.22.1",
  "bitflags",
  "byteorder",
- "chrono",
  "crc",
  "dotenvy",
  "etcetera",
@@ -3629,6 +3632,7 @@ dependencies = [
  "sqlx-core",
  "stringprep",
  "thiserror",
+ "time",
  "tracing",
  "uuid",
  "whoami",
@@ -3641,7 +3645,6 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "88b6b78a34ddcb1db4046d462db8f79cee811019d7297b99fca8fac5de26672e"
 dependencies = [
  "atoi",
- "chrono",
  "flume",
  "form_urlencoded",
  "futures-channel",
@@ -3655,6 +3658,7 @@ dependencies = [
  "serde",
  "sqlx-core",
  "thiserror",
+ "time",
  "tracing",
  "url",
  "uuid",
