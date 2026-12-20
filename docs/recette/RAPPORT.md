@@ -56,6 +56,23 @@ processus API, relevé toutes les 5 s via `WorkingSet64`, passe de 14,89 Mo au d
 Pic du processus (`PeakWorkingSet64`) : 35,45 Mo. Cinq minutes ne suffisent pas à
 conclure sur le comportement en continu ou sous forte concurrence.
 
+### Écritures concurrentes — 20 décembre 2026
+
+`node tests/bench/save.mjs 120 500 10` : 10 boucles concurrentes avec une même
+session administrateur, chacune sur sa page de 20 blocs, dans un espace commun.
+Après une écriture de préparation par page, chaque boucle vise une sauvegarde
+toutes les 500 ms. Les requêtes d’une même page sont séquentielles.
+
+| Écritures mesurées | Durée | p50 | p95 | p99 | Maximum |
+|---:|---:|---:|---:|---:|---:|
+| 1 200 | 59,56 s | 51,03 ms | 62,70 ms | 73,53 ms | 88,85 ms |
+
+Les dix pages atteignent la version 122 sans erreur. Premier document final :
+9 360 octets. Binaire release local du 19 décembre (avant migration des dates),
+worker intégré, stockage mémoire, PostgreSQL sur une base dédiée, sans Redis.
+Le p95 reste inférieur à 500 ms pour cette charge. Ce test court ne couvre ni
+la concurrence sur une même version ni l’évolution de la mémoire sur plusieurs heures.
+
 Pour reproduire, définir `DATABASE_URL` vers une base jetable vide et `EPICCMS_SECRET_KEY`,
 puis depuis la racine :
 
