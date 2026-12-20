@@ -32,14 +32,45 @@
 
 - **Epic en direct.** Flux SSE `GET …/assistant/streams/{id}` (`crates/application/src/agent/live.rs`,
   route dans `crates/management/src/lib.rs`) ; le panneau (`crates/admin/src/epic.rs`) affiche
-  journal, site proposé et captures en direct, visionneuse plein écran, mode agrandi mémorisé et
-  séparation déplaçable. Vérifié avec Claude Code (`var/live-check.cjs`, captures dans `var/live/`).
+  journal (étapes avec début et fin, car le modèle appelle ses outils en parallèle), site proposé et
+  captures en direct, visionneuse plein écran, mode agrandi mémorisé et séparation déplaçable.
+  Vérifié avec Claude Code (`var/live-check.cjs`, captures dans `var/live/`).
+- **Pages, images, retouches.** Une page proposée, modifiée ou traduite a son aperçu (`plan.preview`,
+  onglet « Aperçu », `review_proposal` avec `/chemin` ou `/chemin?langue`). `propose_site` accepte les
+  images de la médiathèque (hero, cartes, texte avec image, galerie ; URL signées une heure dans
+  `SitePreview.assets`) ; le kit est complété dès qu'un bloc manque (`Site::blocks`). `revise_site`
+  applique une retouche partielle à la proposition en attente.
+- **README illustré** : visite guidée de 35 captures dans `docs/recette/captures` (20 à 30 ajoutées le
+  20 décembre ; sites rendus par `var/readme-shots.cjs`).
 
 ## Reprendre ici
 
-**Suite proposée :** faire lire `/globals/theme` aux exemples Next.js, Nuxt, Astro et Symfony (ils
-gardent aujourd'hui leur design) ; laisser Epic retoucher seulement le thème (« plus sombre », « moins
-d'animations ») ; CI GitHub Actions (0.9) à confirmer.
+Tout ce qui précède est commité et poussé sur `main` (dernier commit `722b0de`). Résultat de la CI
+GitHub Actions non suivi : à vérifier avec `gh run list`.
+
+**1. Travail en cours mis de côté : `git stash list` → « wip: accord par espace, quota, Dockerfile
+Chromium ».** `git stash pop` pour le reprendre. Contenu :
+- migration `0009_assistant_consent.sql` (`spaces.assistant_consent_at/by`, index d'audit) ;
+- `assistant::require_consent` et `check_quota` (appelés par Epic, réécriture, SEO, traduction),
+  `set_consent` ; routes `PUT`/`DELETE /api/v1/spaces/{space}/assistant/consent` ; `AssistantStatusDto`
+  gagne `consent` et `canConsent` ; `enabled` devient faux sans accord ;
+- quota `EPICCMS_ASSISTANT_DAILY_LIMIT` (200 par personne sur 24 h, 0 = illimité ; compté sur
+  `audit_events` `assistant.chat` et `assistant.proposed`), erreur `AppError::QuotaExceeded` (429) ;
+- **correctif indispensable du Dockerfile** (copier `theme.js` et `theme.css`, sinon la construction de
+  l'admin échoue) et option `--build-arg REVIEW_BROWSER=true` (Chromium), `EPICCMS_REVIEW_NO_SANDBOX`.
+Reste à faire : (a) donner l'accord dans les tests d'Epic (10 échouent sans), par exemple dans les
+helpers de `crates/api/tests/agent.rs` et `assistant.rs`, plus un test de refus sans accord et un test
+de quota ; (b) ajouter `PUT`/`DELETE …/consent` à `docs/api/openapi.yaml` (le test `openapi` l'exige) ;
+(c) dans le panneau Epic, une carte d'accord à la place du chat quand `consent` est faux (bouton si
+`canConsent`) ; (d) `seed-demo` donne l'accord aux espaces de démo ; sur la base de démo existante,
+le donner via l'API ; (e) recette Playwright `epic.spec.ts` (cliquer l'accord dans l'espace vide) ;
+(f) documenter (assistant.md, déploiement, ADR-004).
+
+**2. Dette** : remplacement de `chrono` (RUSTSEC-2026-0543, voir le runbook de développement) et
+mesures de sauvegarde sous charge.
+
+**3. Ensuite** : faire lire `/globals/theme` aux exemples Next.js, Nuxt, Astro et Symfony (non
+prioritaire selon la personne).
 
 **C3b, E1 et E2** : [modèles de pages et d’espaces](docs/api/templates.md),
 [ADR-006](docs/adr/ADR-006-templates.md). Tests : `crates/api/tests/templates.rs`,
