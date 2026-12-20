@@ -71,6 +71,17 @@ Trois briefs, trois sites générés avec Claude Code, sans retouche :
 
 <p align="center"><img src="docs/recette/captures/27-site-jazz-mobile.png" width="300" alt="Le site du club de jazz sur mobile"><br><sub>Le même site sur mobile</sub></p>
 
+### Dans une boutique Shopware
+
+Les pages éditoriales d’une boutique Shopware 6.7 se gèrent dans EpicCMS : la boutique
+insère le contenu publié et y place ses propres vignettes produits
+([guide](docs/integration/shopware.md), [ADR-010](docs/adr/ADR-010-commerce-regions.md)).
+
+<table>
+<tr><td width="50%"><img src="docs/recette/captures/31-shopware-region-boutique.png" alt="Page de campagne Shopware rendue par EpicCMS, vignettes du thème"><br><sub>Page de campagne Shopware rendue par EpicCMS, vignettes du thème</sub></td><td width="50%"><img src="docs/recette/captures/32-shopware-apercu-editeur.png" alt="Aperçu en direct de la vraie page Shopware dans l’éditeur"><br><sub>Aperçu en direct de la vraie page Shopware dans l’éditeur</sub></td></tr>
+<tr><td width="50%"><img src="docs/recette/captures/34-epiccms-selecteur-produits.png" alt="Choix d’un produit de la boutique"><br><sub>Choix d’un produit de la boutique</sub></td><td width="50%"><img src="docs/recette/captures/35-shopware-shopping-experiences.png" alt="Élément « Région EpicCMS » dans les Shopping Experiences"><br><sub>Élément « Région EpicCMS » dans les Shopping Experiences</sub></td></tr>
+</table>
+
 ### Et aussi
 
 <table>

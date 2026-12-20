@@ -19,7 +19,7 @@ exécution réelle des tests correspondants.
 | 0.6 | Docker Compose dev (PostgreSQL, RustFS, Redis) et prod (api, worker, Caddy) | ✅ |
 | 0.7 | Migrations SQL initiales, seed démo, configuration, tracing, Problem Details | ✅ |
 | 0.8 | Modèle de menaces (docs/security/threat-model.md) | ✅ |
-| 0.9 | CI GitHub Actions (fmt, clippy, test, build WASM, audit, e2e) | 🟡 |
+| 0.9 | [CI GitHub Actions](https://github.com/EpicPick/EpicCMS/actions/runs/50635186107) (fmt, clippy, test, build WASM, audit, e2e) | ✅ |
 
 ## Phase 1 — Noyau headless
 
@@ -101,7 +101,7 @@ Prochain parcours agence proposé : partir d’un modèle ou d’une copie d’e
 | ID | Travail à réaliser | Statut |
 |---|---|---|
 | IA1 | [Autorisation par espace et quota individuel](docs/api/assistant.md#accord-de-lespace-et-quota) : activation et retrait dans le panneau Epic et par l’API, refus 403 sans accord (Epic, réécriture, SEO, traduction), personne sans droit, quota 429 ; tests d’intégration et Playwright verts | ✅ |
-| IA2 | [Recette agence](docs/recette/IA2.md) : du brief au premier aperçu, corrections et retouches sur modèle et espace dupliqué. Nouvelle exécution bloquée par le quota Claude Code | ⬜ |
+| IA2 | [Recette agence](docs/recette/IA2.md) avec Claude Code : premiers aperçus à 43,6 et 46,8 s, aucune correction, grilles validées après retouche sur modèle et duplication | ✅ |
 | F1 | [Assistant dans l’éditeur](docs/api/assistant.md) : contexte limité au bloc sélectionné, consignes du projet, réécriture, comparaison et confirmation. Fournisseurs simulé, Claude Code ou opencode ([ADR-003](docs/adr/ADR-003-editor-assistant.md)) ; tests d’intégration et Playwright verts | ✅ |
 | F0 | [Epic, assistant conversationnel](docs/api/assistant.md) sur tout le CMS : plans de pages, blocs, traductions et composants, appliqués par la personne ; Claude Code ou opencode installés sur l’hôte ([ADR-004](docs/adr/ADR-004-epic-chat-cli.md)). Tests d’intégration et Playwright verts ; essai réel réussi avec Claude Code ; connecteur opencode expérimental | ✅ |
 | F3 | [Créer un site vitrine avec Epic](docs/api/assistant.md) : brief, retouches, aperçu navigable, HTML autonome, 2 à 8 pages, navigation, pied de page, SEO et validation des brouillons. Direction artistique propre à chaque site (thème `/globals/theme`, 10 types de sections, bandeau défilant, animations CSS sans script, [ADR-008](docs/adr/ADR-008-site-art-direction.md)) ; trois sites réels générés avec Claude Code le 20 décembre. [Relecture visuelle](docs/api/assistant.md#epic-regarde-ce-quil-fait) : Epic capture ses propositions et les brouillons sur le vrai site, puis corrige ([ADR-009](docs/adr/ADR-009-epic-visual-review.md)) | ✅ |
@@ -114,10 +114,20 @@ Epic est intégré à l’administration. Le [serveur MCP](docs/adr/ADR-001-Epic
 
 | ID | Travail à réaliser | Statut |
 |---|---|---|
-| C3a | [Bibliothèque de composants](docs/api/library.md) : kit de 57 composants (36 sections) en 8 dossiers, installation idempotente, rangement (dossier, icône, mots-clés), sélecteur de blocs avec aperçu, moteur de rendu commun aux sites de démo ([ADR-005](docs/adr/ADR-005-component-library.md)) | ✅ |
+| C3a | [Bibliothèque de composants](docs/api/library.md) : kit de 59 composants (37 sections, produits compris) en 8 dossiers, installation idempotente, rangement (dossier, icône, mots-clés), sélecteur de blocs avec aperçu, moteur de rendu commun aux sites de démo ([ADR-005](docs/adr/ADR-005-component-library.md)) | ✅ |
 | C3b | [Modèles de pages](docs/api/templates.md) : galerie, enregistrement depuis l’éditeur et propositions par Epic | ✅ |
 | E1 | [Dupliquer un espace](docs/api/templates.md) en remappant les références, sans recopier de secrets, de comptes ou d’accès client | ✅ |
 | E2 | [Créer un projet depuis un modèle d’espace](docs/api/templates.md) : site vitrine, offre commerciale, blog ou espace existant, aperçu des pages et personnalisation avec Epic | ✅ |
+
+## P3 — Boutiques (Shopware)
+
+Contenu éditorial dans les boutiques, sans e-commerce dans EpicCMS ([ADR-010](docs/adr/ADR-010-commerce-regions.md)).
+
+| ID | Travail à réaliser | Statut |
+|---|---|---|
+| U1 | [Rendu HTML des contenus publiés](docs/integration/site.md#rendu-html-prêt-à-insérer-régions) : `<epic-region>` à racine fantôme déclarative, thème, ETag ; rendu Rust identique à `render-core.js` (références générées en CI) ; `epic-region.js` pour l’aperçu incrémental dans la racine fantôme. Tests d’intégration et Playwright verts | ✅ |
+| U4 | Produits : type de champ `product`, blocs `products` et `product_item` du kit, connexion d’une boutique Shopware par espace (clé en écriture seule, garde SSRF, audit), recherche via la Store API et sélecteur dans l’inspecteur. Tests d’intégration verts | ✅ |
+| U3 | [Plugin Shopware 6.7](docs/integration/shopware.md) (et 6.6) : configuration, fonction Twig, élément des Shopping Experiences, vignettes produits du thème dans les emplacements, aperçu encadré, webhook signé et cache. Recette sur une vraie boutique 6.7.2.2 le 20 décembre (captures 31 à 35) ; 6.6 et cache HTTP de production non vérifiés | ✅ |
 
 ## P2 — Intégration frontend
 
@@ -138,9 +148,8 @@ Epic est intégré à l’administration. Le [serveur MCP](docs/adr/ADR-001-Epic
 | 4.4d | [PostgreSQL RLS](docs/runbooks/federation.md#postgresql-rls) : rôle HTTP dédié, isolation des données éditoriales et réutilisation des connexions | ✅ |
 | 4.5 | [OAuth 2.1 pour MCP](docs/runbooks/federation.md#oauth-21-pour-mcp) : serveur d’autorisation externe, introspection simulée en recette et droits locaux révocables | ✅ |
 
-## Stabilisation en parallèle (état au 2026-12-19)
+## Stabilisation en parallèle (état au 2026-12-20)
 
-- 0.9 : confirmer la CI GitHub après réduction des artefacts de test (disque saturé lors de l’édition de liens le 20 décembre).
 - 4.3 : valider la [migration Storyblok](docs/api/storyblok.md) sur un espace réel et son frontend, y compris les médias, les traductions et la protection des modifications locales.
 - Migration directe vers `time` terminée ; suivre [la dépendance transitive de `object_store` à `chrono`](docs/runbooks/development.md#dates-et-suivi-de-chrono-rustsec-2026-0543).
 - [Sauvegardes concurrentes](docs/recette/RAPPORT.md#écritures-concurrentes--20-décembre-2026) : 1 200 écritures, p95 de 62,70 ms. Reste à suivre la mémoire sur plusieurs heures sous charge et à vérifier les autres parcours clavier et contrats HTTP.

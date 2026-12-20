@@ -12,6 +12,28 @@
 5. Exemples : `examples/demo-site` (JS natif, incrémental), `examples/demo-ssr` (Node SSR, rechargement contrôlé),
    et des intégrations [Next.js, Nuxt, Astro et Symfony/Twig](../../examples/README.md).
 
+## Rendu HTML prêt à insérer (régions)
+
+Pour une plateforme qui ne veut pas réécrire les blocs (boutique, CMS existant), le CMS
+rend un contenu publié en HTML : `GET /delivery/v1/{space}/render?slug=/chemin` avec le
+jeton de distribution, côté serveur uniquement ([ADR-010](../adr/ADR-010-commerce-regions.md)).
+
+- Réponse `text/html` : un élément `<epic-region>` avec une racine fantôme déclarative et
+  la feuille `<CMS>/sdk/epic-region.css`. Les styles de la page et ceux du kit restent
+  séparés ; les variables `--accent`, `--ink` et `--paper` posées sur `epic-region` sont
+  prises en compte.
+- Paramètres : `locale`, `fallback`, `field` (champ de blocs, `body` par défaut),
+  `theme=0` (ignorer `/globals/theme`), `shadow=0` (balisage simple à styler soi-même).
+- ETag/304 et cache public court, comme le JSON. Un brouillon n’est jamais rendu.
+- Charger `<script type="module" src="<CMS>/sdk/epic-region.js">` une fois par page :
+  il prend en charge l’aperçu dans l’éditeur et les navigateurs sans racine fantôme
+  déclarative.
+- Les blocs « Produit » exposent un emplacement `product-<bloc>` que la boutique remplit
+  avec sa vignette. Voir le [plugin Shopware](shopware.md).
+
+Le rendu serveur reproduit `examples/demo-site/render-core.js` ; la CI compare les deux
+(`node crates/delivery/tests/golden/generate.mjs --check`).
+
 ## Déclarer les blocs pris en charge
 
 Le site déclare les blocs imbriqués qu’il sait rendre et les **versions exactes** de leur

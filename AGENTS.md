@@ -42,7 +42,8 @@ Toute nouvelle divergence avec l'ADR-001 doit faire l'objet d'un ADR additionnel
 | `crates/worker` | Traitement de l'outbox, webhooks signés, invalidation cache |
 | `crates/api` | Binaire `epiccms` : composition, configuration, CLI, santé, métriques |
 | `crates/admin` | Administration Leptos (CSR/WASM, construite par `trunk`) |
-| `packages/preview-bridge` | SDK JS/TS du protocole preview |
+| `packages/preview-bridge` | SDK JS/TS du protocole preview, et SDK des régions (`region/`) |
+| `integrations/shopware/EpicCms` | Plugin Shopware 6.6 des régions EpicCMS (ADR-010) |
 | `examples/demo-site` | Site démo autonome (HTML/JS natif, rendu incrémental) |
 | `examples/demo-ssr` | Second client (Node.js sans dépendance, rendu serveur, fallback reload) |
 | `migrations` | Migrations SQL versionnées, non destructrices |

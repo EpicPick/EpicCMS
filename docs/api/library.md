@@ -1,6 +1,6 @@
 # Bibliothèque de composants
 
-EpicCMS fournit un **kit de démarrage** de 57 composants rangés par dossier. Chaque
+EpicCMS fournit un **kit de démarrage** de 59 composants rangés par dossier, dont les blocs « Produits » et « Produit » des boutiques connectées ([ADR-010](../adr/ADR-010-commerce-regions.md)). Chaque
 espace l'installe en un clic et reçoit sa propre copie, qu'il peut ensuite modifier.
 Les choix d'architecture sont décrits dans l'[ADR-005](../adr/ADR-005-component-library.md).
 

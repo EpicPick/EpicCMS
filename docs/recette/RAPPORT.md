@@ -25,7 +25,10 @@ Périmètre : MVP, [ADR-001 §10 et §13](../adr/ADR-001-EpicCMS.md). Les mesure
 
 ### Intégration continue
 
-Le [run GitHub Actions de d786a41](https://github.com/EpicPick/EpicCMS/actions/runs/50482052758) s’est arrêté sur `cargo fmt --all --check` dans `openapi.rs`. Le test corrigé passe localement. Le workflow impose désormais `cargo deny check` et lance Chromium avec une base initialisée et le stockage local. Les builds `trunk build --release` et `npm run build:bridge` réussissent sur Windows. Une exécution distante du workflow modifié reste nécessaire.
+La [CI GitHub Actions de 60a9d34](https://github.com/EpicPick/EpicCMS/actions/runs/50635186107)
+a réussi le 20 décembre 2026, y compris les quatre builds frontend et la recette
+Chromium. La [recette agence IA2](IA2.md) avec Claude Code a été exécutée séparément
+sur Windows ; la CI utilise un assistant simulé.
 
 ### Déploiement Docker
 
@@ -37,6 +40,25 @@ Image Linux construite avec `infra/Dockerfile`. [Essai Compose local](../runbook
 - **Arrêt de RustFS** sur la copie : Delivery reste à 200, révision 2. `/health/ready` répond 503 (`storage=false`, `database=true`) après 25,2 s avant correction. Les trois sondes sont désormais concurrentes et limitées à 2 s chacune. Le test `stalled_storage_degrades_readiness_but_not_delivery` vérifie le 503 sous 3 s et Delivery à 200 avec un serveur muet.
 - **Worker séparé** : arrêt forcé, création et publication pendant l’arrêt, puis redémarrage. L’outbox passe de 65 événements traités et 2 en attente à 67 traités et 0 en attente. L’interruption au milieu d’un envoi HTTP reste à tester.
 - **Redis et webhooks** : tests réussis pour le démarrage sans Redis joignable, l’invalidation à la publication, la signature, les nouvelles tentatives et la mise en échec définitive des webhooks.
+
+## Boutique Shopware 6.7 — 20 décembre 2026
+
+Recette du [plugin Shopware](../integration/shopware.md) (ADR-010) sur `dockware/dev:6.7.2.2`
+et EpicCMS construit depuis l’arbre de travail, base `epiccms_p3` isolée :
+
+- plugin installé et activé, administration construite (Vite), élément « Région EpicCMS »
+  et ses réglages dans les Shopping Experiences ;
+- recherche de produits dans la vraie Store API depuis EpicCMS, page publiée avec trois
+  produits, landing page Shopware rendue avec les vignettes du thème (prix, ajout au panier) ;
+- webhook signé : refusé tant que le secret manquait (401), accepté ensuite (204) ; page à
+  jour environ 5 s après publication alors que le cache dure 300 s ;
+- aperçu : pont incrémental connecté à la vraie page, sélection du hero et frappe
+  redessinée dans la racine fantôme (12 à 19 ms affichés par l’éditeur).
+
+Écarts corrigés pendant la recette : langue du domaine lue dans `_locale`
+(`SalesChannelRequest::ATTRIBUTE_DOMAIN_LOCALE`), étiquettes HTTP par `CacheTagCollector`
+en 6.7, réglage « URL publique » pour un CMS joint par une adresse interne, état de
+chargement du sélecteur de produits. Non vérifiés : Shopware 6.6, cache HTTP de production.
 
 ## Thème des quatre exemples et import Storyblok — 20 décembre 2026
 

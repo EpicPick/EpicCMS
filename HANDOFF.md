@@ -45,11 +45,61 @@
 
 ## Reprendre ici
 
-**Priorité : l’usage d’Epic en agence.** Voir [P0 dans la roadmap](ROADMAP.md#p0--ia-dans-léditeur).
-Les modèles, la duplication et les outils frontend existent déjà. Après IA1, le scénario
-IA2 proposé les réunit : partir du brief d’un autre client, adapter les pages, contrôler
-le rendu et mesurer les retouches nécessaires. Utiliser des données fictives et un espace
-isolé. Résultat de la CI à vérifier avec `gh run list`.
+**Priorité décidée le 20 décembre : brancher EpicCMS sur les boutiques, Shopware d’abord**
+(PrestaShop et les autres plus tard). Voir [P3 dans la roadmap](ROADMAP.md#p3--boutiques-shopware)
+et l’[ADR-010](docs/adr/ADR-010-commerce-regions.md). Rien n’est commité pour P3.
+
+**U1 — rendu HTML (✅).** `GET /delivery/v1/{space}/render?slug=` (`crates/delivery/src/lib.rs`,
+`render_region`) ; moteur `crates/delivery/src/render.rs`, port exact de `render-core.js` et
+`theme.js`. Références : `crates/delivery/tests/golden/generate.mjs` écrit `cases.json` depuis
+le JS, `tests/golden.rs` compare (CI : `--check`). **Tout bloc ajouté au kit doit être rendu en
+JS et en Rust, puis régénérer `cases.json`.** SDK : `packages/preview-bridge/region/`
+(`epic-region.js`, `build.mjs` qui produit `dist/epic-region.css`, `render-core.js`, `theme.js`) ;
+le pont cherche les blocs dans les racines fantômes (`regionRoots`, `innerTarget`).
+Dockerfile : les fichiers du site démo sont copiés avant `npm run build:bridge`.
+
+**U4 — produits (✅).** Type de champ `product` (domaine : `validate_product`,
+`valid_product_id`, `PRODUCT_PROVIDERS`), blocs `products`/`product_item` du kit (59
+composants), migration `0013_commerce.sql` (`spaces.commerce`), service
+`crates/application/src/commerce.rs` (clé en écriture seule, SSRF comme les webhooks, audit,
+Store API `/store-api/search` et `/store-api/product`), routes `…/commerce` et
+`…/commerce/products`, admin : onglet Paramètres → Boutique
+(`crates/admin/src/pages/settings/commerce.rs`) et `ProductPicker` dans l’inspecteur.
+Tests : `crates/api/tests/commerce.rs` (Store API simulée), `tests/e2e/regions.spec.ts`
+(CMS et boutique simulés par routes, sans serveur).
+
+**U3 — plugin Shopware (✅, recette 6.7.2.2 le 20 décembre).** `integrations/shopware/EpicCms`
+(6.6 et 6.7). Helpers purs `src/Region/Markup.php` et `src/Webhook/Signature.php` testés
+par `tests/run.php` (image `php:8.4`) ; adaptateurs `RegionClient`, `EpicRegionExtension`,
+`PreviewSubscriber`, `WebhookController`. Guide et captures 31 à 35 :
+[docs/integration/shopware.md](docs/integration/shopware.md).
+Banc local : conteneur `epic-shopware` (`dockware/dev:6.7.2.2`, :8888, plugin monté depuis
+le dépôt), EpicCMS P3 sur :8090 (`target/p3/release`, base `epiccms_p3`, identifiants et
+scripts dans `var/p3/`). Docker Desktop stocke désormais ses données sur `E:\Docker`.
+Reste : Shopware 6.6 et cache HTTP de production non vérifiés ; vignettes dans le sélecteur
+(les déclinaisons ont le même nom) ; décider si le plugin sort dans son propre dépôt.
+
+Points ouverts : les types TypeScript générés des exemples (`examples/*/epiccms.ts`) ne
+contiennent pas encore `EpicProduct` (`npm run types` sur un espace à jour) ; le binaire de
+démo (`target/release`, port 8080) précède P3 : le reconstruire, puis `epiccms migrate` (0013).
+
+**Avant P3 : l’usage d’Epic en agence.** Voir [P0 dans la roadmap](ROADMAP.md#p0--ia-dans-léditeur).
+IA1 et IA2 sont terminés. CI verte sur `60a9d34` (run 50635186107) ; le run de `5e99763`
+était en cours au moment de la passation, à confirmer avec `gh run list`.
+
+**IA2 — fait le 20 décembre** ([recette](docs/recette/IA2.md)) : deux briefs avec Claude Code,
+premiers aperçus à 43,6 et 46,8 s, aucune correction, grilles 16/16 et 19/19 après retouche.
+Résultats locaux : `var/ia2-phase4/` (git-ignoré). Deux correctifs issus de la recette :
+- `agent::preview_page` : une proposition qui ne touche que `/globals/theme` prévisualise
+  désormais le nouveau thème appliqué à l’accueil existant (avant : ancien thème affiché),
+  sans écraser une page déjà mise en scène. Test : `whole_site_revision_and_approval`
+  (consigne scénarisée `theme-only:`).
+- `examples/demo-site/theme.css` : `t-motion-none` immobilise le bandeau défilant et masque
+  ses copies. Test : `examples.spec.ts` « Un thème sans animations immobilise le bandeau… ».
+
+**Suite proposée** : 4.3 (Storyblok sur un espace réel) et la mesure mémoire longue durée
+(voir « Stabilisation » de la roadmap). Pour Epic : refaire l’essai opencode avec un modèle
+disponible.
 
 **1. IA1 — fait et vérifié le 20 décembre** (commits `2e0d8b4` et suivant). Migration
 `0009_assistant_consent.sql` ; `assistant::require_consent`, `check_quota`, `set_consent` ; routes
@@ -60,10 +110,6 @@ pour cet espace » dans le panneau ; `seed-demo` active les espaces de démo ; q
 `assistant`, `seo` et `translate.spec.ts`. Dockerfile corrigé et `--build-arg REVIEW_BROWSER=true`
 (Chromium 156 vérifié dans l'image). Documenté dans `assistant.md`, le guide de déploiement et l'ADR-004.
 Base de démo existante : `epiccms migrate`, puis activer `atelier` (panneau ou API).
-
-**Suite : [IA2](docs/recette/IA2.md), en cours.** La grille lit `plan.preview` et `plan.site`.
-Le quota Claude Code a bloqué B au premier essai et A au suivant. Après réinitialisation,
-relancer la commande documentée, compléter les mesures et valider les deux scénarios.
 
 **2. Dette** : migration directe vers `time` réalisée. `chrono` reste imposé par `object_store`
 (RUSTSEC-2026-0543, voir le runbook de développement). Mesure sur dix brouillons dans le
@@ -118,7 +164,7 @@ Points d’entrée :
 
 Pour la recette Storyblok réelle, utiliser un espace EpicCMS de test et un frontend autorisé. Vérifier le rendu, les liens, les médias et les traductions, puis modifier un brouillon local et confirmer sa protection au réimport.
 
-1. Après publication des commits, confirmer GitHub Actions : le run de `d786a41` a échoué sur le formatage du test OpenAPI, corrigé localement.
+1. CI : confirmée verte sur `60a9d34` ; vérifier les runs suivants.
 2. Démarrer les tests de compatibilité des dates selon le [plan de remplacement de chrono](docs/runbooks/development.md#plan-de-remplacement-de-chrono-rustsec-2026-0543). La dépendance est aussi transitive via SQLx et `object_store`.
 3. Sauvegarde : p95 de 54,85 ms sur 300 écritures, pic de 35,45 Mo en cinq minutes. Étendre la mesure sous concurrence et sur plusieurs heures. Poursuivre les tests clavier et les contrats OpenAPI au-delà de la création et de la sauvegarde.
 
