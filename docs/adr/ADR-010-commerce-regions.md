@@ -77,8 +77,10 @@ au site consommateur la responsabilité du rendu HTML. Deux écarts sont nécess
 - Module 0.2.0 : chemins réservés `/prestashop/products/{id}`,
   `/prestashop/categories/{id}` et `/campagnes/{slug}`. Les campagnes sont servies par
   un contrôleur du module, sans page CMS PrestaShop. Fragments et index des pages sont
-  mis en cache par génération ; le webhook signé change de génération. Les vignettes ne
-  sont jamais mises en cache.
+  mis en cache avec des clés d’invalidation (identifiant, chemin, index) ; le webhook
+  signé pose une marque horodatée par clé, comparée à l’heure de début du chargement, et
+  ne change de génération que pour le thème global. Après un échec, pause de 30 s comme
+  dans le plugin Shopware. Les vignettes ne sont jamais mises en cache.
 
 ## Points à surveiller
 

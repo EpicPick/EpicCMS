@@ -100,12 +100,20 @@ région de catégorie conservée pendant la panne grâce à la copie de la liste
 Contre-épreuves : l’ancien client échoue sur la pause, et sans copie de la liste la région de
 catégorie disparaît. `cache.php` n’est rejouable qu’après `cache:pool:clear --all`.
 **Shopware est terminé pour P3** ; la CI GitHub n’a pas encore tourné (rien n’est poussé).
-**PrestaShop** : la copie de secours est vérifiée (`var/p3/ps-outage.mjs`, 7/7, panne simulée
-par `/etc/hosts` du conteneur), mais une page attend ~4 s pendant une panne : la même pause
-reste à porter dans `src/Delivery.php`.
+**PrestaShop : pause et vidage ciblé (✅ 20 décembre, soir).** `src/Delivery.php` : pause de
+30 s après un échec (fichier `pause`, levé par tout webhook) ; chaque entrée porte ses clés
+(`id:`, `path:`, `pages`) et l’heure de début de son chargement ; `invalidate($id, $path)` pose
+des marques `mark-<hash>` horodatées (une entrée plus ancienne qu’une de ses marques est
+périmée, sans copie de secours) ; génération nouvelle seulement pour le thème global, un
+événement sans chemin ou l’enregistrement des réglages. Les marques ne sont jamais purgées
+(un petit fichier par chemin ou contenu publié) : à surveiller sur un gros catalogue.
+Vérifié : `integrations/prestashop/tests/run.php` 19/19 (faux Delivery `tests/fake-delivery.php`
+sous `php -S` : cache, ciblage, absence, déplacement par identifiant, thème, pause, retrait),
+`var/p3/ps-e2e.mjs` 9/9, `var/p3/ps-outage.mjs` 9/9 (première page en panne 2,2 s contre
+4,2 s, puis 0,2 s pendant la pause), `test.mjs` OK. Non testé : la course entre un rendu en
+cours et le webhook (couverte par conception, pas par un test). ZIP local reconstruit.
 
-**Suite proposée pour les boutiques** : porter la pause sur PrestaShop,
-une vraie multiboutique PrestaShop, puis les autres plateformes (décision du
+**Suite proposée pour les boutiques** : une vraie multiboutique PrestaShop, puis les autres plateformes (décision du
 20 décembre : Shopware d’abord, PrestaShop ensuite, les autres plus tard).
 
 **S1 à S6 implémentés ; S5 et S6 vérifiés sur Shopware 6.7.2.2.**

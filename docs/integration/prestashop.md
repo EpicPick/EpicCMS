@@ -57,10 +57,14 @@ EpicCMS ne déclenche donc aucun appel à Delivery.
 ## Cache et webhook
 
 Les fragments publiés et l’index des pages sont gardés cinq minutes dans
-`var/cache/<env>/epiccms/`, par boutique, serveur et jeton. Les vignettes de
-produits ne sont jamais mises en cache : prix et stock restent ceux de la requête.
-Si Delivery ne répond pas ou renvoie une erreur 5xx, la dernière version reste
-servie pendant 24 heures au plus. Sans copie, la région est omise.
+`var/cache/<env>/epiccms/`, par boutique, serveur et jeton. Une absence (contenu
+non publié) est gardée de la même façon. Les vignettes de produits ne sont jamais
+mises en cache : prix et stock restent ceux de la requête.
+Si Delivery ne répond pas ou renvoie une erreur 429 ou 5xx, la dernière version
+reste servie pendant 24 heures au plus. Sans copie, la région est omise. Après un
+tel échec, le module n’appelle plus Delivery pendant 30 secondes : une page attend
+au plus un délai réseau (2 secondes) par période de 30 secondes. Un webhook reçu
+lève la pause.
 
 Pour une mise à jour immédiate, créer dans **Paramètres → Webhooks** un webhook
 vers l’URL indiquée dans la configuration du module :
@@ -69,6 +73,14 @@ Choisir les événements `content.published`, `content.unpublished` et
 `content.archived`. Saisir ensuite son secret dans le module. Une requête non
 signée, ou signée depuis plus de cinq minutes, reçoit 401. En multiboutique,
 déclarer un webhook par domaine.
+
+Le webhook ne vide que le contenu publié : ses fragments (dans toutes les
+langues, retrouvés par identifiant même après un changement de chemin), ceux de
+son chemin (y compris une absence mémorisée) et l’index des pages. Le thème
+global, un événement sans chemin ou l’enregistrement des réglages vident tout le
+cache du module. Un rendu commencé avant la publication n’est jamais conservé,
+même s’il se termine après le webhook. Un contenu retiré n’est pas servi comme
+copie de secours.
 
 Le module ne crée pas de pages CMS PrestaShop : les campagnes sont servies par
 le contrôleur `page`. Protéger les réglages et sauvegardes de la boutique : ils

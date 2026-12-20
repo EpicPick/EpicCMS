@@ -6,7 +6,7 @@ if (!defined('_PS_VERSION_')) {
     exit;
 }
 
-/** Signed EpicCMS webhook: a publication or a withdrawal starts a new cache generation. */
+/** Signed EpicCMS webhook: clears the entries of the published or withdrawn content and path. */
 class EpiccmsWebhookModuleFrontController extends ModuleFrontController
 {
     public function postProcess()
@@ -22,7 +22,9 @@ class EpiccmsWebhookModuleFrontController extends ModuleFrontController
             exit;
         }
         try {
-            $this->module->delivery()?->invalidate();
+            $event = json_decode($body, true);
+            $data = is_array($event) && is_array($event['data'] ?? null) ? $event['data'] : [];
+            $this->module->delivery()?->invalidate($data['contentId'] ?? null, $data['path'] ?? null);
         } catch (\RuntimeException) {
             http_response_code(503);
             exit;

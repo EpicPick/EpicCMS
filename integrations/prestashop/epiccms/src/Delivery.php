@@ -6,9 +6,16 @@ if (!defined('_PS_VERSION_')) {
     exit;
 }
 
-/** Only published fragments and metadata are cached. Theme cards are request-specific. */
+/**
+ * Only published fragments and metadata are cached. Theme cards are request-specific.
+ * A webhook invalidates the entries of one content and one path (or everything for the
+ * shared theme). After a failure (network, timeout, 429, 5xx) Delivery is left alone for
+ * PAUSE seconds and the last copies are served; a webhook lifts the pause.
+ */
 final class Delivery
 {
+    public const PAUSE = 30;
+
     private string $directory;
     private string $endpoint;
 
@@ -28,6 +35,30 @@ final class Delivery
     }
 
     private function get(string $route, array $query): ?string
+    {
+        if ((int) @file_get_contents($this->directory . '/pause') > time()) {
+            throw new \RuntimeException('Delivery paused after a failure');
+        }
+        try {
+            return $this->request($route, $query);
+        } catch (\RuntimeException $error) {
+            if ($error->getCode() === 0 || self::unavailable($error->getCode())) {
+                try {
+                    $this->write($this->directory . '/pause', (string) (time() + self::PAUSE));
+                } catch (\RuntimeException) {
+                }
+            }
+            throw $error;
+        }
+    }
+
+    /** Statuses after which Delivery is left alone for a while (not 4xx: those are answers). */
+    public static function unavailable(int $status): bool
+    {
+        return $status === 429 || $status >= 500;
+    }
+
+    private function request(string $route, array $query): ?string
     {
         $request = curl_init($this->endpoint . $route . '?' . http_build_query($query, '', '&', PHP_QUERY_RFC3986));
         $body = '';
@@ -68,47 +99,85 @@ final class Delivery
         }
     }
 
-    public function invalidate(): void
+    /**
+     * Entries of a content and of a path, or every entry without a valid content id and
+     * path (shared theme, unknown event). Page indexes are always reloaded.
+     */
+    public function invalidate(?string $id = null, ?string $path = null): void
     {
-        // An in-flight render from the previous generation cannot repopulate the new cache.
-        $this->write($this->directory . '/generation', bin2hex(random_bytes(16)));
+        @unlink($this->directory . '/pause');
+        if (!is_string($id) || !preg_match('/^[a-f0-9-]{36}$/D', $id) || !is_string($path)
+            || !str_starts_with($path, '/') || str_starts_with($path, '/globals/')) {
+            // An in-flight render from the previous generation cannot repopulate the new cache.
+            $this->write($this->directory . '/generation', bin2hex(random_bytes(16)));
+            return;
+        }
+        // Marks are compared with the time a load started: a render begun before the
+        // publication is not kept, even if it is written after the webhook.
+        $now = sprintf('%.6F', microtime(true));
+        foreach (['id:' . strtolower($id), 'path:' . $path, 'pages'] as $mark) {
+            $this->write($this->mark($mark), $now);
+        }
     }
 
+    private function mark(string $key): string
+    {
+        return $this->directory . '/mark-' . hash('sha256', $key);
+    }
+
+    /** False once a webhook marked one of the entry's keys after its load started. */
+    private function current(array $entry): bool
+    {
+        foreach ($entry['marks'] ?? [] as $key) {
+            if (!is_string($key) || (float) @file_get_contents($this->mark($key)) >= (float) ($entry['time'] ?? 0)) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    /** @param callable(): array{mixed, list<string>} $load value and invalidation keys */
     private function cached(string $key, callable $load, bool $refresh = false): mixed
     {
         $file = $this->directory . '/' . hash('sha256', $key) . '.json';
         $generation = (string) @file_get_contents($this->directory . '/generation');
         $entry = json_decode((string) @file_get_contents($file), true);
-        $valid = ($entry['generation'] ?? null) === $generation;
-        $age = time() - ($entry['time'] ?? 0);
+        $valid = is_array($entry) && ($entry['generation'] ?? null) === $generation && $this->current($entry);
+        $age = microtime(true) - (float) ($entry['time'] ?? 0);
         if (!$refresh && $valid && $age < $this->ttl) {
             return $entry['value'];
         }
+        $started = microtime(true);
         try {
-            $value = $load();
+            [$value, $marks] = $load();
         } catch (\RuntimeException $error) {
-            if (!$refresh && $valid && $age < 86400 && ($error->getCode() === 0 || $error->getCode() >= 500)) {
+            if (!$refresh && $valid && $age < 86400 && ($error->getCode() === 0 || self::unavailable($error->getCode()))) {
                 return $entry['value'];
             }
             throw $error;
         }
-        $this->write($file, json_encode(['generation' => $generation, 'time' => time(), 'value' => $value], JSON_THROW_ON_ERROR));
+        $this->write($file, json_encode(['generation' => $generation, 'time' => $started, 'marks' => $marks, 'value' => $value], JSON_THROW_ON_ERROR));
         return $value;
     }
 
     public function fragment(string $path, string $locale, bool $preview): string
     {
-        $load = function () use ($path, $locale) {
+        $load = function () use ($path, $locale): array {
             $html = $this->get('/render', ['slug' => $path, 'locale' => $locale, 'theme' => 0]);
             if ($html === null) {
-                return '';
+                // An absence is cached too: the first publication at this path clears it.
+                return ['', ['path:' . $path]];
             }
             if (!str_starts_with($html, '<epic-region ') || !str_ends_with(rtrim($html), '</epic-region>')) {
                 throw new \RuntimeException('Invalid fragment');
             }
-            return $html;
+            $marks = ['path:' . $path];
+            if (preg_match('/^<epic-region [^>]*\bdata-epic-content="([a-f0-9-]{36})"/', $html, $id)) {
+                $marks[] = 'id:' . $id[1];
+            }
+            return [$html, $marks];
         };
-        return $preview ? $load() : $this->cached("fragment:$locale:$path", $load);
+        return $preview ? $load()[0] : $this->cached("fragment:$locale:$path", $load);
     }
 
     /** Replace a language index only after all pages have been fetched. */
@@ -139,7 +208,7 @@ final class Delivery
                     ];
                 }
                 if (empty($result['nextCursor'])) {
-                    return $pages;
+                    return [$pages, ['pages']];
                 }
                 $query['cursor'] = $result['nextCursor'];
             }
