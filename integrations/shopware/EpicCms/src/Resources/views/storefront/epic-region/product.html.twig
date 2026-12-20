@@ -1,0 +1,8 @@
+{# A product of an EpicCMS region, rendered with the theme's own box (price, buy button). #}
+{% block epic_region_product %}
+    {% sw_include '@Storefront/storefront/component/product/card/box.html.twig' with {
+        product: product,
+        layout: 'standard',
+        displayMode: 'standard'
+    } %}
+{% endblock %}

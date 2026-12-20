@@ -1,0 +1,57 @@
+<?php declare(strict_types=1);
+// Tests of the plugin's pure helpers, without Shopware:
+//   docker run --rm -v "$PWD/integrations/shopware/EpicCms:/p" -w /p php:8.4-fpm-bookworm php tests/run.php
+
+require __DIR__ . '/../src/Region/Markup.php';
+require __DIR__ . '/../src/Webhook/Signature.php';
+
+use EpicPick\EpicCms\Region\Markup;
+use EpicPick\EpicCms\Webhook\Signature;
+
+$failures = 0;
+function check(bool $ok, string $what): void
+{
+    global $failures;
+    echo ($ok ? 'ok   ' : 'FAIL ') . $what . PHP_EOL;
+    $failures += $ok ? 0 : 1;
+}
+
+// Markup produced by the CMS for a products block (see crates/delivery/tests/golden).
+$bol = '0123456789abcdef0123456789abcdef';
+$region = '<epic-region data-epic-space="shop" data-epic-content="c1"><template shadowrootmode="open"><div class="epic-root">'
+    . '<article class="product" data-epic-product="' . $bol . '" data-epic-block-id="0190-a" data-epic-component="Produit" id="b-1"><slot name="product-0190-a"><a class="product-link" href="/detail/' . $bol . '">Bol</a></slot></article>'
+    . '<article class="product" data-epic-block-id="0190-b" data-epic-component="Produit" id="b-2"><slot name="product-0190-b"></slot></article>'
+    . '</div></template></epic-region>';
+
+check(Markup::productSlots($region) === ['product-0190-a' => $bol], 'product slots with a valid id only');
+$filled = Markup::withSlots($region, ['product-0190-a' => '<div class="card product-box">Bol 12 €</div>', 'bad"slot' => 'x']);
+check(str_ends_with($filled, '</template><div slot="product-0190-a" class="epic-product-box"><div class="card product-box">Bol 12 €</div></div></epic-region>'), 'boxes go to the light DOM before </epic-region>');
+check(!str_contains($filled, 'bad"slot'), 'invalid slot names are dropped');
+check(Markup::withSlots($region, []) === $region, 'no boxes, unchanged');
+check(Markup::withSlots('<p>x</p>', ['product-a' => 'y']) === '<p>x</p>', 'not a region, unchanged');
+
+check(Markup::withPath($region, '/a"b') === '<epic-region data-epic-path="/a&quot;b" data-epic-space="shop"' . substr($region, strlen('<epic-region data-epic-space="shop"')), 'path attribute is escaped');
+check(Markup::emptyRegion('shop', '/x<y', 'body') === '<epic-region data-epic-space="shop" data-epic-path="/x&lt;y" data-epic-field="body"></epic-region>', 'empty region for unpublished content');
+
+check(Markup::path('promo/noel') === '/promo/noel', 'path gets a leading slash');
+foreach (['/a/../b', '/a?x=1', "/a\nb", '/a b', '/#x'] as $bad) {
+    check(Markup::path($bad) === null, 'refused path ' . json_encode($bad));
+}
+check(Markup::renderUrl('https://cms.test/', 'my shop', '/promo/noël', 'fr-FR', 'body', false)
+    === 'https://cms.test/delivery/v1/my%20shop/render?slug=%2Fpromo%2Fno%C3%ABl&field=body&locale=fr-FR&theme=0', 'render URL is encoded');
+check(Markup::origin('https://cms.test:8443/admin') === 'https://cms.test:8443', 'CMS origin');
+check(Markup::origin('javascript:alert(1)') === null, 'no origin for other schemes');
+
+$secret = 'whsec_test';
+$body = '{"type":"content.published"}';
+$t = 1_766_000_000;
+$header = 't=' . $t . ',v1=' . hash_hmac('sha256', $t . '.' . $body, $secret);
+check(Signature::verify($secret, $header, $body, $t + 10), 'valid signature');
+check(!Signature::verify($secret, $header, $body . ' ', $t), 'body changed');
+check(!Signature::verify($secret, $header, $body, $t + 301), 'too old');
+check(!Signature::verify('', $header, $body, $t), 'no secret configured');
+check(!Signature::verify($secret, 't=abc,v1=00', $body, $t), 'malformed header');
+check(!Signature::verify($secret, null, $body, $t), 'missing header');
+
+echo $failures === 0 ? "all passed\n" : "$failures failed\n";
+exit($failures === 0 ? 0 : 1);

@@ -1,0 +1,30 @@
+{
+    "name": "epicpick/epiccms-shopware",
+    "description": "EpicCMS regions in Shopware 6 storefronts: server-rendered content, shop product boxes and visual preview (ADR-010).",
+    "type": "shopware-platform-plugin",
+    "license": "proprietary",
+    "version": "0.1.0",
+    "require": {
+        "php": ">=8.2",
+        "shopware/core": "~6.6.0 || ~6.7.0",
+        "shopware/storefront": "~6.6.0 || ~6.7.0"
+    },
+    "autoload": {
+        "psr-4": {
+            "EpicPick\\EpicCms\\": "src/"
+        }
+    },
+    "extra": {
+        "shopware-plugin-class": "EpicPick\\EpicCms\\EpicCms",
+        "label": {
+            "fr-FR": "EpicCMS",
+            "en-GB": "EpicCMS",
+            "de-DE": "EpicCMS"
+        },
+        "description": {
+            "fr-FR": "Pages éditoriales gérées dans EpicCMS, avec les produits de la boutique.",
+            "en-GB": "Editorial pages managed in EpicCMS, with the shop's products.",
+            "de-DE": "In EpicCMS gepflegte redaktionelle Seiten mit den Produkten des Shops."
+        }
+    }
+}

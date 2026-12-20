@@ -1,0 +1,6 @@
+{% block block_epic_region %}
+    {% set element = block.slots.getSlot('content') %}
+    <div class="col-12" data-cms-element-id="{{ element.id }}">
+        {% sw_include '@Storefront/storefront/element/cms-element-epic-region.html.twig' ignore missing with { element: element } %}
+    </div>
+{% endblock %}

@@ -1,0 +1,65 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<config xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:noNamespaceSchemaLocation="https://raw.githubusercontent.com/shopware/shopware/trunk/src/Core/System/SystemConfig/Schema/config.xsd">
+    <card>
+        <title>EpicCMS</title>
+        <title lang="fr-FR">EpicCMS</title>
+        <title lang="de-DE">EpicCMS</title>
+        <input-field type="url">
+            <name>cmsUrl</name>
+            <label>EpicCMS URL</label>
+            <label lang="fr-FR">URL d’EpicCMS</label>
+            <label lang="de-DE">EpicCMS-URL</label>
+            <placeholder>https://cms.example.com</placeholder>
+        </input-field>
+        <input-field type="url">
+            <name>cmsPublicUrl</name>
+            <label>Public EpicCMS URL (optional, as browsers reach it)</label>
+            <label lang="fr-FR">URL publique d’EpicCMS (facultative, vue des navigateurs)</label>
+            <label lang="de-DE">Öffentliche EpicCMS-URL (optional, aus Sicht der Browser)</label>
+        </input-field>
+        <input-field>
+            <name>space</name>
+            <label>Space</label>
+            <label lang="fr-FR">Espace</label>
+            <label lang="de-DE">Space</label>
+        </input-field>
+        <input-field type="password">
+            <name>deliveryToken</name>
+            <label>Delivery token (read-only, published content)</label>
+            <label lang="fr-FR">Jeton de distribution (lecture seule, contenu publié)</label>
+            <label lang="de-DE">Delivery-Token (nur Lesen, veröffentlichte Inhalte)</label>
+        </input-field>
+        <input-field type="password">
+            <name>webhookSecret</name>
+            <label>Webhook signing secret</label>
+            <label lang="fr-FR">Secret de signature du webhook</label>
+            <label lang="de-DE">Signaturgeheimnis des Webhooks</label>
+            <helpText lang="fr-FR">Créer dans EpicCMS un webhook vers https://votre-boutique/epiccms/webhook et coller ici son secret.</helpText>
+            <helpText>Create an EpicCMS webhook to https://your-shop/epiccms/webhook and paste its secret here.</helpText>
+        </input-field>
+        <input-field type="bool">
+            <name>applyTheme</name>
+            <label>Apply the EpicCMS site theme</label>
+            <label lang="fr-FR">Appliquer le thème du site EpicCMS</label>
+            <label lang="de-DE">EpicCMS-Theme anwenden</label>
+            <defaultValue>false</defaultValue>
+        </input-field>
+        <input-field type="int">
+            <name>cacheTtl</name>
+            <label>Cache duration (seconds)</label>
+            <label lang="fr-FR">Durée du cache (secondes)</label>
+            <label lang="de-DE">Cache-Dauer (Sekunden)</label>
+            <defaultValue>300</defaultValue>
+            <min>0</min>
+            <max>86400</max>
+        </input-field>
+        <input-field type="textarea">
+            <name>localeMap</name>
+            <label>Locales (storefront=EpicCMS, one per line)</label>
+            <label lang="fr-FR">Langues (boutique=EpicCMS, une par ligne)</label>
+            <label lang="de-DE">Sprachen (Shop=EpicCMS, eine pro Zeile)</label>
+            <placeholder>de-DE=de-DE</placeholder>
+        </input-field>
+    </card>
+</config>

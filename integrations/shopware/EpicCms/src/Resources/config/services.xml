@@ -1,0 +1,38 @@
+<?xml version="1.0" ?>
+<container xmlns="http://symfony.com/schema/dic/services"
+           xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+           xsi:schemaLocation="http://symfony.com/schema/dic/services http://symfony.com/schema/dic/services/services-1.0.xsd">
+    <services>
+        <service id="EpicPick\EpicCms\Region\Settings">
+            <argument type="service" id="Shopware\Core\System\SystemConfig\SystemConfigService"/>
+        </service>
+
+        <service id="EpicPick\EpicCms\Region\RegionClient">
+            <argument type="service" id="http_client"/>
+            <argument type="service" id="cache.object"/>
+            <argument type="service" id="EpicPick\EpicCms\Region\Settings"/>
+            <argument type="service" id="logger"/>
+        </service>
+
+        <service id="EpicPick\EpicCms\Twig\EpicRegionExtension">
+            <argument type="service" id="EpicPick\EpicCms\Region\RegionClient"/>
+            <argument type="service" id="EpicPick\EpicCms\Region\Settings"/>
+            <argument type="service" id="request_stack"/>
+            <argument type="service" id="sales_channel.product.repository"/>
+            <argument type="service" id="Shopware\Core\Framework\Adapter\Cache\CacheTagCollector" on-invalid="null"/>
+            <tag name="twig.extension"/>
+        </service>
+
+        <service id="EpicPick\EpicCms\Subscriber\PreviewSubscriber">
+            <argument type="service" id="EpicPick\EpicCms\Region\Settings"/>
+            <tag name="kernel.event_subscriber"/>
+        </service>
+
+        <service id="EpicPick\EpicCms\Controller\WebhookController" public="true">
+            <argument type="service" id="EpicPick\EpicCms\Region\Settings"/>
+            <argument type="service" id="cache.object"/>
+            <argument type="service" id="Shopware\Core\Framework\Adapter\Cache\CacheInvalidator" on-invalid="null"/>
+            <tag name="controller.service_arguments"/>
+        </service>
+    </services>
+</container>

@@ -1,0 +1,5 @@
+{% block element_epic_region %}
+    <div class="cms-element-epic-region">
+        {{ epic_region(element.config.path.value|default('/'), { field: element.config.field.value|default('body') }) }}
+    </div>
+{% endblock %}
