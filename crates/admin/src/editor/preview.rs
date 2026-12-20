@@ -39,7 +39,14 @@ pub fn PreviewStage(
             && s.preview_origins.len() > 1)
             .then(|| (origin, s.preview_origins.clone()))
     });
-    let channel = RwSignal::new(channels.as_ref().map(|(origin, _)| origin.clone()));
+    // The preview stage is remounted when a translation loads.
+    let channel = RwSignal::new(channels.as_ref().map(|(origin, allowed)| {
+        model
+            .preview
+            .with_value(|link| link.origin.clone())
+            .filter(|previous| allowed.contains(previous))
+            .unwrap_or_else(|| origin.clone())
+    }));
     let generation = RwSignal::new(0u64);
 
     // 1. preview session (short-lived token, never in the URL)

@@ -206,6 +206,13 @@ Le sélecteur **Canal de vente** ouvre une nouvelle session sur le domaine chois
 La langue du document suit l’éditeur ; le domaine détermine la langue du thème
 et des cartes. Les canaux partageant une même origine ne sont pas distingués.
 
+Pour rejouer le test Playwright de changement de langue (`commerce.spec.ts`),
+définir `EPICCMS_TEST_SHOP_SPACE` (slug), `EPICCMS_TEST_SHOP_CONTENT`
+(UUID d’une page en `en-GB` avec traduction `de-DE`) et `EPICCMS_TEST_SHOP_CHANNEL`
+(origine autorisée du second canal, en allemand). Le test requiert le pont
+incrémental sur les deux domaines. Il vérifie que le canal reste sélectionné
+et que la traduction reçoit une nouvelle session.
+
 ## Limites
 
 - Les étiquettes HTTP sont émises via `AddCacheTagEvent` sur les deux versions.

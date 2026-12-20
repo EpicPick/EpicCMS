@@ -26,3 +26,29 @@ test('Boutique : clé masquée, changement de plateforme et déconnexion annulab
   await page.setViewportSize({ width: 390, height: 844 });
   expect(await card.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
 });
+
+test('Shopware : garder le canal choisi en passant à la traduction allemande', async ({ page }) => {
+  const content = process.env.EPICCMS_TEST_SHOP_CONTENT;
+  const channel = process.env.EPICCMS_TEST_SHOP_CHANNEL;
+  test.skip(!content || !channel, 'Nécessite deux canaux et une page traduite en de-DE');
+  await login(page);
+  const slug = process.env.EPICCMS_TEST_SHOP_SPACE || 'atelier';
+  await page.goto(`/s/${slug}/edit/${content}?locale=en-GB`);
+  const select = page.getByLabel('Canal de vente', { exact: true });
+  const frame = page.getByTestId('stage').locator('iframe');
+  const ready = page.getByTestId('bridge-status');
+  await expect(ready).toContainText('incrémental');
+  await expect(select).not.toHaveValue(channel!);
+  await select.selectOption(channel!);
+  await expect.poll(async () => new URL((await frame.getAttribute('src'))!).origin).toBe(channel);
+  await expect(ready).toContainText('incrémental');
+  const previous = new URL((await frame.getAttribute('src'))!).searchParams.get('epic_preview');
+  await page.getByRole('button', { name: 'de-DE', exact: true }).click();
+  await expect(frame).toHaveAttribute('src', /locale=de-DE/);
+  await expect(ready).toContainText('incrémental');
+  await expect(select).toHaveValue(channel!);
+  const url = new URL((await frame.getAttribute('src'))!);
+  expect(url.origin).toBe(channel);
+  expect(url.searchParams.get('epic_preview')).not.toBe(previous);
+  await expect(page.frameLocator('iframe').locator('html')).toHaveAttribute('lang', 'de-DE');
+});
