@@ -33,7 +33,11 @@ async function turn(space, messages) {
   const stream = crypto.randomUUID();
   const t0 = performance.now();
   const timings = { firstPreview: null, steps: 0, shots: 0, rejected: 0 };
-  const sse = await fetch(`${BASE}/api/v1/spaces/${space}/assistant/streams/${stream}`, { headers: { cookie } });
+  const controller = new AbortController();
+  const sse = await fetch(`${BASE}/api/v1/spaces/${space}/assistant/streams/${stream}`, {
+    headers: { cookie }, signal: controller.signal,
+  });
+  if (!sse.ok) throw new Error(`Flux SSE : HTTP ${sse.status}`);
   const reader = (async () => {
     const decoder = new TextDecoder();
     let buf = '';
@@ -53,10 +57,21 @@ async function turn(space, messages) {
       }
     }
   })();
-  const r = await api('POST', `/spaces/${space}/assistant/chat`, { messages, stream });
-  await Promise.race([reader, new Promise((ok) => setTimeout(ok, 3000))]);
-  timings.seconds = (performance.now() - t0) / 1000;
-  return { r, timings };
+  let timeout;
+  try {
+    const [r] = await Promise.all([
+      api('POST', `/spaces/${space}/assistant/chat`, { messages, stream }).then(response => {
+        timings.seconds = (performance.now() - t0) / 1000;
+        timeout = setTimeout(() => controller.abort(), 3000);
+        return response;
+      }),
+      reader.catch(error => { if (!controller.signal.aborted) throw error; }),
+    ]);
+    return { r, timings };
+  } finally {
+    clearTimeout(timeout);
+    controller.abort();
+  }
 }
 
 const text = (v) => JSON.stringify(v ?? '').toLowerCase();
