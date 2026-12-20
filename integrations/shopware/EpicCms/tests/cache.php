@@ -7,8 +7,18 @@ if (PHP_SAPI === 'cli-server') {
         http_response_code(503);
         return;
     }
+    $category = '/shopware/categories/a515ae260223466f8e37471d279e6406';
+    if (str_ends_with((string) parse_url($_SERVER['REQUEST_URI'], PHP_URL_PATH), '/contents')) {
+        header('Content-Type: application/json');
+        echo json_encode(['data' => [['id' => '0190aaaa-0000-7000-8000-000000000004', 'path' => $category, 'type' => 'page']]]);
+        return;
+    }
     $path = $_GET['slug'] ?? '';
-    $id = $path === '/a' ? '0190aaaa-0000-7000-8000-000000000001' : '0190aaaa-0000-7000-8000-000000000002';
+    $id = match ($path) {
+        '/a' => '0190aaaa-0000-7000-8000-000000000001',
+        $category => '0190aaaa-0000-7000-8000-000000000004',
+        default => '0190aaaa-0000-7000-8000-000000000002',
+    };
     echo '<epic-region data-epic-content="' . $id . '">version-' . file_get_contents(getenv('EPIC_VERSION_FILE')) . '</epic-region>';
     return;
 }
@@ -92,6 +102,29 @@ try {
     $check('/b', 'three');
     $check('/a', 'three');
     echo "ok   webhook lifted the pause\n";
+
+    // Category regions depend on the list of published /shopware/ paths: it has a fallback too.
+    $navigation = static function (string $version): void {
+        // A new query each time: the storefront HTTP cache must not answer for the plugin.
+        $page = file_get_contents('http://localhost/navigation/a515ae260223466f8e37471d279e6406?epic=' . bin2hex(random_bytes(4)));
+        if (!str_contains((string) $page, 'epiccms-category-region') || !str_contains((string) $page, 'version-' . $version . '</epic-region>')) {
+            throw new RuntimeException('Expected the category region ' . $version);
+        }
+    };
+    $navigation('three');
+    // The path list lives at least 30 s, whatever the fragment lifetime.
+    sleep(31);
+    file_put_contents($file, 'down');
+    $before = $hits();
+    $navigation('three');
+    if ($hits() - $before !== 1) {
+        throw new RuntimeException('Expected one call to the failing Delivery, got ' . ($hits() - $before));
+    }
+    echo "ok   category region kept from the fallback path list during the outage\n";
+    file_put_contents($file, 'four');
+    $webhook('0190aaaa-0000-7000-8000-000000000004', '/shopware/categories/a515ae260223466f8e37471d279e6406');
+    $navigation('four');
+    echo "ok   category region refreshed by its webhook\n";
 } finally {
     proc_terminate($server);
     proc_close($server);

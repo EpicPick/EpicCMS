@@ -90,12 +90,16 @@ U10 `615c5d6` (module PrestaShop 0.1.0 : catalogue, accueil, aperçu) et `53d7fd
 `RegionClient::PAUSE` (30 s) ; les dernières copies sont servies directement. Tout webhook
 signé lève la pause (étiquette `epiccms-pause` dans `invalidationTags`). `shopPaths` garde
 aussi une copie de secours (avant : liste vide en panne, donc régions des fiches perdues).
-Vérifié dans un Dockware 6.7.2.2 jetable (`epic-sw-ci`, supprimé après la recette) : `tests/run.php`,
-`storefront.php` et `cache.php` verts ; le nouveau scénario de `cache.php` (un seul appel
-au Delivery en panne, puis deux pages en 0,26 s sans appel, reprise par webhook) échoue
-bien avec l’ancien client. **Non vérifié** : la 6.6.10.0 (la CI le fera au prochain push)
-et la copie de secours de `shopPaths` (aucun scénario ne la couvre). `cache.php` n’est
-rejouable qu’après `cache:pool:clear --all`.
+Commité `b9bcdec`, scénario de la liste des chemins ajouté ensuite. Vérifié dans des Dockware
+jetables 6.7.2.2 et 6.6.10.0 (supprimés après la recette) avec les étapes de la CI sauf la
+construction de l’administration : `tests/run.php`, routes, `epiccms:sync-pages`,
+`storefront.php` et `cache.php` verts sur les deux versions. `cache.php` couvre : un seul
+appel au Delivery en panne puis deux pages en ~0,2 s sans appel, reprise par webhook, et la
+région de catégorie conservée pendant la panne grâce à la copie de la liste des chemins
+(attente de 31 s : la liste vit au moins 30 s ; URL unique pour contourner le cache HTTP).
+Contre-épreuves : l’ancien client échoue sur la pause, et sans copie de la liste la région de
+catégorie disparaît. `cache.php` n’est rejouable qu’après `cache:pool:clear --all`.
+**Shopware est terminé pour P3** ; la CI GitHub n’a pas encore tourné (rien n’est poussé).
 **PrestaShop** : la copie de secours est vérifiée (`var/p3/ps-outage.mjs`, 7/7, panne simulée
 par `/etc/hosts` du conteneur), mais une page attend ~4 s pendant une panne : la même pause
 reste à porter dans `src/Delivery.php`.
