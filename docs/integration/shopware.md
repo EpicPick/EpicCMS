@@ -29,9 +29,12 @@ git branch -D shopware-split
    `@Storefront/storefront/component/product/card/box.html.twig` du produit, chargée
    dans le canal de vente courant. Un produit inactif ou absent du canal garde le lien
    de secours du CMS.
-4. Le fragment est mis en cache (`cache.object`, 300 s par défaut). Le webhook signé
-   d’EpicCMS vide ce cache et les pages Shopware concernées. Si le CMS ne répond pas,
-   la dernière copie valide reste affichée.
+4. Le fragment est mis en cache (`cache.object`, 300 s par défaut) par canal et URL de
+   rendu, langue comprise. Les fragments et pages portent des étiquettes par identifiant
+   et par chemin. Le webhook signé invalide aussi les absences mémorisées à la première
+   publication. Le thème global et les événements sans chemin entraînent une purge
+   générale des régions. En cas de panne, la dernière copie reste disponible après
+   expiration, sauf si le webhook l’a invalidée.
 
 ## Côté EpicCMS
 
@@ -41,13 +44,21 @@ git branch -D shopware-split
 
    ![Paramètres → Boutique](../recette/captures/33-epiccms-parametres-boutique.png)
 2. **Composants** : installer ou réinstaller le kit de départ pour obtenir les blocs
-   « Produits » et « Produit » (dossier Conversion).
+   « Produits », « Produit » et « Produits d’une catégorie ».
 3. **Jetons API** : créer un jeton de distribution (`content:read`).
-4. **Webhooks** : ajouter `https://votre-boutique/epiccms/webhook` et noter le secret.
-5. **Paramètres → Aperçu** : URL d’aperçu de la boutique (par exemple
-   `https://votre-boutique/promo/noel`) et son origine.
+4. **Webhooks** : ajouter `https://votre-boutique/epiccms/webhook` pour
+   `content.published`, `content.unpublished` et `content.archived`. Copier le secret
+   dans la configuration du canal du domaine destinataire.
+5. **Paramètres → Aperçu** : déclarer `https://votre-boutique/epiccms/preview` et
+   l’origine de la boutique. La politique de sécurité de l’administration autorise
+   les images provenant des origines d’aperçu déclarées. Si les vignettes passent par
+   un CDN distinct, elles peuvent être bloquées.
 
 ## Côté Shopware
+
+Avec un ZIP, choisir celui de sa branche Shopware (6.6 ou 6.7), puis importer
+`EpicCms.zip` dans **Extensions → Mes extensions**, installer et activer. Les deux
+versions compilent l’administration différemment. Pour installer depuis les sources :
 
 ```powershell
 # depuis la racine de l'installation Shopware
@@ -61,24 +72,53 @@ bin/console cache:clear
 Paramètres → Extensions → EpicCMS : URL du CMS, URL publique du CMS (facultative, voir
 ci-dessous), espace, jeton de distribution, secret du webhook, durée du cache et correspondance des langues (`de-DE=de-DE`, une par ligne ;
 par défaut la langue du domaine de la boutique). « Appliquer le thème du site » utilise
-le global `/globals/theme` publié dans EpicCMS ; sinon les blocs gardent le style du kit,
-réglable avec les variables CSS posées sur `epic-region` (`--accent`, `--ink`, `--paper`).
+le global `/globals/theme` publié dans EpicCMS ; sinon la région reprend la police,
+les couleurs et les arrondis de la boutique.
+
+Enregistrer, puis cliquer sur **Tester la connexion**. Le serveur lit une page de la
+liste Delivery avec les réglages enregistrés. En cas de succès, **Éditer dans EpicCMS**
+ouvre l’espace. Dans les réglages d’un bloc, le même test recherche le chemin publié et
+ouvre directement son éditeur. L’utilisateur doit avoir accès à l’espace EpicCMS.
 
 **URL publique.** Si la boutique joint le CMS par une adresse interne (conteneur,
 réseau privé), indiquer dans « URL du CMS » cette adresse, et dans « URL publique » celle
 que voient les navigateurs. La seconde sert au script d’aperçu et à `frame-ancestors`.
 En local avec dockware : `http://host.docker.internal:8090` et `http://localhost:8090`.
 
+### Synchroniser des pages
+
+Activer **Pages → Créer une landing page pour chaque page publiée dans EpicCMS** sur
+le canal concerné. Le type par défaut est `page`. Pour limiter la synchronisation
+aux campagnes, saisir `/promo` comme préfixe. L’accueil `/`, les chemins `/globals/`
+et `/shopware/` sont exclus. Lancer `bin/console epiccms:sync-pages` pour reprendre
+l’existant. La tâche horaire nécessite le planificateur et le consommateur Shopware.
+
+La publication de `/promo/favourites` crée une page au même chemin, avec ses
+métadonnées SEO. Le retrait désactive la page. Les domaines du canal déterminent
+les langues à synchroniser. La tâche s’interrompt avant toute désactivation si la
+liste Delivery est incomplète. Le modèle de mise en page synchronisé est verrouillé :
+modifier le contenu dans EpicCMS.
+
+![Page synchronisée avec quatre cartes du catalogue](../recette/captures/36-shopware-landing.png)
+
 ### Placer une région
 
 - **Shopping Experiences** : bloc « Région EpicCMS » (catégorie Texte), puis indiquer le
   chemin du contenu, par exemple `/promo/noel`. L’URL de la page Shopware est celle de
   Shopware (une landing page `promo/christmas` est servie à `/promo-christmas`) : c’est
-  elle qu’il faut déclarer comme URL d’aperçu dans EpicCMS.
-
-  ![Élément « Région EpicCMS » dans les Shopping Experiences](../recette/captures/35-shopware-shopping-experiences.png)
+  une autre URL d’aperçu possible pour cette intégration manuelle.
+- **Fiche produit** : publier un contenu à `/shopware/products/swdemo10001` pour la
+  référence `SWDEMO10001`. Utiliser la référence en minuscules, avec des tirets entre
+  les mots. L’aperçu universel ouvre la fiche correspondante.
+- **Catégorie** : publier à `/shopware/categories/{id}` avec l’identifiant Shopware
+  de 32 caractères hexadécimaux. Sans contenu, la page conserve son rendu habituel.
 - **Templates du thème** : `{{ epic_region('/promo/noel') }}` ou
   `{{ epic_region('/guides/entretien', { field: 'body', locale: 'de-DE' }) }}`.
+
+![Guide d’entretien sur la fiche produit](../recette/captures/37-shopware-fiche.png)
+![Bandeau éditorial sur la catégorie](../recette/captures/38-shopware-categorie.png)
+
+![Élément « Région EpicCMS » dans les Shopping Experiences](../recette/captures/35-shopware-shopping-experiences.png)
 
 ### Aperçu dans l’éditeur
 
@@ -86,16 +126,27 @@ Une page ouverte avec `?epic_preview=…` peut être encadrée uniquement par l�
 (`frame-ancestors`), n’est jamais mise en cache et porte `X-Robots-Tag: noindex`.
 `/sdk/epic-region.js` redessine la région du contenu édité à chaque frappe, sans
 recharger la page. Un contenu jamais publié s’affiche aussi : le plugin place une
-région vide que l’aperçu remplit. Les vignettes produits restent celles de la dernière
-version publiée ; dans un brouillon, le lien de secours est affiché.
+région vide que l’aperçu remplit. Après chaque rendu, l’aperçu demande au thème les
+cartes à jour via `POST /epiccms/boxes`. Seuls les identifiants, les emplacements et
+les paramètres de tri et de quantité sont transmis. Si la boutique ne répond pas,
+le lien de secours reste visible.
 
 ![Aperçu dans l’éditeur : la vraie page Shopware, redessinée à chaque frappe](../recette/captures/32-shopware-apercu-editeur.png)
 
 Les produits se choisissent dans l’inspecteur du bloc « Produit » ; la recherche interroge
-la boutique (nom ou référence). Les déclinaisons portent souvent le même nom que leur
-produit : la référence les distingue.
+la boutique (nom ou référence). La liste affiche la vignette, le prix et le stock
+disponibles. Les déclinaisons trouvées sont regroupées par parent ; leur nombre
+correspond aux résultats reçus. Epic peut utiliser `search_products` dans l’espace
+connecté, avec les droits de l’utilisateur.
 
 ![Sélecteur de produits de la boutique](../recette/captures/34-epiccms-selecteur-produits.png)
+
+Dans **Produits d’une catégorie**, chercher la catégorie par nom et vérifier son
+chemin. Choisir entre 1 et 24 produits et un tri : meilleures ventes, nouveautés,
+prix croissant ou décroissant, ou nom. La grille se remplit à partir du canal actif.
+
+![Recherche de catégorie](../recette/captures/40-epiccms-selecteur-categorie.png)
+![Cartes Shopware dans l’aperçu du bloc catégorie](../recette/captures/39-shopware-apercu-categorie.png)
 
 ## Vérifications
 
@@ -113,20 +164,28 @@ une base isolée) : installation et activation du plugin, services et route du w
 enregistrés, administration construite par `bin/build-administration.sh` (Vite) ; élément
 et réglages dans les Shopping Experiences ; landing page rendue avec trois vignettes du
 thème (prix et bouton d’achat) ; recherche réelle dans la Store API ; webhook signé accepté
-(204) et page à jour 5 s après publication malgré un cache de 300 s ; aperçu dans l’éditeur
+(204) ; aperçu dans l’éditeur
 (pont incrémental, sélection d’un bloc et frappe redessinée dans la racine fantôme).
 Scripts de la recette (locaux, `var/p3/`) : `setup.mjs`, `shopware-page.mjs`,
-`republish.mjs`, `shots.mjs` (captures 31 à 35).
+`republish.mjs`, `shots.mjs`, `sync-e2e.mjs`, `shop-regions.mjs`, `catalog.mjs`,
+`accept.mjs` (captures 31 à 40). Vérifications complémentaires : SEO, création et
+retrait d’une page, régions de fiche et catégorie, sélecteurs, quatre cartes de
+catégorie dans l’aperçu et boutons d’administration Shopware.
 
-**Non vérifié** : Shopware 6.6 (seule la syntaxe est commune), le cache HTTP de Shopware
-en production (l’image de développement ne met pas les pages en cache), plusieurs langues
-et canaux de vente.
+**Dockware 6.6.10.0 et 6.7.2.2** : `.github/workflows/shopware.yml` installe le plugin,
+vérifie les routes et les cinq tris, teste l’invalidation ciblée par webhook avec
+un serveur Delivery simulé, construit l’administration et produit un ZIP par version.
+Le cache de développement par défaut est limité à la requête ; les tests utilisent
+`tests/epic-cache.yaml` dans des conteneurs jetables. **Ne jamais exécuter
+`tests/cache.php` sur une boutique existante** : il remplace la configuration.
+
+**Non vérifié** : cache HTTP en production, plusieurs langues et canaux simultanés,
+parcours complet de l’éditeur sur 6.6 et validation par le Shopware Store.
 
 ## Limites
 
-- Shopware 6.6 et 6.7 ; en 6.7 les pages sont étiquetées par `CacheTagCollector`.
+- Les étiquettes HTTP sont émises via `AddCacheTagEvent` sur les deux versions.
 - Les fichiers construits de l’administration (`src/Resources/public/`) ne sont pas
   versionnés : lancer `bin/build-administration.sh` après l’installation.
-- Le secret du webhook est global (configuration sans canal de vente).
 - Le libellé enregistré avec un produit n’est qu’un secours : le nom affiché vient de
   la boutique.

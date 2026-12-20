@@ -73,13 +73,15 @@ Trois briefs, trois sites générés avec Claude Code, sans retouche :
 
 ### Dans une boutique Shopware
 
-Les pages éditoriales d’une boutique Shopware 6.7 se gèrent dans EpicCMS : la boutique
-insère le contenu publié et y place ses propres vignettes produits
+Le plugin Shopware 6.6 et 6.7 synchronise les pages et leur SEO, ajoute des contenus aux
+fiches produits et aux catégories et affiche les cartes du thème dès l’aperçu
 ([guide](docs/integration/shopware.md), [ADR-010](docs/adr/ADR-010-commerce-regions.md)).
 
 <table>
 <tr><td width="50%"><img src="docs/recette/captures/31-shopware-region-boutique.png" alt="Page de campagne Shopware rendue par EpicCMS, vignettes du thème"><br><sub>Page de campagne Shopware rendue par EpicCMS, vignettes du thème</sub></td><td width="50%"><img src="docs/recette/captures/32-shopware-apercu-editeur.png" alt="Aperçu en direct de la vraie page Shopware dans l’éditeur"><br><sub>Aperçu en direct de la vraie page Shopware dans l’éditeur</sub></td></tr>
 <tr><td width="50%"><img src="docs/recette/captures/34-epiccms-selecteur-produits.png" alt="Choix d’un produit de la boutique"><br><sub>Choix d’un produit de la boutique</sub></td><td width="50%"><img src="docs/recette/captures/35-shopware-shopping-experiences.png" alt="Élément « Région EpicCMS » dans les Shopping Experiences"><br><sub>Élément « Région EpicCMS » dans les Shopping Experiences</sub></td></tr>
+<tr><td><img src="docs/recette/captures/36-shopware-landing.png" alt="Page synchronisée"><br><sub>Page synchronisée avec les produits d’une catégorie</sub></td><td><img src="docs/recette/captures/39-shopware-apercu-categorie.png" alt="Aperçu de la catégorie"><br><sub>Cartes du thème dans l’éditeur</sub></td></tr>
+<tr><td><img src="docs/recette/captures/37-shopware-fiche.png" alt="Fiche produit"><br><sub>Guide d’entretien sur la fiche</sub></td><td><img src="docs/recette/captures/38-shopware-categorie.png" alt="Page catégorie"><br><sub>Bandeau éditorial sur la catégorie</sub></td></tr>
 </table>
 
 ### Et aussi

@@ -45,9 +45,10 @@
 
 ## Reprendre ici
 
-**EN COURS (20 décembre, fin de session) : liaison Shopware « poussée à fond ».**
-L'utilisateur a choisi quatre chantiers, à faire dans l'ordre et à recetter sur le vrai
-Shopware 6.7 :
+**Shopware 0.2.0 — 20 décembre : S1 à S4 implémentés.**
+Suite possible : cache HTTP de production, scénarios multi-canaux et multilingues,
+parcours complet de l’éditeur sur 6.6 et validation Shopware Store. Le
+[guide](docs/integration/shopware.md) décrit les réglages, tests et limites.
 
 - **S1 — pages synchronisées + SEO : ✅ commité `73868cf`.** `src/Sync/PagePlan.php` (pur,
   testé) et `PageSync.php` : chaque page EpicCMS publiée (type `page`, préfixe configurable)
@@ -63,28 +64,16 @@ Shopware 6.7 :
   vraie fiche. Mode « fondu » dans `region/build.mjs` : sans thème EpicCMS, la région prend
   police, couleurs et arrondis de la boutique (variables `--bs-*`). Recette :
   `var/p3/shop-regions.mjs`.
-- **S3 — catalogue riche : EN COURS, non commité au moment d'écrire** (le commit WIP suit).
-  Fait : type de champ `category` (domaine, TS `EpicCategory`, MCP), bloc `category_products`
-  (kit 60 composants, rendu JS + Rust, fichiers de référence régénérés et verts),
-  `commerce::search_products` enrichi (prix, stock, vignette, déclinaisons regroupées par
-  parent) et `search_categories` + route `GET …/commerce/categories` (OpenAPI à jour), tests
-  unitaires verts. **Reste** : (1) vrai sélecteur de catégorie dans l'inspecteur
-  (`crates/admin/src/editor/inspector.rs`, arm `FieldKind::Category` = placeholder TODO) et
-  sélecteur produits avec vignette/prix/stock/« N déclinaisons » ; (2) plugin :
-  `Markup::categorySlots()` (attributs `data-epic-category/limit/order`, slot
-  `category-{bloc}`) + rendu d'une grille de vignettes (SalesChannelRepository, filtre
-  `categoriesRo.id`, tri topseller=`sales` desc, newest, prix, nom) dans `EpicRegionExtension` ;
-  (3) aperçu avec vraies vignettes : route plugin `/epiccms/boxes` (JSON slot→HTML) appelée
-  par `epic-region.js` après chaque rendu, puis `PluginManager.initializePlugins()` ;
-  (4) outil MCP `search_products` pour Epic (`crates/mcp/src/assistant.rs`) ;
-  (5) test d'intégration `commerce.rs` pour les catégories, lancer `cargo test --workspace`,
-  clippy, `npm run build:bridge`, recette réelle.
-- **S4 — robustesse et pro : à faire.** Cache invalidé contenu par contenu (étiquette
-  `epiccms-{id}` + payload du webhook), multi-langue/multi-canal (domaines déjà mappés),
-  bouton « tester la connexion » et lien « éditer dans EpicCMS » dans l'admin Shopware, CI
-  Shopware 6.6 et 6.7 (dockware), zip prêt pour le Store. Puis docs (guide, captures
-  nouvelles : landing synchronisée, fiche produit, catégorie), ROADMAP (U5+), push, et mise à
-  jour du miroir `EpicPick/epiccms-shopware` (`git subtree split`, voir le guide).
+- **S3 — catalogue riche : ✅** `e2a4957`, `3be0b3e`, `ed60d42`, `8ecd659`.
+  Kit de 60 composants, sélecteurs dans `CommercePicker`, bloc `category_products`,
+  grilles et cartes du thème en aperçu (`POST /epiccms/boxes`), outil `search_products`
+  testé via MCP. Recette locale `var/p3/catalog.mjs` puis `accept.mjs` et `accept.mjs admin`.
+- **S4 — cache et distribution : ✅** `ec4d82e`, `fb4d675`. Cache par identifiant et
+  chemin, événement `AddCacheTagEvent`, connexion et lien d’édition, matrice Dockware
+  dans `.github/workflows/shopware.yml`. Les 5 tris et la purge ciblée sont testés
+  sur 6.6.10.0 et 6.7.2.2. `tests/cache.php` remplace les réglages : conteneurs
+  jetables uniquement. ZIP locaux `var/p3/EpicCms-0.2.0-sw6.6.zip` et `…-sw6.7.zip`.
+  Captures 34 à 40 actualisées. Rust : 130 tests verts (`cargo test --workspace -j 2`).
 
 **Banc local** : conteneur `epic-shopware` (`dockware/dev:6.7.2.2`, http://localhost:8888,
 admin `admin`/`shopware` de l'image, plugin monté depuis le dépôt, config posée par
@@ -99,7 +88,7 @@ données sur `E:\Docker`. Dossier parasite à supprimer à la main :
 
 **Priorité décidée le 20 décembre : brancher EpicCMS sur les boutiques, Shopware d’abord**
 (PrestaShop et les autres plus tard). Voir [P3 dans la roadmap](ROADMAP.md#p3--boutiques-shopware)
-et l’[ADR-010](docs/adr/ADR-010-commerce-regions.md). Rien n’est commité pour P3.
+et l’[ADR-010](docs/adr/ADR-010-commerce-regions.md).
 
 **U1 — rendu HTML (✅).** `GET /delivery/v1/{space}/render?slug=` (`crates/delivery/src/lib.rs`,
 `render_region`) ; moteur `crates/delivery/src/render.rs`, port exact de `render-core.js` et
@@ -116,7 +105,7 @@ composants), migration `0013_commerce.sql` (`spaces.commerce`), service
 `crates/application/src/commerce.rs` (clé en écriture seule, SSRF comme les webhooks, audit,
 Store API `/store-api/search` et `/store-api/product`), routes `…/commerce` et
 `…/commerce/products`, admin : onglet Paramètres → Boutique
-(`crates/admin/src/pages/settings/commerce.rs`) et `ProductPicker` dans l’inspecteur.
+(`crates/admin/src/pages/settings/commerce.rs`) et `CommercePicker` dans l’inspecteur.
 Tests : `crates/api/tests/commerce.rs` (Store API simulée), `tests/e2e/regions.spec.ts`
 (CMS et boutique simulés par routes, sans serveur).
 
@@ -128,8 +117,7 @@ par `tests/run.php` (image `php:8.4`) ; adaptateurs `RegionClient`, `EpicRegionE
 Banc local : conteneur `epic-shopware` (`dockware/dev:6.7.2.2`, :8888, plugin monté depuis
 le dépôt), EpicCMS P3 sur :8090 (`target/p3/release`, base `epiccms_p3`, identifiants et
 scripts dans `var/p3/`). Docker Desktop stocke désormais ses données sur `E:\Docker`.
-Reste : Shopware 6.6 et cache HTTP de production non vérifiés ; vignettes dans le sélecteur
-(les déclinaisons ont le même nom). Miroir privé du plugin : `EpicPick/epiccms-shopware`,
+Miroir privé du plugin : `EpicPick/epiccms-shopware`,
 mis à jour par `git subtree split` (voir le guide Shopware).
 
 Points ouverts : les types TypeScript générés des exemples (`examples/*/epiccms.ts`) ne

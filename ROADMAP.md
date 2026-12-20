@@ -127,7 +127,11 @@ Contenu éditorial dans les boutiques, sans e-commerce dans EpicCMS ([ADR-010](d
 |---|---|---|
 | U1 | [Rendu HTML des contenus publiés](docs/integration/site.md#rendu-html-prêt-à-insérer-régions) : `<epic-region>` à racine fantôme déclarative, thème, ETag ; rendu Rust identique à `render-core.js` (références générées en CI) ; `epic-region.js` pour l’aperçu incrémental dans la racine fantôme. Tests d’intégration et Playwright verts | ✅ |
 | U4 | Produits : type de champ `product`, blocs `products` et `product_item` du kit, connexion d’une boutique Shopware par espace (clé en écriture seule, garde SSRF, audit), recherche via la Store API et sélecteur dans l’inspecteur. Tests d’intégration verts | ✅ |
-| U3 | [Plugin Shopware 6.7](docs/integration/shopware.md) (et 6.6) : configuration, fonction Twig, élément des Shopping Experiences, vignettes produits du thème dans les emplacements, aperçu encadré, webhook signé et cache. Recette sur une vraie boutique 6.7.2.2 le 20 décembre (captures 31 à 35) ; 6.6 et cache HTTP de production non vérifiés | ✅ |
+| U3 | [Plugin Shopware](docs/integration/shopware.md) : Twig, Shopping Experiences, aperçu encadré, webhook signé et cache | ✅ |
+| U5 | Pages synchronisées avec URL canonique et SEO, retrait, tâche horaire, régions des fiches et catégories, aperçu universel | ✅ |
+| U6 | Sélecteurs produits et catégories, grille dynamique, vignettes du thème dans les brouillons, recherche catalogue par Epic | ✅ |
+| U7 | Invalidation par contenu, test de connexion, lien d’édition, CI et ZIP distincts pour Shopware 6.6.10.0 et 6.7.2.2. Recette locale et captures 31 à 40 | ✅ |
+| U8 | Vérifier le cache HTTP de production et plusieurs canaux et langues simultanés ; validation Shopware Store | À vérifier |
 
 ## P2 — Intégration frontend
 
