@@ -1444,7 +1444,7 @@ pub struct CommerceDto {
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 #[serde(rename_all = "camelCase")]
 pub struct PutCommerceRequest {
-    /// Only `shopware` for now.
+    /// `shopware` or `prestashop`.
     pub provider: String,
     /// Storefront base URL, e.g. `https://shop.example.com`.
     pub store_url: String,

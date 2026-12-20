@@ -414,7 +414,11 @@ fn validate_relation(v: &Value, path: &str, to: &[String], ctx: &mut Ctx) {
 }
 
 /// Shop providers a product reference may point to (ADR-010).
-pub const PRODUCT_PROVIDERS: [&str; 1] = ["shopware"];
+pub const PRODUCT_PROVIDERS: [&str; 2] = ["shopware", "prestashop"];
+
+pub fn valid_prestashop_id(id: &str) -> bool {
+    !id.starts_with('0') && id.bytes().all(|c| c.is_ascii_digit()) && id.parse::<u32>().is_ok()
+}
 
 /// `true` for a Shopware identifier: 32 lowercase hexadecimal characters.
 pub fn valid_product_id(id: &str) -> bool {
@@ -444,14 +448,16 @@ fn validate_shop_ref(v: &Value, path: &str, what: &str, ctx: &mut Ctx) {
         ctx.issue(
             format!("{path}/provider"),
             "invalid_provider",
-            "provider must be `shopware`",
+            "provider must be `shopware` or `prestashop`",
         );
     }
-    if !o
-        .get("id")
-        .and_then(Value::as_str)
-        .is_some_and(valid_product_id)
-    {
+    if !o.get("id").and_then(Value::as_str).is_some_and(|id| {
+        if o.get("provider").and_then(Value::as_str) == Some("prestashop") {
+            valid_prestashop_id(id)
+        } else {
+            valid_product_id(id)
+        }
+    }) {
         ctx.issue(
             format!("{path}/id"),
             if what == "product" {
@@ -459,7 +465,7 @@ fn validate_shop_ref(v: &Value, path: &str, what: &str, ctx: &mut Ctx) {
             } else {
                 "invalid_category"
             },
-            format!("id must be a {what} identifier (32 lowercase hexadecimal characters)"),
+            format!("invalid {what} identifier for the selected provider"),
         );
     }
     if let Some(l) = o.get("label")
@@ -786,6 +792,22 @@ pub fn default_fields(schema: &ComponentSchema) -> Map<String, Value> {
 pub(crate) mod tests {
     use super::*;
     use serde_json::json;
+
+    #[test]
+    fn prestashop_ids_are_canonical_positive_integers() {
+        assert!(valid_prestashop_id("42"));
+        for id in [
+            "",
+            "0",
+            "012",
+            "+1",
+            "../1",
+            "4294967296",
+            "a515ae260223466f8e37471d279e6406",
+        ] {
+            assert!(!valid_prestashop_id(id));
+        }
+    }
 
     pub fn registry() -> HashMap<(String, i32), ComponentSchema> {
         let schemas = vec![

@@ -21,12 +21,12 @@ interface EpicLinkBase {
   newTab?: boolean;
 }
 export interface EpicProduct {
-  provider: "shopware";
+  provider: "shopware" | "prestashop";
   id: string;
   label?: string;
 }
 export interface EpicCategory {
-  provider: "shopware";
+  provider: "shopware" | "prestashop";
   id: string;
   label?: string;
 }

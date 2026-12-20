@@ -6,7 +6,7 @@ use crate::error::{AppError, AppResult};
 use crate::webhooks::{is_forbidden_ip, validate_url};
 use crate::{App, SpaceAccess, audit};
 use epiccms_domain::auth::Scope;
-use epiccms_domain::document::{PRODUCT_PROVIDERS, valid_product_id};
+use epiccms_domain::document::{PRODUCT_PROVIDERS, valid_prestashop_id, valid_product_id};
 use epiccms_persistence::spaces as repo;
 use epiccms_shared_contracts::{
     CommerceCategoryDto, CommerceDto, CommerceProductDto, PutCommerceRequest,
@@ -79,7 +79,7 @@ pub async fn put(
         return Err(AppError::invalid(
             "/provider",
             "invalid_provider",
-            "provider must be `shopware`",
+            "provider must be `shopware` or `prestashop`",
         ));
     }
     let mut url = validate_url(&req.store_url, req.allow_private_network, true)
@@ -99,7 +99,7 @@ pub async fn put(
         }
         None => current
             .as_ref()
-            .filter(|c| c.provider == req.provider)
+            .filter(|c| c.provider == req.provider && c.store_url == store_url)
             .map(|c| c.access_key.clone())
             .ok_or_else(|| {
                 AppError::invalid("/accessKey", "missing_access_key", "access key required")
@@ -164,6 +164,24 @@ pub async fn search_products(
         return Err(AppError::bad("search text is limited to 100 characters"));
     }
     let limit = limit.unwrap_or(12).clamp(1, 24);
+    if shop.provider == "prestashop" {
+        let res = prestashop(&shop, "products", q, limit).await?;
+        let mut rows: Vec<CommerceProductDto> = serde_json::from_value(res)
+            .map_err(|_| AppError::Unavailable("shop: invalid product list".into()))?;
+        rows.retain(|p| {
+            p.provider == "prestashop"
+                && valid_prestashop_id(&p.id)
+                && p.name.chars().count() <= 200
+        });
+        rows.truncate(limit as usize);
+        for row in &mut rows {
+            row.image_url = row
+                .image_url
+                .take()
+                .filter(|u| u.starts_with("https://") || u.starts_with("http://"));
+        }
+        return Ok(rows);
+    }
     let includes = json!({
         "product": ["id", "productNumber", "name", "translated", "cover", "calculatedPrice",
                     "availableStock", "available", "parentId"],
@@ -204,6 +222,18 @@ pub async fn search_categories(
     let q = q.trim();
     if q.chars().count() > 100 {
         return Err(AppError::bad("search text is limited to 100 characters"));
+    }
+    if shop.provider == "prestashop" {
+        let res = prestashop(&shop, "categories", q, 25).await?;
+        let mut rows: Vec<CommerceCategoryDto> = serde_json::from_value(res)
+            .map_err(|_| AppError::Unavailable("shop: invalid category list".into()))?;
+        rows.retain(|c| {
+            c.provider == "prestashop"
+                && valid_prestashop_id(&c.id)
+                && c.name.chars().count() <= 200
+        });
+        rows.truncate(25);
+        return Ok(rows);
     }
     let mut body = json!({
         "limit": 25,
@@ -332,17 +362,30 @@ pub fn categories(res: &Value) -> Vec<CommerceCategoryDto> {
         .collect()
 }
 
+async fn prestashop(shop: &Stored, kind: &str, query: &str, limit: u32) -> AppResult<Value> {
+    call(
+        shop,
+        "index.php?fc=module&module=epiccms&controller=catalog",
+        &json!({"kind":kind,"query":query,"limit":limit}),
+    )
+    .await
+}
+
 async fn call(shop: &Stored, path: &str, body: &Value) -> AppResult<Value> {
     let unavailable = |msg: &str| AppError::Unavailable(format!("shop: {msg}"));
-    let url = validate_url(&shop.store_url, shop.allow_private_network, true)?
-        .join(path.trim_start_matches('/'))
-        .map_err(|_| unavailable("invalid URL"))?;
+    let url = validate_url(
+        &format!("{}/", shop.store_url),
+        shop.allow_private_network,
+        true,
+    )?
+    .join(path.trim_start_matches('/'))
+    .map_err(|_| unavailable("invalid URL"))?;
     let host = url
         .host_str()
         .ok_or_else(|| unavailable("missing host"))?
         .to_string();
     let port = url.port_or_known_default().unwrap_or(443);
-    // Resolve and check every address, then pin the first one (no DNS rebinding).
+    // Pin only the checked addresses; allow fallback between IPv6 and IPv4.
     let addrs: Vec<SocketAddr> = tokio::net::lookup_host((host.trim_matches(['[', ']']), port))
         .await
         .map_err(|_| unavailable("host did not resolve"))?
@@ -359,13 +402,20 @@ async fn call(shop: &Stored, path: &str, body: &Value) -> AppResult<Value> {
         .redirect(reqwest::redirect::Policy::none())
         .timeout(Duration::from_secs(8))
         .connect_timeout(Duration::from_secs(5))
-        .resolve(&host, addrs[0])
+        .resolve_to_addrs(&host, &addrs)
         .user_agent(concat!("EpicCMS/", env!("CARGO_PKG_VERSION")))
         .build()
         .map_err(|_| unavailable("client"))?;
     let mut res = client
         .post(url)
-        .header("sw-access-key", &shop.access_key)
+        .header(
+            if shop.provider == "prestashop" {
+                "x-epic-catalog-key"
+            } else {
+                "sw-access-key"
+            },
+            &shop.access_key,
+        )
         .header("accept", "application/json")
         .json(body)
         .send()

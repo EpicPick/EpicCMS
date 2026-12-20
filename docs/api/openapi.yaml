@@ -779,7 +779,7 @@ paths:
       responses: {"200": {description: OK}, "4XX": {$ref: "#/components/responses/Problem"}}
     put:
       summary: "PUT /spaces/{space}/commerce — connect a Shopware sales channel"
-      description: "Body {provider: shopware, storeUrl, accessKey?, allowPrivateNetwork?}. accessKey omitted keeps the current key. Same SSRF rules as webhooks: https and public addresses only, unless allowPrivateNetwork (members:write). Audited (space.commerce_connected), without the key."
+      description: "Body {provider, storeUrl, accessKey?, allowPrivateNetwork?}. Omitting accessKey keeps the key only for the same provider and URL. Same SSRF rules as webhooks: https and public addresses only, unless allowPrivateNetwork (members:write). Audited without the key."
       x-required-scope: "settings:write"
       parameters:
         - {name: space, in: path, required: true, schema: {type: string}}
@@ -791,7 +791,7 @@ paths:
               type: object
               required: [provider, storeUrl]
               properties:
-                provider: {type: string, enum: [shopware]}
+                provider: {type: string, enum: [shopware, prestashop]}
                 storeUrl: {type: string, format: uri}
                 accessKey: {type: string, pattern: "^[A-Za-z0-9]{8,128}$"}
                 allowPrivateNetwork: {type: boolean}

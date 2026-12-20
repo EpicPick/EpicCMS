@@ -47,6 +47,15 @@ async fn fake_shop() -> String {
         (AxStatus::OK, Json(json!({"elements": elements})))
     }
     let app = axum::Router::new()
+        .route("/store/index.php",post(|headers: HeaderMap,Json(body):Json<Value>|async move{
+            assert_eq!(headers["x-epic-catalog-key"],KEY);
+            assert!(!headers.contains_key("sw-access-key"));
+            if body["kind"]=="categories" {
+                Json(json!([{"id":"8","name":"Maison","path":"Maison","provider":"prestashop"}]))
+            } else {
+                Json(json!([{"id":"42","name":"Bol","provider":"prestashop"},{"id":"../1","name":"Invalid","provider":"prestashop"}]))
+            }
+        }))
         .route("/store-api/search", post(listing))
         .route("/store-api/category", post(listing))
         .route("/store-api/product", post(listing));
@@ -54,6 +63,29 @@ async fn fake_shop() -> String {
     let addr = listener.local_addr().unwrap();
     tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });
     format!("http://{addr}")
+}
+
+#[sqlx::test(migrator = "epiccms_persistence::MIGRATOR")]
+async fn prestashop_catalogue(pool: sqlx::PgPool) {
+    let env = start(pool).await;
+    env.space("shop", None).await;
+    let base = "/api/v1/spaces/shop/commerce";
+    let shop = fake_shop().await;
+    env.admin.ok(Method::PUT,base,json!({"provider":"prestashop","storeUrl":format!("{shop}/store"),"accessKey":KEY,"allowPrivateNetwork":true})).await;
+    let products = env.admin.json(&format!("{base}/products?q=bol")).await;
+    assert_eq!(products.as_array().unwrap().len(), 1);
+    assert_eq!(products[0]["id"], "42");
+    let categories = env.admin.json(&format!("{base}/categories")).await;
+    assert_eq!(categories[0]["id"], "8");
+    let changed = env
+        .admin
+        .send(
+            Method::PUT,
+            base,
+            json!({"provider":"prestashop","storeUrl":"https://other.example"}),
+        )
+        .await;
+    assert_eq!(changed.status(), StatusCode::UNPROCESSABLE_ENTITY);
 }
 
 #[sqlx::test(migrator = "epiccms_persistence::MIGRATOR")]
