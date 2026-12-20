@@ -62,6 +62,17 @@ impl Scripted {
                 "search_products",
                 call(&c, "search_products", json!({"query":"bol","limit":1})).await,
             );
+            let (_, categories) = record(
+                "search_categories",
+                call(&c, "search_categories", json!({"query":"arts"})).await,
+            );
+            record("propose_page",call(&c,"propose_page",json!({"type":"page","name":"Collection","path":"/collection","fields":{"body":[
+                {"component":"hero","fields":{"title":"Les arts de la table"}},
+                {"component":"category_products","fields":{"category":{"provider":"shopware","id":categories["items"][0]["id"],"label":categories["items"][0]["name"]},"limit":4}},
+                {"component":"new_products","fields":{"heading":"Nouveautés"}},
+                {"component":"sale_products","fields":{"heading":"Promotions"}},
+                {"component":"best_sellers","fields":{"heading":"Meilleures ventes"}}
+            ]}})).await);
         } else if let Some(asset) = text.strip_prefix("images:") {
             let site = |hero: &str| {
                 json!({"name":"Atelier","tagline":"Sur mesure","pages":[
@@ -288,7 +299,17 @@ async fn assistant_reads_connected_shop(pool: sqlx::PgPool) {
             )
         }),
     );
+    let shop = shop.route("/store-api/category",axum::routing::post(||async {
+        axum::Json(json!({"elements":[{"id":"0123456789abcdef0123456789abcdef","name":"Arts de la table"}]}))
+    }));
     tokio::spawn(async move { axum::serve(listener, shop).await.unwrap() });
+    env.admin
+        .ok(
+            Method::POST,
+            "/api/v1/spaces/shop/kits/starter/install",
+            json!({}),
+        )
+        .await;
     env.admin
         .ok(
             Method::PUT,
@@ -310,6 +331,8 @@ async fn assistant_reads_connected_shop(pool: sqlx::PgPool) {
     assert!(!log[0].1, "{log:?}");
     assert!(log[0].2.to_string().contains("Bol bleu"), "{log:?}");
     assert!(!log[0].2.to_string().contains("SWTESTCATALOGUE"));
+    assert!(log[1].2.to_string().contains("Arts de la table"), "{log:?}");
+    assert!(!log[2].1, "{log:?}");
 }
 
 #[sqlx::test(migrator = "epiccms_persistence::MIGRATOR")]
