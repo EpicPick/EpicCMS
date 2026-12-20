@@ -87,6 +87,8 @@ pub struct App {
     pub chat: Option<Arc<dyn agent::ChatProvider>>,
     /// Chat sessions and their staged plans.
     pub agent: Arc<agent::Sessions>,
+    /// Headless browser used by Epic's visual review; `None` disables it.
+    pub review_browser: Option<Arc<str>>,
 }
 
 impl App {
@@ -100,10 +102,17 @@ impl App {
             assistant: None,
             chat: None,
             agent: Arc::new(agent::Sessions::default()),
+            review_browser: None,
         }
     }
 
     /// Enables Epic, the conversational assistant, with `provider`.
+    /// Enables Epic's visual review with this headless browser command.
+    pub fn with_review_browser(mut self, command: impl Into<Arc<str>>) -> Self {
+        self.review_browser = Some(command.into());
+        self
+    }
+
     pub fn with_chat(mut self, provider: Arc<dyn agent::ChatProvider>) -> Self {
         self.chat = Some(provider);
         self

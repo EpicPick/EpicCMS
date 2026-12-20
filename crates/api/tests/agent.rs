@@ -57,7 +57,24 @@ impl Scripted {
                 .push((name.into(), r.0, r.1.clone()));
             r
         };
-        if text.starts_with("site:") {
+        if text == "relecture" {
+            let tools = c.list_all_tools().await.expect("tools");
+            let names: Vec<String> = tools.iter().map(|t| t.name.to_string()).collect();
+            record("tools", (false, json!(names)));
+            record(
+                "review_proposal(none)",
+                call(&c, "review_proposal", json!({"path": "/"})).await,
+            );
+            record(
+                "review_proposal(viewport)",
+                call(
+                    &c,
+                    "review_proposal",
+                    json!({"path": "/", "viewport": "4k"}),
+                )
+                .await,
+            );
+        } else if text.starts_with("site:") {
             let input = if text == "site:initial" || text == "site:plain" {
                 json!({"name":"Atelier","tagline":"Sur mesure","email":"contact@example.org",
                 "theme":{"mood":"dark","background":"#101014","ink":"#f4efe6","accent":"#ff5a36","accent_2":"#ffd23f","display_font":"condensed","hero":"oversized","effect":"aurora","cards":"brutal","motion":"bold"},
@@ -392,6 +409,104 @@ async fn connected_site_keeps_its_own_design(pool: sqlx::PgPool) {
         .await;
     let unknown = admin.ok(Method::POST, &chat, say("site:plain")).await;
     assert!(unknown["plan"]["site"]["theme"].is_null(), "{unknown}");
+}
+
+#[sqlx::test(migrator = "epiccms_persistence::MIGRATOR")]
+async fn visual_review_tools_need_a_browser(pool: sqlx::PgPool) {
+    // Without a configured browser the review tools are not offered.
+    let scripted = Arc::new(Scripted::default());
+    let env = start_chat(pool, Arc::new(Shared(scripted.clone()))).await;
+    scripted.base.set(env.base.clone()).unwrap();
+    env.space("alpha", None).await;
+    env.admin
+        .ok(
+            Method::POST,
+            "/api/v1/spaces/alpha/assistant/chat",
+            say("relecture"),
+        )
+        .await;
+    let names = scripted.log.lock().unwrap()[0].2.clone();
+    assert!(
+        !names
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|n| n.as_str().unwrap().starts_with("review_")),
+        "{names}"
+    );
+    assert_eq!(
+        reqwest::Client::new()
+            .get(format!("{}/assistant-review", env.base))
+            .send()
+            .await
+            .unwrap()
+            .status(),
+        StatusCode::NOT_FOUND
+    );
+}
+
+#[sqlx::test(migrator = "epiccms_persistence::MIGRATOR")]
+async fn visual_review_tools_fail_cleanly(pool: sqlx::PgPool) {
+    // With a browser configured, the tools are listed and fail cleanly: no proposal,
+    // bad viewport, forged ticket.
+    let scripted = Arc::new(Scripted::default());
+    let cfg = Config::for_tests("unused");
+    let app = App::new(
+        pool,
+        epiccms_storage::Storage::memory(),
+        Cache::disabled(),
+        cfg.app_config(),
+    )
+    .with_chat(Arc::new(Shared(scripted.clone())))
+    .with_review_browser("epiccms-no-such-browser");
+    let env = start_with(app, cfg).await;
+    scripted.base.set(env.base.clone()).unwrap();
+    env.space("beta", None).await;
+    env.admin
+        .ok(
+            Method::POST,
+            "/api/v1/spaces/beta/assistant/chat",
+            say("relecture"),
+        )
+        .await;
+    let log = scripted.log.lock().unwrap().clone();
+    let names = &log[0].2;
+    assert!(
+        names
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|n| n == "review_proposal"),
+        "{names}"
+    );
+    assert!(names.as_array().unwrap().iter().any(|n| n == "review_page"));
+    assert!(
+        log[1].1
+            && log[1].2["message"]
+                .as_str()
+                .unwrap()
+                .contains("propose_site"),
+        "{:?}",
+        log[1]
+    );
+    assert!(log[2].1, "{:?}", log[2]);
+    // the review page exists but a job needs a valid, unused ticket
+    assert_eq!(
+        reqwest::Client::new()
+            .get(format!("{}/assistant-review", env.base))
+            .send()
+            .await
+            .unwrap()
+            .status(),
+        StatusCode::OK
+    );
+    let job = reqwest::Client::new()
+        .post(format!("{}/assistant-review/job", env.base))
+        .header("x-review-ticket", "ecms_rev_forged")
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(job.status(), StatusCode::NOT_FOUND);
 }
 
 async fn count(env: &Env, space: &str) -> usize {

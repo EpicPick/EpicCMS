@@ -107,7 +107,8 @@ const siteStyle = theme + components + themeRules + `
   body:not(:has(.site-page:target)) .site-page:first-child { display:block; }
 `;
 
-function snapshot(site, prefix = '') {
+/** Standalone HTML of a proposal. `only` shows a single page (visual review). */
+export function snapshot(site, prefix = '', only = null) {
   const doc = document.implementation.createHTMLDocument(site.name);
   doc.documentElement.lang = site.locale;
   const charset = doc.createElement('meta');
@@ -117,7 +118,8 @@ function snapshot(site, prefix = '') {
   viewport.name = 'viewport';
   viewport.content = 'width=device-width, initial-scale=1';
   const style = doc.createElement('style');
-  style.textContent = siteStyle + (site.theme ? themeCss(site.theme) : '');
+  style.textContent = siteStyle + (site.theme ? themeCss(site.theme) : '')
+    + (Number.isInteger(only) ? `.site-page{display:none!important}#page-${only}{display:block!important}` : '');
   doc.head.append(viewport, style);
   if (site.theme) doc.documentElement.className = themeClasses(site.theme).join(' ');
   const routes = new Map(site.pages.map((p,i) => [p.key, `${prefix}#page-${i}`]));

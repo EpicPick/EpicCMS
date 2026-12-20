@@ -7,7 +7,7 @@
 use super::*;
 use epiccms_domain::document::Seo;
 
-const THEME_PATH: &str = "/globals/theme";
+pub(crate) const THEME_PATH: &str = "/globals/theme";
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]

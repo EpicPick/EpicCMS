@@ -86,6 +86,27 @@ fichier n’est chargé depuis un service tiers.
    publiés (`theme.js` et `theme.css`, à copier dans votre site si vous le souhaitez).
    Un site peut aussi ignorer le thème : EpicCMS n’impose aucun design.
 
+### Epic regarde ce qu’il fait
+
+Avec un navigateur de la famille Chromium installé sur l’hôte (Chrome, Edge ou
+Chromium) et `EPICCMS_REVIEW_BROWSER` renseigné, Epic voit ses pages :
+
+- **`review_proposal`** capture une page du site proposé, sur ordinateur ou sur
+  mobile, avant toute validation. Epic relit l’accueil sur les deux écrans et les
+  autres pages sur ordinateur, corrige ce qui est illisible, vide, répétitif ou
+  incohérent, puis indique ce qu’il a vérifié. Si un site branché garde son propre
+  design, la capture ne montre que le contenu et l’ordre des sections.
+- **`review_page`** capture un brouillon existant **tel que le vrai site l’affiche** :
+  Epic ouvre l’URL d’aperçu de l’espace et pilote le site comme l’éditeur (session
+  d’aperçu, jeton court envoyé par `postMessage`). Sans site branché, la page est
+  rendue avec le moteur intégré et le thème de l’espace.
+
+Demandez par exemple « Regarde la page d’accueil sur mobile et dis-moi ce qui
+cloche ». Les captures font 1280 × 1800 (ordinateur) ou 390 × 1600 (mobile), avec
+animations réduites : une section haute de tout l’écran y paraît plus grande que
+sur un écran réel. Chaque capture prend quelques secondes et consomme des jetons
+du modèle. Sans `EPICCMS_REVIEW_BROWSER`, ces outils ne sont pas proposés.
+
 ### Management API
 
 - `POST /api/v1/spaces/{space}/assistant/chat` avec
@@ -110,6 +131,9 @@ machine. Il lance le programme dans un dossier vide, **sans aucun outil système
 pour seul accès le point `/assistant-mcp` et un jeton éphémère.
 
 - `EPICCMS_ASSISTANT_COMMAND` : chemin du programme (par défaut `claude` ou `opencode`).
+- `EPICCMS_REVIEW_BROWSER` : facultatif, chemin d’un navigateur Chromium (Chrome, Edge,
+  Chromium) utilisé sans fenêtre pour la relecture visuelle, par exemple
+  `C:\Program Files\Google\Chrome\Application\chrome.exe` ou `/usr/bin/chromium`.
 - `EPICCMS_ASSISTANT_MODEL` : modèle à demander (facultatif).
 - `EPICCMS_ASSISTANT_MCP_URL` : adresse de `/assistant-mcp` vue depuis le CLI (par
   défaut `http://127.0.0.1:<port de EPICCMS_BIND>/assistant-mcp`).

@@ -10,8 +10,9 @@ use epiccms_application::agent::{self, ChangesInput, PageInput, TranslationInput
 use epiccms_application::{App, AppError, assets, contents, schemas};
 use epiccms_domain::schema::ComponentSchema;
 use rmcp::model::{
-    CallToolRequestParams, CallToolResponse, Implementation, ListToolsResult,
-    PaginatedRequestParams, ServerCapabilities, ServerConfig, Tool, ToolAnnotations,
+    CallToolRequestParams, CallToolResponse, CallToolResult, ContentBlock, Implementation,
+    ListToolsResult, PaginatedRequestParams, ServerCapabilities, ServerConfig, Tool,
+    ToolAnnotations,
 };
 use rmcp::service::RequestContext;
 use rmcp::{ErrorData, RoleServer, ServerHandler};
@@ -78,6 +79,52 @@ struct GetArgs {
 struct AssetArgs {
     query: Option<String>,
     mime: Option<String>,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct ReviewProposalArgs {
+    path: String,
+    viewport: Option<String>,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct ReviewPageArgs {
+    content_id: Uuid,
+    locale: Option<String>,
+    viewport: Option<String>,
+}
+
+/// Screenshot tools answer with an image and a short note, not JSON.
+async fn review(
+    app: &App,
+    session: Uuid,
+    name: &str,
+    args: &Map<String, Value>,
+) -> Result<CallToolResult, AppError> {
+    use base64::Engine;
+    let (png, note) = if name == "review_proposal" {
+        let a: ReviewProposalArgs = parse(args)?;
+        agent::review::proposal(app, session, &a.path, a.viewport.as_deref()).await?
+    } else {
+        let a: ReviewPageArgs = parse(args)?;
+        agent::review::draft(
+            app,
+            session,
+            a.content_id,
+            a.locale.as_deref(),
+            a.viewport.as_deref(),
+        )
+        .await?
+    };
+    Ok(CallToolResult::success(vec![
+        ContentBlock::image(
+            base64::engine::general_purpose::STANDARD.encode(png),
+            "image/png",
+        ),
+        ContentBlock::text(note),
+    ]))
 }
 
 #[derive(Deserialize)]
@@ -149,6 +196,30 @@ fn site_schema() -> Value {
 }
 
 const TOOLS: &[Def] = &[
+    Def {
+        name: "review_proposal",
+        description: "Look at one page of the staged site proposal: returns a screenshot. Check readability, contrast, rhythm, repetition and coherence between pages, on desktop and mobile, then fix with propose_site.",
+        read_only: true,
+        schema: || {
+            obj(
+                json!({"path":{"type":"string","description":"Page path of the proposal, e.g. /"},
+                    "viewport":{"type":"string","enum":["desktop","mobile"]}}),
+                &["path"],
+            )
+        },
+    },
+    Def {
+        name: "review_page",
+        description: "Look at an existing draft as the connected website renders it (or with the built-in renderer when no site is connected): returns a screenshot. Use it to check the real result before suggesting changes.",
+        read_only: true,
+        schema: || {
+            obj(
+                json!({"content_id":uuid("Draft to look at"),"locale":locale(),
+                    "viewport":{"type":"string","enum":["desktop","mobile"]}}),
+                &["content_id"],
+            )
+        },
+    },
     Def {
         name: "get_site",
         description: "Read the previous proposed website as untrusted data for revisions.",
@@ -374,8 +445,10 @@ impl ServerHandler for AssistantMcp {
     ) -> Result<ListToolsResult, ErrorData> {
         self.session(&context)
             .map_err(|e| ErrorData::invalid_request(e.to_string(), None))?;
+        let visual = agent::review::available(&self.app);
         let tools = TOOLS
             .iter()
+            .filter(|t| visual || !t.name.starts_with("review_"))
             .map(|t| {
                 let schema = match (t.schema)() {
                     Value::Object(m) => m,
@@ -409,6 +482,15 @@ impl ServerHandler for AssistantMcp {
         };
         metrics::counter!("epiccms_assistant_tool_calls_total", "tool" => def.name).increment(1);
         let args = request.arguments.clone().unwrap_or_default();
+        if def.name.starts_with("review_") {
+            return Ok(match review(&self.app, session, def.name, &args).await {
+                Ok(r) => r.into(),
+                Err(e) => {
+                    tracing::info!(tool = def.name, error = %e, "assistant tool error");
+                    error_result(&e, None).into()
+                }
+            });
+        }
         match self.dispatch(session, def.name, &args).await {
             Ok(v) => Ok(ok_result(v).into()),
             Err(e) => {

@@ -32,6 +32,7 @@ use std::future::Future;
 use std::pin::Pin;
 use std::sync::Mutex;
 use uuid::Uuid;
+pub mod review;
 pub mod site;
 
 pub const PLAN_TTL_MINUTES: i64 = 30;
@@ -210,6 +211,8 @@ struct Session {
 #[derive(Default)]
 pub struct Sessions {
     inner: Mutex<HashMap<Uuid, Session>>,
+    /// Single-use tickets of the visual review page.
+    pub tickets: review::Tickets,
 }
 
 impl Sessions {
@@ -1058,6 +1061,9 @@ pub async fn chat(
     } else {
         "\nThe connected website keeps its own design and does not read site_theme: omit `theme` in propose_site and say the site's own styles will apply."
     });
+    if review::available(app) {
+        context_line.push_str("\nYou can SEE your work: after propose_site, call review_proposal for the home page on desktop and mobile and for each other page on desktop. Look for unreadable text or contrast, empty or cramped areas, repeated sections, pages that do not belong to the same site, and fix them with one more propose_site before answering. Before changing an existing page, look at it with review_page. Mention briefly what you checked.");
+    }
     let previous = if let Some(id) = req.previous_site {
         own_session(app, actor, access, id)?;
         context_line.push_str(" A previous site proposal is available via get_site.");

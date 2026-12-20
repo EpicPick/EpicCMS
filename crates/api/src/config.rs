@@ -31,6 +31,8 @@ pub struct Config {
     pub assistant: AssistantMode,
     /// Command of the CLI on the host (default `claude` or `opencode`).
     pub assistant_command: Option<String>,
+    /// Chromium-family browser (Chrome, Edge, Chromium) for Epic's visual review.
+    pub review_browser: Option<String>,
     /// Model passed to the CLI (optional).
     pub assistant_model: Option<String>,
     /// URL of `/assistant-mcp` as reached from the host (default: loopback + bind port).
@@ -125,6 +127,7 @@ impl Config {
         Ok(Self {
             assistant,
             assistant_command: var("EPICCMS_ASSISTANT_COMMAND"),
+            review_browser: var("EPICCMS_REVIEW_BROWSER"),
             assistant_model: var("EPICCMS_ASSISTANT_MODEL"),
             assistant_mcp_url: var("EPICCMS_ASSISTANT_MCP_URL")
                 .unwrap_or_else(|| format!("http://127.0.0.1:{port}/assistant-mcp")),
@@ -203,6 +206,7 @@ impl Config {
             rate_login_per_min: 10_000,
             assistant: AssistantMode::Off,
             assistant_command: None,
+            review_browser: None,
             assistant_model: None,
             assistant_mcp_url: "http://127.0.0.1:0/assistant-mcp".into(),
         }

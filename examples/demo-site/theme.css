@@ -61,10 +61,10 @@
   repeating-radial-gradient(circle at 71% 63%, color-mix(in srgb, var(--t-ink) 7%, transparent) 0 .5px, transparent .5px 2.6px); }
 
 /* ---------------------------------------------------------------- hero */
-.epic-theme .hero { position: relative; overflow: hidden; isolation: isolate; background: var(--hero-bg); color: var(--hero-ink); grid-template-columns: 1fr; min-height: 56vh; align-content: center; }
+.epic-theme .hero { position: relative; overflow: hidden; isolation: isolate; background: var(--hero-bg); color: var(--hero-ink); grid-template-columns: 1fr; min-height: min(56vh, 600px); align-content: center; }
 .epic-theme .hero-dark { --hero-bg: var(--t-ink); --hero-ink: var(--t-bg); }
 .epic-theme.t-mood-dark .hero-dark { --hero-bg: color-mix(in srgb, var(--t-accent) 20%, var(--t-bg)); --hero-ink: var(--t-ink); }
-.epic-theme .hero-light { --hero-bg: var(--surface); --hero-ink: var(--t-ink); min-height: 40vh; }
+.epic-theme .hero-light { --hero-bg: var(--surface); --hero-ink: var(--t-ink); min-height: min(40vh, 420px); }
 .epic-theme .hero .rt { font-family: var(--t-body); opacity: .86; }
 .epic-theme .hero a.btn { background: var(--t-accent); color: var(--on-accent); }
 .epic-theme .hero h1 { font-size: clamp(40px, 6.4vw, 88px); line-height: .98; }
@@ -72,7 +72,7 @@
 .epic-theme.t-hero-centered .hero { text-align: center; justify-items: center; }
 .epic-theme.t-hero-centered .hero .rt { margin-inline: auto; }
 .epic-theme.t-hero-centered .hero-text { max-width: 900px; margin: auto; }
-.epic-theme.t-hero-oversized .hero { min-height: 82vh; align-content: end; padding-bottom: 7vh; }
+.epic-theme.t-hero-oversized .hero { min-height: min(82vh, 860px); align-content: end; padding-bottom: min(7vh, 72px); }
 .epic-theme.t-hero-oversized .hero-dark h1 { font-size: clamp(56px, 11vw, 168px); line-height: .86; letter-spacing: -0.05em; }
 .epic-theme.t-hero-oversized .hero .rt { font-size: 20px; max-width: 560px; }
 .epic-theme.t-hero-editorial .hero { --hero-bg: transparent; --hero-ink: var(--t-ink); border-radius: 0; border-block: 2px solid var(--t-ink); margin-inline: 6vw; padding-inline: 0; }
@@ -195,6 +195,6 @@
 }
 @media (max-width: 760px) {
   .epic-theme.t-hero-split .hero-text { max-width: none; }
-  .epic-theme .hero { min-height: 0; }
+  .epic-theme[class] .hero { min-height: 0; padding-block: 56px 40px; }
   .epic-theme.t-fx-orbits .hero::before { opacity: .4; }
 }

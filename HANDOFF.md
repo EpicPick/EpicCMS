@@ -23,9 +23,17 @@
 - Démarrage : voir README « Démarrage rapide ». Identifiants de démo : `var/demo-credentials.json` (git-ignoré, générés par `seed-demo`).
   Le binaire ne lit pas `.env` : `set -a; . ./.env; set +a` avant `epiccms serve`.
 
+- **Relecture visuelle (ADR-009).** `EPICCMS_REVIEW_BROWSER` (Chrome, Edge, Chromium) active
+  `review_proposal` et `review_page` : `crates/application/src/agent/review.rs` (tickets, lancement,
+  recadrage, refus des pages blanches), page `/assistant-review` (`crates/api/src/lib.rs`) et script
+  `crates/admin/review.js` (copié tel quel dans `dist/`). Vérifié le 20 décembre avec Claude Code et
+  Chrome : Epic a corrigé un hero vide sur une proposition et relu l'accueil réel d'`atelier` sur
+  ordinateur et mobile. Le site de démo doit tourner (`node examples/demo-site/server.mjs`).
+
 ## Reprendre ici
 
-**Suite proposée :** faire lire `/globals/theme` aux exemples Next.js, Nuxt, Astro et Symfony (ils
+**Suite proposée :** rendu en direct dans le chat (flux d'événements : propositions et captures
+affichées au fil de l'eau, le chat est aujourd'hui une requête, une réponse) ; faire lire `/globals/theme` aux exemples Next.js, Nuxt, Astro et Symfony (ils
 gardent aujourd'hui leur design) ; laisser Epic retoucher seulement le thème (« plus sombre », « moins
 d'animations ») ; CI GitHub Actions (0.9) à confirmer.
 

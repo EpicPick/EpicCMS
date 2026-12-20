@@ -44,7 +44,10 @@ pub async fn build_app(cfg: &Config) -> anyhow::Result<App> {
         Some(url) => Cache::connect(url).await,
         None => Cache::disabled(),
     };
-    let app = App::new(db, storage, cache, cfg.app_config());
+    let mut app = App::new(db, storage, cache, cfg.app_config());
+    if let Some(browser) = &cfg.review_browser {
+        app = app.with_review_browser(browser.as_str());
+    }
     Ok(with_assistant(app, cfg))
 }
 
@@ -211,6 +214,8 @@ pub fn router(app: App, cfg: Arc<Config>, metrics: Option<PrometheusHandle>) -> 
         .route("/health/live", get(live))
         .route("/health/ready", get(ready))
         .route("/metrics", get(metrics_endpoint))
+        .route("/assistant-review", get(review_page))
+        .route("/assistant-review/job", axum::routing::post(review_job))
         .with_state(state.clone())
         .nest("/api/v1", epiccms_management::router(api_state))
         .nest(
@@ -248,6 +253,36 @@ pub fn router(app: App, cfg: Arc<Config>, metrics: Option<PrometheusHandle>) -> 
             MakeRequestUuid,
         ));
     r
+}
+
+/// Page opened by the headless browser of Epic's visual review. It carries no data:
+/// the script reads a single-use ticket from the URL fragment and fetches its job.
+/// Served with the admin's CSP (scripts from this origin, frames to preview origins).
+async fn review_page(State(s): State<HttpState>) -> Response {
+    if !epiccms_application::agent::review::available(&s.app) {
+        return StatusCode::NOT_FOUND.into_response();
+    }
+    (
+        [(header::CACHE_CONTROL, "no-store")],
+        axum::response::Html(
+            "<!doctype html><html lang=\"fr\"><head><meta charset=\"utf-8\"><title>Epic</title>\
+<style>html,body{margin:0;height:100%}iframe{border:0;width:100%;height:100%;display:block}</style>\
+<script src=\"/review.js\" defer></script></head><body></body></html>",
+        ),
+    )
+        .into_response()
+}
+
+/// Exchanges a review ticket (header `x-review-ticket`, single use) for its job.
+async fn review_job(State(s): State<HttpState>, headers: axum::http::HeaderMap) -> Response {
+    let ticket = headers
+        .get("x-review-ticket")
+        .and_then(|v| v.to_str().ok())
+        .unwrap_or_default();
+    match s.app.agent.tickets.redeem(ticket) {
+        Ok(job) => ([(header::CACHE_CONTROL, "no-store")], Json(job)).into_response(),
+        Err(_) => StatusCode::NOT_FOUND.into_response(),
+    }
 }
 
 async fn live() -> Json<serde_json::Value> {
