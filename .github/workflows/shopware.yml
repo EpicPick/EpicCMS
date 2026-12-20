@@ -42,6 +42,9 @@ jobs:
             unzip -t /tmp/EpicCms.zip
           '
           docker cp shop:/tmp/EpicCms.zip EpicCms.zip
+      - name: Validate Shopware 6.7 archive metadata
+        if: matrix.version == '6.7.2.2'
+        run: docker exec shop shopware-cli extension validate --store-compliance /tmp/EpicCms.zip
       - uses: actions/upload-artifact@v4
         with:
           name: EpicCms-${{ matrix.version }}

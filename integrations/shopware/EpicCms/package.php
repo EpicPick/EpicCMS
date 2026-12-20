@@ -8,6 +8,7 @@ if ($zip->open($argv[1], ZipArchive::CREATE | ZipArchive::OVERWRITE) !== true) {
     throw new RuntimeException('Cannot open archive');
 }
 $zip->addFile(__DIR__ . '/composer.json', 'EpicCms/composer.json');
+$zip->addFile(__DIR__ . '/src/Resources/config/plugin.png', 'EpicCms/src/Resources/config/plugin.png');
 $compiled = false;
 foreach (new RecursiveIteratorIterator(new RecursiveDirectoryIterator(__DIR__ . '/src', FilesystemIterator::SKIP_DOTS)) as $file) {
     $path = str_replace('\\', '/', substr($file->getPathname(), strlen(__DIR__) + 1));

@@ -3,6 +3,7 @@
     "description": "EpicCMS regions in Shopware 6 storefronts: server-rendered content, shop product boxes and visual preview (ADR-010).",
     "type": "shopware-platform-plugin",
     "license": "proprietary",
+    "authors": [{"name": "EpicPick", "homepage": "https://github.com/EpicPick"}],
     "version": "0.2.0",
     "require": {
         "php": ">=8.2",
@@ -15,6 +16,14 @@
         }
     },
     "extra": {
+        "manufacturerLink": {
+            "de-DE": "https://github.com/EpicPick",
+            "en-GB": "https://github.com/EpicPick"
+        },
+        "supportLink": {
+            "de-DE": "https://github.com/EpicPick/epiccms-shopware/issues",
+            "en-GB": "https://github.com/EpicPick/epiccms-shopware/issues"
+        },
         "shopware-plugin-class": "EpicPick\\EpicCms\\EpicCms",
         "label": {
             "fr-FR": "EpicCMS",
@@ -23,8 +32,8 @@
         },
         "description": {
             "fr-FR": "Pages éditoriales gérées dans EpicCMS, avec les produits de la boutique.",
-            "en-GB": "Editorial pages managed in EpicCMS, with the shop's products.",
-            "de-DE": "In EpicCMS gepflegte redaktionelle Seiten mit den Produkten des Shops."
+            "en-GB": "Manage landing pages, product guides and category content in EpicCMS. Preview changes in your storefront and display product cards with current prices from Shopware.",
+            "de-DE": "Verwalten Sie Landingpages, Produktratgeber und Kategorieinhalte in EpicCMS. Prüfen Sie Änderungen in der Vorschau und zeigen Sie Produktkarten mit aktuellen Shopware-Preisen."
         }
     }
 }
