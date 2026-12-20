@@ -118,6 +118,12 @@ schémas Mermaid, configuration en 6 étapes avec captures, dépannage. Images d
 `EpicCms/docs/` (exclues du ZIP par `package.php`) ; captures de configuration refaites par
 `var/p3/readme-shots.mjs` (préfixe du jeton masqué).
 
+**Logo (20 décembre)** : E de blocs avec un bloc jaune en train d’être posé. Charte et fichiers
+dans `docs/brand/` ; `node docs/brand/build.mjs` régénère SVG et PNG et les copie dans l’admin
+(favicon, icône Apple), `plugin.png` Shopware (≤ 10 Ko pour le Store) et `logo.png` PrestaShop.
+`BrandMark` (`crates/admin/src/ui.rs`) redessine la même grille : le tenir aligné. Non fait :
+mascotte d’Epic à l’image du logo et animation du bloc qui se pose (proposées, à décider).
+
 **Miroir PrestaShop** : dépôt privé `EpicPick/epiccms-prestashop`, `git subtree split` de
 `integrations/prestashop/epiccms` (commandes dans le guide PrestaShop, section Distribution).
 Les tests sont désormais dans le module (`epiccms/tests/`, refusés par `.htaccess`, CLI
