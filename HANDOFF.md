@@ -45,6 +45,58 @@
 
 ## Reprendre ici
 
+**EN COURS (20 décembre, fin de session) : liaison Shopware « poussée à fond ».**
+L'utilisateur a choisi quatre chantiers, à faire dans l'ordre et à recetter sur le vrai
+Shopware 6.7 :
+
+- **S1 — pages synchronisées + SEO : ✅ commité `73868cf`.** `src/Sync/PagePlan.php` (pur,
+  testé) et `PageSync.php` : chaque page EpicCMS publiée (type `page`, préfixe configurable)
+  devient une landing page Shopware au **même chemin** (URL SEO modifiée et canonique via
+  `SeoUrlPersister`), avec titre et description SEO ; retrait = désactivation. Déclenché par
+  le webhook signé, `bin/console epiccms:sync-pages` et une tâche horaire. Route d'aperçu
+  universelle `/epiccms/preview` (URL d'aperçu à déclarer dans EpicCMS). Recette :
+  `var/p3/sync-e2e.mjs` (SEO, création, dépublication : 3/3 en 2 s).
+- **S2 — régions fiches produit et catégories : ✅ commité `8e5cd9a`.** Contenus EpicCMS à
+  `/shopware/products/{référence en slug}` et `/shopware/categories/{id}` injectés via le bloc
+  Twig `page_content_blocks` (templates `page/content/product-detail.html.twig` et
+  `index.html.twig`) ; liste des chemins `/shopware/` en cache ; l'aperçu redirige vers la
+  vraie fiche. Mode « fondu » dans `region/build.mjs` : sans thème EpicCMS, la région prend
+  police, couleurs et arrondis de la boutique (variables `--bs-*`). Recette :
+  `var/p3/shop-regions.mjs`.
+- **S3 — catalogue riche : EN COURS, non commité au moment d'écrire** (le commit WIP suit).
+  Fait : type de champ `category` (domaine, TS `EpicCategory`, MCP), bloc `category_products`
+  (kit 60 composants, rendu JS + Rust, fichiers de référence régénérés et verts),
+  `commerce::search_products` enrichi (prix, stock, vignette, déclinaisons regroupées par
+  parent) et `search_categories` + route `GET …/commerce/categories` (OpenAPI à jour), tests
+  unitaires verts. **Reste** : (1) vrai sélecteur de catégorie dans l'inspecteur
+  (`crates/admin/src/editor/inspector.rs`, arm `FieldKind::Category` = placeholder TODO) et
+  sélecteur produits avec vignette/prix/stock/« N déclinaisons » ; (2) plugin :
+  `Markup::categorySlots()` (attributs `data-epic-category/limit/order`, slot
+  `category-{bloc}`) + rendu d'une grille de vignettes (SalesChannelRepository, filtre
+  `categoriesRo.id`, tri topseller=`sales` desc, newest, prix, nom) dans `EpicRegionExtension` ;
+  (3) aperçu avec vraies vignettes : route plugin `/epiccms/boxes` (JSON slot→HTML) appelée
+  par `epic-region.js` après chaque rendu, puis `PluginManager.initializePlugins()` ;
+  (4) outil MCP `search_products` pour Epic (`crates/mcp/src/assistant.rs`) ;
+  (5) test d'intégration `commerce.rs` pour les catégories, lancer `cargo test --workspace`,
+  clippy, `npm run build:bridge`, recette réelle.
+- **S4 — robustesse et pro : à faire.** Cache invalidé contenu par contenu (étiquette
+  `epiccms-{id}` + payload du webhook), multi-langue/multi-canal (domaines déjà mappés),
+  bouton « tester la connexion » et lien « éditer dans EpicCMS » dans l'admin Shopware, CI
+  Shopware 6.6 et 6.7 (dockware), zip prêt pour le Store. Puis docs (guide, captures
+  nouvelles : landing synchronisée, fiche produit, catégorie), ROADMAP (U5+), push, et mise à
+  jour du miroir `EpicPick/epiccms-shopware` (`git subtree split`, voir le guide).
+
+**Banc local** : conteneur `epic-shopware` (`dockware/dev:6.7.2.2`, http://localhost:8888,
+admin `admin`/`shopware` de l'image, plugin monté depuis le dépôt, config posée par
+`system:config:set`, `syncPages` actif) ; EpicCMS P3 = `target/p3/release/epiccms.exe serve`
+sur :8090 (base `epiccms_p3`, variables dans le lancement : voir commande dans ce fichier
+plus bas / `var/p3/`), identifiants et scripts dans `var/p3/` (git-ignoré), URL d'aperçu de
+l'espace `boutique` = `http://localhost:8888/epiccms/preview`. Après une modification du
+plugin : `docker exec epic-shopware bash -c "cd /var/www/html && php bin/console cache:clear"`
+(et `./bin/build-administration.sh` si le JS admin change). Docker Desktop stocke ses
+données sur `E:\Docker`. Dossier parasite à supprimer à la main :
+`E:\EpicPick%20Projects\` (4 PNG en double).
+
 **Priorité décidée le 20 décembre : brancher EpicCMS sur les boutiques, Shopware d’abord**
 (PrestaShop et les autres plus tard). Voir [P3 dans la roadmap](ROADMAP.md#p3--boutiques-shopware)
 et l’[ADR-010](docs/adr/ADR-010-commerce-regions.md). Rien n’est commité pour P3.

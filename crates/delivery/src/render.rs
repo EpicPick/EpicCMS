@@ -495,6 +495,7 @@ pub const LABELS: &[(&str, &str)] = &[
     ("link_item", "Lien"),
     ("products", "Produits"),
     ("product_item", "Produit"),
+    ("category_products", "Produits d’une catégorie"),
 ];
 
 // ---------------------------------------------------------------- blocks
@@ -1092,6 +1093,42 @@ fn render(component: &str, f: &Value, refs: &Value, ctx: &Ctx) -> Option<Node> {
                     &format!("grid cols-{}", or(get(f, "columns"), "4")),
                 )
                 .c(items(f, refs))),
+        "category_products" => {
+            let category = get(f, "category");
+            let id = get(category, "id")
+                .as_str()
+                .filter(|s| {
+                    s.len() == 32 && s.bytes().all(|b| matches!(b, b'0'..=b'9' | b'a'..=b'f'))
+                })
+                .map(str::to_string);
+            let limit = get(f, "limit")
+                .as_f64()
+                .filter(|l| l.fract() == 0.0 && (1.0..=24.0).contains(l))
+                .map(|l| l as i64)
+                .unwrap_or(8);
+            let fallback = id.as_ref().map(|id| {
+                h("a")
+                    .s("class", "product-link")
+                    .s("href", &format!("/navigation/{id}"))
+                    .t(or(get(category, "label"), "Voir la catégorie"))
+                    .done()
+            });
+            h("section")
+                .s("class", "section")
+                .c(heading(f, "h2"))
+                .c(field("intro", "p", get(f, "intro"), &[("class", "lead")]))
+                .c(h("div")
+                    .s("class", "category-products")
+                    .a("data-epic-category", id.clone())
+                    .a("data-epic-limit", id.as_ref().map(|_| limit.to_string()))
+                    .a(
+                        "data-epic-order",
+                        id.as_ref().map(|_| or(get(f, "order"), "topseller")),
+                    )
+                    .c(h("slot")
+                        .s("name", &format!("category-{}", ctx.id))
+                        .c(fallback)))
+        }
         _ => return None,
     };
     Some(n.done())

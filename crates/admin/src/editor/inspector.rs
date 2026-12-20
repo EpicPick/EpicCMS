@@ -186,6 +186,8 @@ pub fn field_editor(
         FieldKind::Assets { accept, .. } => assets_field(model, value, on_change, accept, readonly),
         FieldKind::Link {} => link_field(model, value, on_change, readonly),
         FieldKind::Product {} => product_field(model, value, on_change, readonly),
+        // TODO(S3): category picker (GET …/commerce/categories); the value is kept as is
+        FieldKind::Category {} => view! { <p class="muted small" data-testid="category-field">{move || value.get().and_then(|v| v.get("label").and_then(|l| l.as_str()).map(str::to_string)).unwrap_or_else(|| "Sélecteur de catégorie à venir".into())}</p> }.into_any(),
         FieldKind::Relation { to } => relation_field(model, value, on_change, to, false, readonly),
         FieldKind::Relations { to, .. } => relation_field(model, value, on_change, to, true, readonly),
         FieldKind::Object { fields } => {

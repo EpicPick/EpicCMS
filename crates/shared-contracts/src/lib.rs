@@ -1466,4 +1466,25 @@ pub struct CommerceProductDto {
     pub product_number: Option<String>,
     #[serde(default)]
     pub image_url: Option<String>,
+    /// Unit price in the sales channel's default currency, for the picker only.
+    #[serde(default)]
+    pub price: Option<f64>,
+    #[serde(default)]
+    pub available: bool,
+    #[serde(default)]
+    pub stock: Option<i64>,
+    /// Variants found for the same parent product (the first one is referenced).
+    #[serde(default)]
+    pub variants: u32,
+}
+
+/// A category of the connected shop, for the category picker.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct CommerceCategoryDto {
+    pub provider: String,
+    pub id: String,
+    pub name: String,
+    /// Breadcrumb without the root, e.g. `Clothing › Women`.
+    pub path: String,
 }

@@ -805,12 +805,21 @@ paths:
   /api/v1/spaces/{space}/commerce/products:
     get:
       summary: "GET /spaces/{space}/commerce/products?q=&limit= — search products of the connected shop"
-      description: "Calls the Store API of the shop (search, or listing without q; limit 1-24, default 12). Returns [{provider, id, name, productNumber, imageUrl}]. 404 without a connected shop, 503 when the shop does not answer."
+      description: "Calls the Store API of the shop (search, or listing without q; limit 1-24, default 12). Returns one entry per parent product: [{provider, id, name, productNumber, imageUrl, price, available, stock, variants}]. 404 without a connected shop, 503 when the shop does not answer."
       x-required-scope: "content:write"
       parameters:
         - {name: space, in: path, required: true, schema: {type: string}}
         - {name: q, in: query, schema: {type: string, maxLength: 100}}
         - {name: limit, in: query, schema: {type: integer, minimum: 1, maximum: 24}}
+      responses: {"200": {description: OK}, "4XX": {$ref: "#/components/responses/Problem"}, "503": {$ref: "#/components/responses/Problem"}}
+  /api/v1/spaces/{space}/commerce/categories:
+    get:
+      summary: "GET /spaces/{space}/commerce/categories?q= — search categories of the connected shop"
+      description: "Store API category search by name. Returns [{provider, id, name, path}], path being the breadcrumb without the root."
+      x-required-scope: "content:write"
+      parameters:
+        - {name: space, in: path, required: true, schema: {type: string}}
+        - {name: q, in: query, schema: {type: string, maxLength: 100}}
       responses: {"200": {description: OK}, "4XX": {$ref: "#/components/responses/Problem"}, "503": {$ref: "#/components/responses/Problem"}}
   /api/v1/spaces/{space}/assistant/streams/{stream}:
     get:

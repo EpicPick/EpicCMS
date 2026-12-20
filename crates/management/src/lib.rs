@@ -141,6 +141,10 @@ pub fn router(state: ApiState) -> Router {
         )
         .route("/spaces/{space}/commerce/products", get(commerce_products))
         .route(
+            "/spaces/{space}/commerce/categories",
+            get(commerce_categories),
+        )
+        .route(
             "/spaces/{space}/assistant/consent",
             put(give_assistant_consent).delete(withdraw_assistant_consent),
         )
@@ -1006,6 +1010,18 @@ async fn commerce_products(
     let access = s.app.access(&auth.actor, &space).await?;
     Ok(Json(
         appl::commerce::search_products(&s.app, &access, &q.q, q.limit).await?,
+    ))
+}
+
+async fn commerce_categories(
+    State(s): State<ApiState>,
+    auth: Auth,
+    Path(space): Path<String>,
+    Query(q): Query<ProductQuery>,
+) -> R<Json<Vec<CommerceCategoryDto>>> {
+    let access = s.app.access(&auth.actor, &space).await?;
+    Ok(Json(
+        appl::commerce::search_categories(&s.app, &access, &q.q).await?,
     ))
 }
 

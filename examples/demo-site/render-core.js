@@ -21,7 +21,7 @@ export const LABELS = {
   newsletter: "Lettre d'information", media: 'Média', video: 'Vidéo', map: "Plan d'accès", embed: 'Contenu externe',
   faq: 'FAQ', faq_item: 'Question', tabs: 'Onglets', tab_item: 'Onglet', accordion: 'Accordéon', accordion_item: 'Panneau',
   table: 'Tableau', divider: 'Séparateur', breadcrumb: "Fil d'Ariane", toc: 'Sommaire', link_list: 'Liste de liens', link_item: 'Lien',
-  products: 'Produits', product_item: 'Produit',
+  products: 'Produits', product_item: 'Produit', category_products: 'Produits d’une catégorie',
 };
 
 export function safeHref(href) {
@@ -210,6 +210,14 @@ export const renderers = {
       h('slot', { name: `product-${ctx?.id || ''}` }, id ? h('a', { class: 'product-link', href: `/detail/${id}` }, f.product.label || 'Voir le produit') : null));
   },
   products: (f, refs) => h('section', { class: 'section' }, heading(f), field('intro', 'p', f.intro, { class: 'lead' }), h('div', { class: `grid cols-${f.columns || '4'}` }, blocks(f.items, refs))),
+  // The shop fills the slot with its own listing (limit and order are hints for it).
+  category_products: (f, refs, ctx) => {
+    const id = /^[0-9a-f]{32}$/.test(f.category?.id || '') ? f.category.id : null;
+    const limit = Number.isInteger(f.limit) && f.limit >= 1 && f.limit <= 24 ? f.limit : 8;
+    return h('section', { class: 'section' }, heading(f), field('intro', 'p', f.intro, { class: 'lead' }),
+      h('div', { class: 'category-products', 'data-epic-category': id, 'data-epic-limit': id ? String(limit) : null, 'data-epic-order': id ? (f.order || 'topseller') : null },
+        h('slot', { name: `category-${ctx?.id || ''}` }, id ? h('a', { class: 'product-link', href: `/navigation/${id}` }, f.category.label || 'Voir la catégorie') : null)));
+  },
 };
 
 /** Renders a list of blocks. `ctx` is passed to the renderers (tabs group, table of contents). */

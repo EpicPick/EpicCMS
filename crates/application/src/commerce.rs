@@ -8,7 +8,9 @@ use crate::{App, SpaceAccess, audit};
 use epiccms_domain::auth::Scope;
 use epiccms_domain::document::{PRODUCT_PROVIDERS, valid_product_id};
 use epiccms_persistence::spaces as repo;
-use epiccms_shared_contracts::{CommerceDto, CommerceProductDto, PutCommerceRequest};
+use epiccms_shared_contracts::{
+    CommerceCategoryDto, CommerceDto, CommerceProductDto, PutCommerceRequest,
+};
 use serde_json::{Value, json};
 use std::net::SocketAddr;
 use std::time::Duration;
@@ -163,43 +165,113 @@ pub async fn search_products(
     }
     let limit = limit.unwrap_or(12).clamp(1, 24);
     let includes = json!({
-        "product": ["id", "productNumber", "name", "translated", "cover"],
+        "product": ["id", "productNumber", "name", "translated", "cover", "calculatedPrice",
+                    "availableStock", "available", "parentId"],
         "product_media": ["media"],
-        "media": ["url"],
+        "media": ["url", "thumbnails"],
+        "media_thumbnail": ["url", "width"],
+        "calculated_price": ["unitPrice"],
     });
+    // variants come one by one: fetch more, then group them by parent product
+    let fetch = (limit * 3).min(60);
     let (path, body) = if q.is_empty() {
         (
             "/store-api/product",
-            json!({"limit": limit, "includes": includes}),
+            json!({"limit": fetch, "includes": includes}),
         )
     } else {
         (
             "/store-api/search",
-            json!({"search": q, "limit": limit, "includes": includes}),
+            json!({"search": q, "limit": fetch, "includes": includes}),
         )
     };
     let res = call(&shop, path, &body).await?;
-    Ok(products(&res))
+    let mut list = products(&res);
+    list.truncate(limit as usize);
+    Ok(list)
 }
 
-/// Products of a Store API listing, ignoring anything that is not a valid reference.
+/// Searches categories of the connected shop by name.
+pub async fn search_categories(
+    app: &App,
+    access: &SpaceAccess,
+    q: &str,
+) -> AppResult<Vec<CommerceCategoryDto>> {
+    access.require(Scope::ContentWrite)?;
+    let shop = stored(app, access)
+        .await?
+        .ok_or_else(|| AppError::not_found("connected shop"))?;
+    let q = q.trim();
+    if q.chars().count() > 100 {
+        return Err(AppError::bad("search text is limited to 100 characters"));
+    }
+    let mut body = json!({
+        "limit": 25,
+        "includes": {"category": ["id", "name", "translated", "breadcrumb", "level"]},
+        "sort": [{"field": "level", "order": "ASC"}],
+    });
+    if !q.is_empty() {
+        body["filter"] = json!([{"type": "contains", "field": "name", "value": q}]);
+    }
+    let res = call(&shop, "/store-api/category", &body).await?;
+    Ok(categories(&res))
+}
+
+fn image(p: &Value) -> Option<String> {
+    let media = p.pointer("/cover/media")?;
+    let thumbs = media
+        .get("thumbnails")
+        .and_then(Value::as_array)
+        .map(Vec::as_slice)
+        .unwrap_or_default();
+    let thumb = thumbs
+        .iter()
+        .filter(|t| t.get("width").and_then(Value::as_i64).unwrap_or(0) >= 200)
+        .min_by_key(|t| t.get("width").and_then(Value::as_i64).unwrap_or(i64::MAX))
+        .and_then(|t| t.get("url"))
+        .and_then(Value::as_str);
+    thumb
+        .or_else(|| media.get("url").and_then(Value::as_str))
+        .filter(|u| u.starts_with("https://") || u.starts_with("http://"))
+        .map(str::to_string)
+}
+
+/// Products of a Store API listing, one entry per parent product, ignoring anything
+/// that is not a valid reference.
 pub fn products(res: &Value) -> Vec<CommerceProductDto> {
-    res.get("elements")
+    let mut out: Vec<(String, CommerceProductDto)> = Vec::new();
+    for p in res
+        .get("elements")
         .and_then(Value::as_array)
         .map(Vec::as_slice)
         .unwrap_or_default()
-        .iter()
-        .filter_map(|p| {
-            let id = p.get("id")?.as_str()?;
-            if !valid_product_id(id) {
-                return None;
-            }
-            let name = p
-                .pointer("/translated/name")
-                .and_then(Value::as_str)
-                .or_else(|| p.get("name").and_then(Value::as_str))
-                .unwrap_or(id);
-            Some(CommerceProductDto {
+    {
+        let Some(id) = p
+            .get("id")
+            .and_then(Value::as_str)
+            .filter(|id| valid_product_id(id))
+        else {
+            continue;
+        };
+        let group = p
+            .get("parentId")
+            .and_then(Value::as_str)
+            .filter(|id| valid_product_id(id))
+            .unwrap_or(id)
+            .to_string();
+        if let Some((_, existing)) = out.iter_mut().find(|(g, _)| *g == group) {
+            existing.variants += 1;
+            continue;
+        }
+        let name = p
+            .pointer("/translated/name")
+            .and_then(Value::as_str)
+            .or_else(|| p.get("name").and_then(Value::as_str))
+            .unwrap_or(id);
+        let is_variant = group != id;
+        out.push((
+            group,
+            CommerceProductDto {
                 provider: "shopware".into(),
                 id: id.to_string(),
                 name: name.chars().take(200).collect(),
@@ -207,11 +279,54 @@ pub fn products(res: &Value) -> Vec<CommerceProductDto> {
                     .get("productNumber")
                     .and_then(Value::as_str)
                     .map(str::to_string),
-                image_url: p
-                    .pointer("/cover/media/url")
-                    .and_then(Value::as_str)
-                    .filter(|u| u.starts_with("https://") || u.starts_with("http://"))
-                    .map(str::to_string),
+                image_url: image(p),
+                price: p
+                    .pointer("/calculatedPrice/unitPrice")
+                    .and_then(Value::as_f64),
+                available: p.get("available").and_then(Value::as_bool).unwrap_or(true),
+                stock: p.get("availableStock").and_then(Value::as_i64),
+                variants: u32::from(is_variant),
+            },
+        ));
+    }
+    out.into_iter().map(|(_, p)| p).collect()
+}
+
+/// Categories of a Store API listing, with their breadcrumb (root excluded).
+pub fn categories(res: &Value) -> Vec<CommerceCategoryDto> {
+    res.get("elements")
+        .and_then(Value::as_array)
+        .map(Vec::as_slice)
+        .unwrap_or_default()
+        .iter()
+        .filter_map(|c| {
+            let id = c.get("id")?.as_str().filter(|id| valid_product_id(id))?;
+            let name = c
+                .pointer("/translated/name")
+                .and_then(Value::as_str)
+                .or_else(|| c.get("name").and_then(Value::as_str))
+                .unwrap_or(id);
+            let crumbs: Vec<&str> = c
+                .pointer("/translated/breadcrumb")
+                .or_else(|| c.get("breadcrumb"))
+                .and_then(Value::as_array)
+                .map(|a| a.iter().filter_map(Value::as_str).collect())
+                .unwrap_or_default();
+            let path = crumbs
+                .iter()
+                .skip(1)
+                .copied()
+                .collect::<Vec<_>>()
+                .join(" › ");
+            Some(CommerceCategoryDto {
+                provider: "shopware".into(),
+                id: id.to_string(),
+                name: name.chars().take(200).collect(),
+                path: if path.is_empty() {
+                    name.chars().take(200).collect()
+                } else {
+                    path
+                },
             })
         })
         .collect()
@@ -284,10 +399,42 @@ mod tests {
         ]});
         let p = products(&res);
         assert_eq!(p.len(), 2);
+        assert_eq!(p[0].variants, 0);
         assert_eq!(p[0].name, "Bol en grès");
         assert_eq!(p[0].image_url.as_deref(), Some("https://shop.test/bol.jpg"));
         assert_eq!(p[1].name, "Tasse");
         assert_eq!(p[1].image_url, None);
+    }
+
+    #[test]
+    fn variants_are_grouped_and_categories_keep_their_path() {
+        let parent = "0123456789abcdef0123456789abcdef";
+        let res = json!({"elements": [
+            {"id": "11111111111111111111111111111111", "parentId": parent, "translated": {"name": "Pull"},
+             "calculatedPrice": {"unitPrice": 49.9}, "availableStock": 3, "available": true,
+             "cover": {"media": {"url": "https://shop.test/a.jpg", "thumbnails": [
+                {"url": "https://shop.test/a-800.jpg", "width": 800}, {"url": "https://shop.test/a-280.jpg", "width": 280},
+                {"url": "https://shop.test/a-100.jpg", "width": 100}]}}},
+            {"id": "22222222222222222222222222222222", "parentId": parent, "translated": {"name": "Pull"}},
+            {"id": "33333333333333333333333333333333", "translated": {"name": "Bonnet"}, "available": false}
+        ]});
+        let p = products(&res);
+        assert_eq!(p.len(), 2);
+        assert_eq!(p[0].id, "11111111111111111111111111111111");
+        assert_eq!(p[0].variants, 2);
+        assert_eq!(p[0].price, Some(49.9));
+        assert_eq!(p[0].stock, Some(3));
+        assert_eq!(
+            p[0].image_url.as_deref(),
+            Some("https://shop.test/a-280.jpg")
+        );
+        assert!(!p[1].available);
+        let c = categories(&json!({"elements": [
+            {"id": "a515ae260223466f8e37471d279e6406", "translated": {"name": "Clothing", "breadcrumb": ["Catalogue #1", "Clothing"]}},
+            {"id": "bad", "translated": {"name": "x"}}
+        ]}));
+        assert_eq!(c.len(), 1);
+        assert_eq!(c[0].path, "Clothing");
     }
 
     #[test]

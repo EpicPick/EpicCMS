@@ -98,6 +98,10 @@ const everything = [
     b('product_item', {}),
   ]),
   b('products', {}),
+  b('category_products', { heading: 'Pulls', intro: 'Nos best-sellers', category: { provider: 'shopware', id: 'a515ae260223466f8e37471d279e6406', label: 'Pulls & <gilets>' }, limit: 6, order: 'price-asc' }),
+  b('category_products', { category: { provider: 'shopware', id: 'a515ae260223466f8e37471d279e6406' }, limit: 99 }),
+  b('category_products', { category: { provider: 'shopware', id: 'nope' } }),
+  b('category_products', {}),
   b('does_not_exist', { title: 'x' }),
 ];
 

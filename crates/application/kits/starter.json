@@ -39,7 +39,8 @@
   "breadcrumb",
   "toc",
   "link_list",
-  "products"
+  "products",
+  "category_products"
  ],
  "components": [
   {
@@ -681,6 +682,63 @@
       ],
       "minItems": 1,
       "maxItems": 12
+     }
+    ],
+    "previewField": "heading"
+   }
+  },
+  {
+   "category": "Conversion",
+   "icon": "grid",
+   "tags": [
+    "produits",
+    "catégorie",
+    "boutique",
+    "shopware"
+   ],
+   "schema": {
+    "key": "category_products",
+    "kind": "nested",
+    "name": "Produits d’une catégorie",
+    "fields": [
+     {
+      "key": "heading",
+      "type": "text",
+      "label": "Titre de section",
+      "maxLength": 120
+     },
+     {
+      "key": "intro",
+      "type": "textarea",
+      "label": "Introduction",
+      "maxLength": 300
+     },
+     {
+      "key": "category",
+      "type": "category",
+      "label": "Catégorie de la boutique",
+      "required": true
+     },
+     {
+      "key": "limit",
+      "type": "integer",
+      "label": "Nombre de produits",
+      "min": 1,
+      "max": 24,
+      "default": 8
+     },
+     {
+      "key": "order",
+      "type": "select",
+      "label": "Ordre",
+      "options": [
+       "topseller",
+       "newest",
+       "price-asc",
+       "price-desc",
+       "name-asc"
+      ],
+      "default": "topseller"
      }
     ],
     "previewField": "heading"
@@ -2153,7 +2211,8 @@
        "breadcrumb",
        "toc",
        "link_list",
-       "products"
+       "products",
+       "category_products"
       ]
      },
      {
@@ -2258,7 +2317,8 @@
        "breadcrumb",
        "toc",
        "link_list",
-       "products"
+       "products",
+       "category_products"
       ]
      }
     ],

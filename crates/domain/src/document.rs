@@ -421,9 +421,10 @@ pub fn valid_product_id(id: &str) -> bool {
     id.len() == 32 && id.bytes().all(|b| matches!(b, b'0'..=b'9' | b'a'..=b'f'))
 }
 
-fn validate_product(v: &Value, path: &str, ctx: &mut Ctx) {
+/// A product or category of the connected shop: `{provider, id, label?}`.
+fn validate_shop_ref(v: &Value, path: &str, what: &str, ctx: &mut Ctx) {
     let Some(o) = v.as_object() else {
-        ctx.issue(path, "invalid_type", "expected a product reference");
+        ctx.issue(path, "invalid_type", format!("expected a {what} reference"));
         return;
     };
     for k in o.keys() {
@@ -431,7 +432,7 @@ fn validate_product(v: &Value, path: &str, ctx: &mut Ctx) {
             ctx.issue(
                 path,
                 "unknown_property",
-                format!("property `{k}` is not allowed on a product"),
+                format!("property `{k}` is not allowed on a {what}"),
             );
         }
     }
@@ -453,8 +454,12 @@ fn validate_product(v: &Value, path: &str, ctx: &mut Ctx) {
     {
         ctx.issue(
             format!("{path}/id"),
-            "invalid_product",
-            "id must be a product identifier (32 lowercase hexadecimal characters)",
+            if what == "product" {
+                "invalid_product"
+            } else {
+                "invalid_category"
+            },
+            format!("id must be a {what} identifier (32 lowercase hexadecimal characters)"),
         );
     }
     if let Some(l) = o.get("label")
@@ -629,7 +634,8 @@ fn validate_value(def: &FieldDef, v: &Value, path: &str, depth: usize, ctx: &mut
             }
         },
         FieldKind::Link {} => validate_link(v, path, ctx),
-        FieldKind::Product {} => validate_product(v, path, ctx),
+        FieldKind::Product {} => validate_shop_ref(v, path, "product", ctx),
+        FieldKind::Category {} => validate_shop_ref(v, path, "category", ctx),
         FieldKind::Relation { to } => validate_relation(v, path, to, ctx),
         FieldKind::Relations { to, max_items } => match v.as_array() {
             None => ctx.issue(path, "invalid_type", "expected an array of relations"),

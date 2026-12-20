@@ -106,7 +106,7 @@ pub const TOOLS: &[ToolDef] = &[
     ToolDef {
         name: "create_component",
         title: "Create component",
-        description: "Creates a component schema (version 1). kind = root | nested | global. Field types: text, textarea, richtext, integer, decimal, boolean, date, datetime, select, multiselect, color, asset, assets, link, product, relation, relations, blocks, object.",
+        description: "Creates a component schema (version 1). kind = root | nested | global. Field types: text, textarea, richtext, integer, decimal, boolean, date, datetime, select, multiselect, color, asset, assets, link, product, category, relation, relations, blocks, object.",
         scope: Scope::SchemasWrite,
         read_only: false,
         destructive: false,
