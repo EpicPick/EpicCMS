@@ -24,6 +24,63 @@ use std::time::Duration;
 
 pub type Tx<'a> = Transaction<'a, Postgres>;
 
+tokio::task_local! {
+    static TENANT: std::cell::Cell<Option<uuid::Uuid>>;
+}
+
+pub async fn request_scope<F: Future>(work: F) -> F::Output {
+    TENANT.scope(std::cell::Cell::new(None), work).await
+}
+
+pub fn select_space(id: uuid::Uuid) {
+    let _ = TENANT.try_with(|current| current.set(Some(id)));
+}
+
+async fn bind_space(conn: &mut sqlx::PgConnection) -> Result<(), sqlx::Error> {
+    let value = TENANT
+        .try_with(|current| current.get())
+        .ok()
+        .flatten()
+        .map(|id| id.to_string())
+        .unwrap_or_default();
+    sqlx::query("SELECT set_config('epiccms.space_id',$1,false)")
+        .bind(value)
+        .execute(conn)
+        .await?;
+    Ok(())
+}
+
+/// Set the context on both new and recycled connections, before any user SQL.
+pub async fn connect_rls(
+    options: sqlx::postgres::PgConnectOptions,
+    max: u32,
+) -> Result<PgPool, sqlx::Error> {
+    PgPoolOptions::new()
+        .max_connections(max)
+        .after_connect(|conn, _| {
+            Box::pin(async move {
+                let active: bool =
+                    sqlx::query_scalar("SELECT row_security_active('content_revisions'::regclass)")
+                        .fetch_one(&mut *conn)
+                        .await?;
+                if !active {
+                    return Err(sqlx::Error::Protocol(
+                        "RLS requires a non-owner role without BYPASSRLS".into(),
+                    ));
+                }
+                bind_space(conn).await
+            })
+        })
+        .before_acquire(|conn, _| {
+            Box::pin(async move {
+                bind_space(conn).await?;
+                Ok(true)
+            })
+        })
+        .connect_with(options)
+        .await
+}
+
 /// Embedded, versioned SQL migrations (`/migrations`).
 pub static MIGRATOR: sqlx::migrate::Migrator = sqlx::migrate!("../../migrations");
 

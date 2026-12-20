@@ -103,6 +103,12 @@ impl App {
     }
 
     pub async fn access_to(&self, actor: &Actor, space: SpaceRow) -> AppResult<SpaceAccess> {
+        let access = self.authorize_space(actor, space).await?;
+        epiccms_persistence::select_space(access.id());
+        Ok(access)
+    }
+
+    async fn authorize_space(&self, actor: &Actor, space: SpaceRow) -> AppResult<SpaceAccess> {
         if let Some(grant) = &actor.token {
             if grant.space_id != space.id {
                 return Err(AppError::not_found("space"));

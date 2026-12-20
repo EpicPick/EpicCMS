@@ -161,6 +161,7 @@ pub async fn upload(
         .resolve_space(space_ref)
         .await?
         .ok_or_else(|| AppError::not_found("space"))?;
+    epiccms_persistence::select_space(space.id);
     let a = repo::find_by_upload_token(&app.db, space.id, id, &security::token_hash(token))
         .await?
         .ok_or_else(|| AppError::Unauthorized("invalid or expired upload ticket".into()))?;

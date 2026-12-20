@@ -476,6 +476,7 @@ pub async fn asset(
     format: Option<&str>,
 ) -> AppResult<AssetBytes> {
     let space = app.cached_space(space_ref).await?;
+    epiccms_persistence::select_space(space.id);
     let a = asset_repo::find(&app.db, space.id, id)
         .await?
         .filter(|a| a.status == "ready")

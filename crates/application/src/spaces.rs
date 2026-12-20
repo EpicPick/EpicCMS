@@ -182,6 +182,8 @@ pub async fn create(app: &App, actor: &Actor, req: CreateSpaceRequest) -> AppRes
             "organization is required",
         ));
     }
+    let id = Uuid::now_v7();
+    epiccms_persistence::select_space(id);
     let mut tx = app.db.begin().await?;
     let org = match repo::find_org_by_slug(&mut *tx, &org_slug).await? {
         Some(o) => o,
@@ -190,7 +192,7 @@ pub async fn create(app: &App, actor: &Actor, req: CreateSpaceRequest) -> AppRes
     let row = repo::insert_space(
         &mut *tx,
         NewSpace {
-            id: Uuid::now_v7(),
+            id,
             organization_id: org.id,
             slug: &slug,
             name,

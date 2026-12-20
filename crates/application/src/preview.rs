@@ -125,6 +125,7 @@ pub async fn draft(
             "the preview session is bound to another locale",
         ));
     }
+    epiccms_persistence::select_space(space.id);
     let row = repo::draft_by_id(&app.db, space.id, item_id, &locale)
         .await?
         .ok_or_else(|| AppError::not_found("content"))?;

@@ -35,6 +35,7 @@ pub mod templates;
 pub mod webhooks;
 
 pub use actor::{Actor, SpaceAccess};
+pub use epiccms_persistence::request_scope;
 #[cfg(feature = "axum")]
 pub use error::ApiError;
 pub use error::{AppError, AppResult};

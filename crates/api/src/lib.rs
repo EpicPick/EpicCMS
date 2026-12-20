@@ -34,7 +34,17 @@ pub const OPENAPI: &str = include_str!("../../../docs/api/openapi.yaml");
 
 /// Builds the application state from configuration.
 pub async fn build_app(cfg: &Config) -> anyhow::Result<App> {
-    let db = epiccms_persistence::connect(&cfg.database_url, cfg.db_max_connections).await?;
+    let db = if std::env::var_os("EPICCMS_RLS").is_some() {
+        anyhow::ensure!(
+            std::env::var("EPICCMS_RLS").as_deref() == Ok("1")
+                && !cfg.auto_migrate
+                && !cfg.embedded_worker,
+            "EPICCMS_RLS requires value 1, separate migrations and a standalone worker"
+        );
+        epiccms_persistence::connect_rls(cfg.database_url.parse()?, cfg.db_max_connections).await?
+    } else {
+        epiccms_persistence::connect(&cfg.database_url, cfg.db_max_connections).await?
+    };
     if cfg.auto_migrate {
         epiccms_persistence::migrate(&db).await?;
     }
@@ -472,7 +482,7 @@ async fn guard(State(s): State<HttpState>, mut req: Request, next: Next) -> Resp
         || path.starts_with("/health")
         || path == "/metrics"
         || path.starts_with("/sdk/"));
-    let mut res = next.run(req).await;
+    let mut res = epiccms_persistence::request_scope(next.run(req)).await;
     let h = res.headers_mut();
     h.insert(
         header::X_CONTENT_TYPE_OPTIONS,

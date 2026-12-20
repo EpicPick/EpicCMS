@@ -525,7 +525,7 @@ impl ServerHandler for AssistantMcp {
                 }
             });
         }
-        match self.dispatch(session, def.name, &args).await {
+        match epiccms_application::request_scope(self.dispatch(session, def.name, &args)).await {
             Ok(v) => {
                 self.app.agent.emit_step_end(session, step, None);
                 Ok(ok_result(v).into())
