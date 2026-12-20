@@ -149,6 +149,15 @@ fn site_schema() -> Value {
         &["title", "body"],
     );
     let link = obj(json!({"path":text,"label":text}), &["path", "label"]);
+    let image = obj(
+        json!({"asset":{"type":"string","format":"uuid","description":"Image id from list_assets (mime image/)"},
+            "alt":{"type":"string","maxLength":200,"description":"What the image shows"}}),
+        &["asset"],
+    );
+    let card = obj(
+        json!({"title":{"type":"string","maxLength":80},"body":{"type":"string","maxLength":400},"image":image.clone()}),
+        &["title", "body"],
+    );
     let icons = [
         "star", "heart", "leaf", "shield", "clock", "map", "users", "tool", "chat", "check",
     ];
@@ -156,7 +165,9 @@ fn site_schema() -> Value {
         json!({
             "heading":{"type":"string","maxLength":120,"description":"Required except for quote and marquee"},
             "text":{"type":"string","description":"Paragraphs separated by new lines"},
-            "cards":list(entry.clone(),6),
+            "cards":list(card,6),
+            "image":{"allOf":[image.clone()],"description":"With text only: an image beside the text"},
+            "gallery":list(obj(json!({"image":image.clone(),"caption":{"type":"string","maxLength":120}}),&["image"]),8),
             "columns":{"type":"integer","enum":[2,3],"description":"Cards per row"},
             "faq":list(entry.clone(),8),
             "features":list(obj(json!({"icon":{"type":"string","enum":icons},"title":{"type":"string","maxLength":80},"body":{"type":"string","maxLength":400}}),&["title","body"]),6),
@@ -172,10 +183,11 @@ fn site_schema() -> Value {
     let page = obj(
         json!({
             "path":text,"label":text,"eyebrow":{"type":"string","maxLength":60},"title":{"type":"string","maxLength":120},"intro":text,
+            "image":{"allOf":[image],"description":"Hero image of the page"},
             "seo_title":{"type":"string","maxLength":200},"description":{"type":"string","maxLength":400},
             "cta":link,
             "contact":{"type":"boolean","description":"Show supplied contact details on this page"},
-            "sections":{"type":"array","items":section,"description":"Each section sets exactly one of text, cards, faq (title = question, body = answer), features, stats, steps, timeline, quote, marquee or banner (title = heading)."}
+            "sections":{"type":"array","items":section,"description":"Each section sets exactly one of text (optionally with image), cards, faq (title = question, body = answer), features, stats, steps, timeline, quote, marquee, gallery or banner (title = heading)."}
         }),
         &[
             "path",

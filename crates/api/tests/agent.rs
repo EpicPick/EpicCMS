@@ -57,7 +57,27 @@ impl Scripted {
                 .push((name.into(), r.0, r.1.clone()));
             r
         };
-        if text == "relecture" {
+        if let Some(asset) = text.strip_prefix("images:") {
+            let site = |hero: &str| {
+                json!({"name":"Atelier","tagline":"Sur mesure","pages":[
+                    {"path":"/","label":"Accueil","title":"Bonjour","intro":"Notre atelier","seo_title":"Atelier","description":"Menuiserie",
+                     "image":{"asset":hero,"alt":"L'établi"},"sections":[
+                        {"heading":"Métiers","cards":[{"title":"Bois","body":"Sur mesure","image":{"asset":asset}},{"title":"Pose","body":"Chez vous"}]},
+                        {"heading":"L'atelier","text":"Depuis 2009.","image":{"asset":asset,"alt":"Copeaux"}},
+                        {"heading":"Réalisations","gallery":[{"image":{"asset":asset},"caption":"Table"},{"image":{"asset":asset}}]}
+                    ]},
+                    {"path":"/contact","label":"Contact","title":"Contact","intro":"Écrivez-nous","seo_title":"Contact","description":"Nous joindre","sections":[]}
+                ]})
+            };
+            record(
+                "unknown asset",
+                call(&c, "propose_site", site(&uuid::Uuid::now_v7().to_string())).await,
+            );
+            let mut bad = site(asset);
+            bad["pages"][0]["sections"][0]["image"] = json!({"asset": asset});
+            record("image without text", call(&c, "propose_site", bad).await);
+            record("propose_site", call(&c, "propose_site", site(asset)).await);
+        } else if text == "relecture" {
             let tools = c.list_all_tools().await.expect("tools");
             let names: Vec<String> = tools.iter().map(|t| t.name.to_string()).collect();
             record("tools", (false, json!(names)));
@@ -574,6 +594,79 @@ async fn live_stream_follows_epic(pool: sqlx::PgPool) {
     assert!(events.iter().any(|e| e["error"] == true));
     let site = events.iter().find(|e| e["type"] == "site").unwrap();
     assert_eq!(site["site"]["theme"]["effect"], "aurora");
+}
+
+#[sqlx::test(migrator = "epiccms_persistence::MIGRATOR")]
+async fn site_uses_images_of_the_media_library(pool: sqlx::PgPool) {
+    let scripted = Arc::new(Scripted::default());
+    let env = start_chat(pool, Arc::new(Shared(scripted.clone()))).await;
+    scripted.base.set(env.base.clone()).unwrap();
+    env.space("alpha", None).await;
+    let a = &env.admin;
+    let ticket = a
+        .ok(
+            Method::POST,
+            "/api/v1/spaces/alpha/assets/uploads",
+            json!({"filename":"atelier.png","mime":"image/png"}),
+        )
+        .await;
+    let asset = ticket["asset"]["id"].as_str().unwrap().to_string();
+    let path = format!("/api/v1/spaces/alpha/assets/{asset}");
+    let upload = reqwest::Client::new()
+        .put(format!("{}{path}/content", env.base))
+        .header("x-upload-token", ticket["uploadToken"].as_str().unwrap())
+        .body(include_bytes!("../../../tests/fixtures/sample-photo.png").to_vec())
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(upload.status(), StatusCode::NO_CONTENT);
+    a.ok(Method::POST, &format!("{path}/complete"), json!({}))
+        .await;
+    let r = a
+        .ok(
+            Method::POST,
+            "/api/v1/spaces/alpha/assistant/chat",
+            say(&format!("images:{asset}")),
+        )
+        .await;
+    let log = scripted.log.lock().unwrap().clone();
+    assert!(
+        log[0].1 && log[0].2.to_string().contains("unknown_asset"),
+        "{:?}",
+        log[0]
+    );
+    assert!(
+        log[1].1
+            && log[1].2["message"]
+                .as_str()
+                .unwrap()
+                .contains("goes with text"),
+        "{:?}",
+        log[1]
+    );
+    assert!(!log[2].1, "{:?}", log[2]);
+    let site = &r["plan"]["site"];
+    let body = &site["pages"][0]["fields"]["body"];
+    assert_eq!(body[0]["fields"]["image"]["assetId"], asset.as_str());
+    assert_eq!(body[0]["fields"]["image"]["alt"], "L'établi");
+    let kinds: Vec<&str> = body
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|b| b["component"].as_str().unwrap())
+        .collect();
+    assert_eq!(kinds, ["hero", "cards", "text_image", "gallery"]);
+    assert_eq!(
+        body[1]["fields"]["items"][0]["fields"]["image"]["assetId"],
+        asset.as_str()
+    );
+    assert!(body[1]["fields"]["items"][1]["fields"]["image"].is_null());
+    assert_eq!(body[3]["fields"]["columns"], "2");
+    // The preview carries one signed URL per image, nothing else.
+    let assets = site["assets"].as_object().unwrap();
+    assert_eq!(assets.len(), 1);
+    let url = assets[&asset]["url"].as_str().unwrap();
+    assert!(url.contains("sig=") && url.contains(&asset), "{url}");
 }
 
 async fn count(env: &Env, space: &str) -> usize {

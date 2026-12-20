@@ -29,6 +29,8 @@ struct Page {
     eyebrow: Option<String>,
     title: String,
     intro: String,
+    /// Hero image from the media library.
+    image: Option<Image>,
     seo_title: String,
     description: String,
     cta: Option<Link>,
@@ -49,7 +51,10 @@ struct Link {
 struct Section {
     heading: Option<String>,
     text: Option<String>,
-    cards: Option<Vec<Entry>>,
+    cards: Option<Vec<Card>>,
+    /// With `text`: an image beside the text.
+    image: Option<Image>,
+    gallery: Option<Vec<Picture>>,
     columns: Option<u8>,
     faq: Option<Vec<Entry>>,
     features: Option<Vec<Feature>>,
@@ -66,6 +71,39 @@ struct Section {
 struct Entry {
     title: String,
     body: String,
+}
+
+/// An image of the space's media library, never a URL.
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Image {
+    asset: Uuid,
+    alt: Option<String>,
+}
+
+impl Image {
+    fn value(&self) -> Value {
+        let mut v = json!({"assetId": self.asset});
+        if let Some(alt) = self.alt.as_deref().filter(|a| !a.trim().is_empty()) {
+            v["alt"] = json!(alt);
+        }
+        v
+    }
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Card {
+    title: String,
+    body: String,
+    image: Option<Image>,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Picture {
+    image: Image,
+    caption: Option<String>,
 }
 
 #[derive(Deserialize)]
@@ -109,7 +147,8 @@ struct Banner {
 }
 
 /// Section kinds, in the order the tool schema documents them.
-const KINDS: &str = "text, cards, faq, features, stats, steps, timeline, quote, marquee or banner";
+const KINDS: &str =
+    "text, cards, faq, features, stats, steps, timeline, quote, marquee, gallery or banner";
 
 fn rich(text: &str) -> Value {
     json!({"type":"doc","content":text.lines().filter(|l|!l.trim().is_empty()).map(|l|json!({"type":"paragraph","content":[{"type":"text","text":l}]})).collect::<Vec<_>>()})
@@ -161,6 +200,61 @@ pub fn theme_schema() -> Value {
 }
 
 impl Site {
+    /// Section blocks and nested items (or globals) this proposal compiles to.
+    fn blocks(&self) -> (Vec<&'static str>, Vec<&'static str>) {
+        let mut sections = vec!["hero"];
+        let mut items = vec!["link_item", "site_header", "footer"];
+        for p in &self.pages {
+            if p.path != "/" && p.cta.is_none() && p.image.is_none() {
+                sections.push("page_header");
+            }
+            if p.contact == Some(true) {
+                sections.push("contact");
+            }
+            for s in &p.sections {
+                let (section, item): (&str, Option<&str>) = if s.text.is_some() {
+                    (
+                        if s.image.is_some() {
+                            "text_image"
+                        } else {
+                            "text"
+                        },
+                        None,
+                    )
+                } else if s.cards.is_some() {
+                    ("cards", Some("card"))
+                } else if s.faq.is_some() {
+                    ("faq", Some("faq_item"))
+                } else if s.features.is_some() {
+                    ("features", Some("feature_item"))
+                } else if s.stats.is_some() {
+                    ("stats", Some("stat_item"))
+                } else if s.steps.is_some() {
+                    ("steps", Some("step_item"))
+                } else if s.timeline.is_some() {
+                    ("timeline", Some("timeline_item"))
+                } else if s.quote.is_some() {
+                    ("quote", None)
+                } else if s.marquee.is_some() {
+                    ("marquee", None)
+                } else if s.gallery.is_some() {
+                    ("gallery", Some("gallery_item"))
+                } else if s.banner.is_some() {
+                    ("cta_banner", None)
+                } else {
+                    continue;
+                };
+                sections.push(section);
+                items.extend(item);
+            }
+        }
+        sections.sort_unstable();
+        sections.dedup();
+        items.sort_unstable();
+        items.dedup();
+        (sections, items)
+    }
+
     fn known(&self, path: &str) -> AppResult<()> {
         if self.pages.iter().any(|other| other.path == path) {
             Ok(())
@@ -175,7 +269,7 @@ impl Site {
         let eyebrow = p.eyebrow.as_deref().unwrap_or(&self.name);
         // Home and pages with a call to action open with a hero; the others with a
         // lighter page header, which gives the site a rhythm.
-        if p.path != "/" && p.cta.is_none() {
+        if p.path != "/" && p.cta.is_none() && p.image.is_none() {
             return Ok(block(
                 "page_header",
                 json!({"eyebrow":eyebrow,"title":p.title,"intro":p.intro,"tone":"tinted"}),
@@ -185,6 +279,9 @@ impl Site {
         if let Some(cta) = &p.cta {
             self.known(&cta.path)?;
             hero["cta"] = link(&cta.label, &cta.path);
+        }
+        if let Some(image) = &p.image {
+            hero["image"] = image.value();
         }
         Ok(block("hero", hero))
     }
@@ -201,7 +298,13 @@ impl Site {
             s.quote.is_some(),
             s.marquee.is_some(),
             s.banner.is_some(),
+            s.gallery.is_some(),
         ];
+        if s.image.is_some() && s.text.is_none() {
+            return Err(AppError::bad(
+                "a section image goes with text (use gallery for pictures alone)",
+            ));
+        }
         if given.iter().filter(|g| **g).count() != 1 {
             return Err(AppError::bad(format!(
                 "each section needs exactly one of {KINDS}"
@@ -224,7 +327,13 @@ impl Site {
             if t.trim().is_empty() {
                 return Err(AppError::bad("text cannot be empty"));
             }
-            block("text", json!({"heading":heading()?,"body":rich(t)}))
+            match &s.image {
+                Some(image) => block(
+                    "text_image",
+                    json!({"heading":heading()?,"body":rich(t),"image":image.value(),"image_side":"right"}),
+                ),
+                None => block("text", json!({"heading":heading()?,"body":rich(t)})),
+            }
         } else if let Some(list) = &s.cards {
             nonempty(list.len())?;
             let columns = match s.columns {
@@ -234,7 +343,11 @@ impl Site {
             };
             block(
                 "cards",
-                json!({"heading":heading()?,"columns":columns,"items":items(list,"card",|c|json!({"title":c.title,"body":c.body}))}),
+                json!({"heading":heading()?,"columns":columns,"items":items(list,"card",|c|{
+                    let mut f = json!({"title":c.title,"body":c.body});
+                    if let Some(image) = &c.image { f["image"] = image.value(); }
+                    f
+                })}),
             )
         } else if let Some(list) = &s.faq {
             nonempty(list.len())?;
@@ -287,6 +400,20 @@ impl Site {
                 .collect();
             nonempty(words.len())?;
             block("marquee", json!({"items":words.join("\n")}))
+        } else if let Some(list) = &s.gallery {
+            nonempty(list.len())?;
+            let columns = match list.len() {
+                1 | 2 | 4 => list.len().max(2).to_string(),
+                _ => "3".to_string(),
+            };
+            block(
+                "gallery",
+                json!({"heading":heading()?,"columns":columns,"items":items(list,"gallery_item",|g|{
+                    let mut f = json!({"image":g.image.value()});
+                    if let Some(c) = g.caption.as_deref().filter(|c| !c.trim().is_empty()) { f["caption"] = json!(c); }
+                    f
+                })}),
+            )
         } else if let Some(b) = &s.banner {
             self.known(&b.primary.path)?;
             let mut f =
@@ -380,6 +507,57 @@ fn simulate_kit(reg: &mut Registry) -> bool {
     changed
 }
 
+/// Asset ids referenced anywhere in `value` (`{"assetId": …}`).
+fn asset_ids(value: &Value, out: &mut std::collections::BTreeSet<Uuid>) {
+    match value {
+        Value::Object(o) => {
+            if let Some(id) = o
+                .get("assetId")
+                .and_then(Value::as_str)
+                .and_then(|s| s.parse().ok())
+            {
+                out.insert(id);
+            }
+            o.values().for_each(|v| asset_ids(v, out));
+        }
+        Value::Array(a) => a.iter().for_each(|v| asset_ids(v, out)),
+        _ => {}
+    }
+}
+
+/// Signed URLs (one hour) of the images a preview shows, keyed by asset id. Only
+/// images of this space are accepted: the model picks them with list_assets.
+pub(crate) async fn preview_assets(
+    app: &App,
+    access: &SpaceAccess,
+    values: &[&Value],
+    locale: &str,
+) -> AppResult<Option<Value>> {
+    let mut ids = std::collections::BTreeSet::new();
+    values.iter().for_each(|v| asset_ids(v, &mut ids));
+    if ids.is_empty() {
+        return Ok(None);
+    }
+    let mut map = Map::new();
+    for id in ids {
+        let a = crate::assets::get(app, access, id)
+            .await
+            .map_err(|_| AppError::bad(format!("asset {id} is not in the media library")))?;
+        if !a.mime.as_deref().is_some_and(|m| m.starts_with("image/")) {
+            return Err(AppError::bad(format!("asset {id} is not an image")));
+        }
+        map.insert(
+            id.to_string(),
+            json!({
+                "url": crate::delivery::signed_asset_url(app, &access.space.slug, id, &a.filename),
+                "alt": a.alt.get(locale).cloned().unwrap_or_default(),
+                "width": a.width, "height": a.height,
+            }),
+        );
+    }
+    Ok(Some(Value::Object(map)))
+}
+
 pub fn get(app: &App, session: Uuid) -> AppResult<Value> {
     let map = app.agent.lock();
     let s = map
@@ -414,10 +592,9 @@ pub async fn stage(app: &App, session: Uuid, input: Value) -> AppResult<Value> {
         notes.push("theme skipped: the connected site keeps its own design (it does not declare site_theme)");
     }
     // The kit is (re)installed when the site needs a block or the theme it lacks.
-    let uses_marquee = site
-        .pages
-        .iter()
-        .any(|p| p.sections.iter().any(|s| s.marquee.is_some()));
+    // The kit is (re)installed when the site needs a block, a nested item or the theme
+    // that the space lacks, or a section its pages do not accept yet.
+    let (sections, items) = site.blocks();
     let page_allows = |reg: &Registry, key: &str| {
         reg.latest("page")
             .and_then(|s| s.field("body"))
@@ -425,7 +602,8 @@ pub async fn stage(app: &App, session: Uuid, input: Value) -> AppResult<Value> {
             && reg.latest.contains_key(key)
     };
     let needs_kit = reg.latest.is_empty()
-        || (uses_marquee && !page_allows(&reg, "marquee"))
+        || sections.iter().any(|k| !page_allows(&reg, k))
+        || items.iter().any(|k| !reg.latest.contains_key(*k))
         || (site.theme.is_some() && reg.latest("site_theme").is_none());
     if needs_kit {
         if access.can(Scope::SchemasWrite) {
@@ -555,6 +733,13 @@ pub async fn stage(app: &App, session: Uuid, input: Value) -> AppResult<Value> {
         };
         actions.push(action);
     }
+    let assets = preview_assets(
+        app,
+        &access,
+        &pages.iter().map(|p| &p.fields).collect::<Vec<_>>(),
+        &locale,
+    )
+    .await?;
     let preview = SitePreview {
         name: site.name,
         tagline: site.tagline,
@@ -562,6 +747,7 @@ pub async fn stage(app: &App, session: Uuid, input: Value) -> AppResult<Value> {
         locale,
         pages,
         theme: theme_fields,
+        assets,
     };
     let mut map = app.agent.lock();
     let s = map

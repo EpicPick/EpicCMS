@@ -57,6 +57,13 @@ déclaration `siteBlocks`, Epic ne propose de thème que si le site déclare
 sections que le site sait afficher, et l’aperçu précise qu’il ne montre pas le
 rendu final.
 
+**Images.** Epic utilise les vraies images de la médiathèque de l’espace : image du hero
+de chaque page, cartes, texte avec image et galerie, avec un texte alternatif. Il ne
+crée ni n’invente d’image, et une image d’un autre espace ou un fichier qui n’est pas
+une image est refusé. Sans image, le thème ajoute des ornements à ses couleurs.
+L’aperçu et le fichier téléchargé chargent les images depuis EpicCMS par des liens
+signés valables une heure.
+
 Les animations sont en CSS pur : apparitions au défilement (lorsque le navigateur
 prend en charge les animations liées au défilement, sinon à l’affichage), fonds
 animés du hero, bandeau défilant, survols. Elles disparaissent avec le réglage

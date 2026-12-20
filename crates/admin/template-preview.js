@@ -20,7 +20,7 @@ sheet.replaceSync(theme.replace(':root', '.paper') + components + `
 // Custom schemas may use the same field names as a kit block. Never accept
 // arbitrary markup, element names, attributes or source URLs from the document.
 const tags = new Set('div section header aside figure figcaption blockquote article time nav ul ol li h1 h2 h3 h4 p span a b strong em code br hr table thead tbody tr th td details summary address dl dt dd small svg path img'.split(' '));
-function dom(node, space, routes) {
+function dom(node, space, routes, images) {
   if (!node || typeof node !== 'object') return document.createTextNode(String(node ?? ''));
   if (!tags.has(node.tag)) return document.createTextNode('');
   const el = ['svg', 'path'].includes(node.tag)
@@ -29,6 +29,11 @@ function dom(node, space, routes) {
   const attrs = node.attrs || {};
   for (const key of ['class', 'viewBox', 'fill', 'stroke', 'stroke-width', 'd', 'open', 'aria-hidden', 'aria-label']) {
     if (attrs[key] != null && attrs[key] !== false && !/url\s*\(/i.test(attrs[key])) el.setAttribute(key, attrs[key]);
+  }
+  if (node.tag === 'img' && images?.has(attrs.src)) {
+    el.loading = 'lazy';
+    el.alt = String(attrs.alt || '');
+    el.src = attrs.src;
   }
   if (node.tag === 'img' && space && /^[a-f0-9-]{36}$/i.test(attrs.src)) {
     el.loading = 'lazy';
@@ -39,7 +44,7 @@ function dom(node, space, routes) {
     if (routes.has(attrs.href)) el.setAttribute('href', routes.get(attrs.href));
     else if (/^(mailto:[\w.+-]+@[\w.-]+|tel:\+?\d+)$/.test(attrs.href)) el.setAttribute('href', attrs.href);
   }
-  for (const child of node.children || []) el.append(dom(child, space, routes));
+  for (const child of node.children || []) el.append(dom(child, space, routes, images));
   return el;
 }
 
@@ -123,6 +128,11 @@ export function snapshot(site, prefix = '', only = null) {
   doc.head.append(viewport, style);
   if (site.theme) doc.documentElement.className = themeClasses(site.theme).join(' ');
   const routes = new Map(site.pages.map((p,i) => [p.key, `${prefix}#page-${i}`]));
+  // only the signed URLs of the space's images chosen for this proposal
+  const assets = Object.fromEntries(Object.entries(site.assets || {})
+    .filter(([, a]) => typeof a?.url === 'string' && /^https?:\/\//.test(a.url))
+    .map(([id, a]) => [id, { url: a.url, alt: a.alt || '', width: a.width, height: a.height }]));
+  const images = new Set(Object.values(assets).map(a => a.url));
   const menu = h('nav', {}, site.pages.map(p => h('a', {href:p.key}, p.name)));
   for (const [i,page] of site.pages.entries()) {
     const root = doc.createElement('div');
@@ -130,10 +140,10 @@ export function snapshot(site, prefix = '', only = null) {
     root.className = 'site-page';
     const tree = h('div', {},
       h('header', {class:'site-header'}, h('a', {class:'logo', href:'/'}, site.name), menu),
-      blocks(page.fields.body),
+      blocks(page.fields.body, { assets }),
       h('div', {class:'site-footer'}, h('p', {}, site.tagline),
         site.email ? h('a', {href:`mailto:${site.email}`}, site.email) : null));
-    root.append(dom(tree, null, routes));
+    root.append(dom(tree, null, routes, images));
     doc.body.append(root);
   }
   return '<!doctype html>' + doc.documentElement.outerHTML;
@@ -163,6 +173,7 @@ class SitePreview extends HTMLElement {
     help.textContent = site.theme
       ? 'Testez le menu et demandez vos retouches à Epic. Le fichier autonome reprend cette proposition, son thème et ses animations.'
       : 'Le site branché sur cet espace garde son propre design : cet aperçu montre le contenu et l’enchaînement des sections, pas le rendu final.';
+    if (Object.keys(site.assets || {}).length) help.textContent += ' Les images restent servies par EpicCMS : dans le fichier téléchargé, leurs liens expirent au bout d’une heure.';
     this.replaceChildren(toolbar, frame, help);
   }
   disconnectedCallback() { URL.revokeObjectURL(this.url); }

@@ -740,6 +740,9 @@ pub struct SitePreview {
     /// Fields of the proposed `site_theme` global, when the proposal has one.
     #[serde(default)]
     pub theme: Option<serde_json::Value>,
+    /// Images shown by the preview: asset id → {url (signed, one hour), alt, width, height}.
+    #[serde(default)]
+    pub assets: Option<serde_json::Value>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]

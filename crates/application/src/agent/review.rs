@@ -270,7 +270,13 @@ pub async fn draft(
                 .map(|t| json!(t.document.fields)),
             None => None,
         };
+    let fields = json!(content.document.fields);
+    let assets = site::preview_assets(app, &access, &[&fields], &content.locale)
+        .await
+        .ok()
+        .flatten();
     let preview = SitePreview {
+        assets,
         name: access.space.name.clone(),
         tagline: String::new(),
         email: None,
