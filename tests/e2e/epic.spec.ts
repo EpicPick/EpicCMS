@@ -1,8 +1,9 @@
 import { test, expect } from '@playwright/test';
-import { login, shot } from './helpers';
+import { enableAssistant, login, shot } from './helpers';
 
 test('Epic : prévisualiser, télécharger et refuser le remplacement des brouillons', async ({page}) => {
   await login(page);
+  await enableAssistant(page, 'atelier');
   await page.goto('/s/atelier/contents');
   await page.getByTestId('epic-launcher').click();
   await page.getByTestId('epic-input').fill('Crée un site complet de menuiserie');
@@ -47,6 +48,10 @@ test('Epic : valider un site dans un espace vide', async ({page}) => {
   await dialog.getByRole('button',{name:'Créer l’espace'}).click();
   await page.waitForURL(`**/s/${project}`);
   await page.getByTestId('epic-launcher').click();
+  // a new space sends nothing to the model before someone agrees
+  await expect(page.getByTestId('epic-consent')).toContainText('Rien n’est envoyé avant votre accord');
+  await page.getByTestId('epic-consent-give').click();
+  await expect(page.getByTestId('epic-consent')).toHaveCount(0);
   // the panel can take the whole screen, and remembers it
   const panel = page.getByTestId('epic-panel');
   await page.getByTestId('epic-wide').click();
@@ -73,6 +78,7 @@ test('Epic : valider un site dans un espace vide', async ({page}) => {
 // Requires the server to run with EPICCMS_ASSISTANT=simulated (see docs/runbooks/development.md).
 test('Epic : proposer une page, refuser, appliquer puis traduire', async ({page}) => {
   await login(page);
+  await enableAssistant(page, 'atelier');
   const status = await (await page.request.get('/api/v1/spaces/atelier/assistant')).json();
   expect(status.chat, 'start the server with EPICCMS_ASSISTANT=simulated').toBe(true);
   await page.goto('/s/atelier/contents');

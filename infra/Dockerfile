@@ -8,14 +8,19 @@ COPY packages/preview-bridge packages/preview-bridge
 RUN npm ci && npm run build:bridge
 COPY Cargo.toml Cargo.lock ./
 COPY crates crates
-COPY examples/demo-site/render-core.js examples/demo-site/styles.css examples/demo-site/blocks.css examples/demo-site/
+COPY examples/demo-site/render-core.js examples/demo-site/styles.css examples/demo-site/blocks.css examples/demo-site/theme.js examples/demo-site/theme.css examples/demo-site/
 RUN cd crates/admin && trunk build --release
 COPY migrations migrations
 COPY docs/api/openapi.yaml docs/api/openapi.yaml
 RUN cargo build --locked --release -p epiccms-api
 
 FROM debian:bookworm-slim
-RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates curl && rm -rf /var/lib/apt/lists/* \
+# Optional: Chromium for Epic's visual review (about 300 MB). Build with
+# --build-arg REVIEW_BROWSER=true, then set EPICCMS_REVIEW_BROWSER=/usr/bin/chromium.
+ARG REVIEW_BROWSER=false
+RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates curl \
+ && if [ "$REVIEW_BROWSER" = "true" ]; then apt-get install -y --no-install-recommends chromium fonts-dejavu-core fonts-liberation; fi \
+ && rm -rf /var/lib/apt/lists/* \
  && useradd --system --uid 10001 --home /app epiccms
 WORKDIR /app
 COPY --from=build /src/target/release/epiccms /usr/local/bin/epiccms

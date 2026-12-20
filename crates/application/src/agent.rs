@@ -1125,6 +1125,8 @@ pub async fn chat(
         .chat
         .clone()
         .ok_or_else(|| AppError::Unavailable("Epic is not enabled".into()))?;
+    crate::assistant::require_consent(access)?;
+    crate::assistant::check_quota(app, actor).await?;
     check_messages(&req.messages)?;
     let mut context_line = "The user has no content open.".to_string();
     if let Some(id) = req.context.content_id {

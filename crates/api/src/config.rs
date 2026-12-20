@@ -33,6 +33,8 @@ pub struct Config {
     pub assistant_command: Option<String>,
     /// Chromium-family browser (Chrome, Edge, Chromium) for Epic's visual review.
     pub review_browser: Option<String>,
+    /// Disables that browser's sandbox (explicit opt-in, see the deployment runbook).
+    pub review_no_sandbox: bool,
     /// Model passed to the CLI (optional).
     pub assistant_model: Option<String>,
     /// URL of `/assistant-mcp` as reached from the host (default: loopback + bind port).
@@ -128,6 +130,7 @@ impl Config {
             assistant,
             assistant_command: var("EPICCMS_ASSISTANT_COMMAND"),
             review_browser: var("EPICCMS_REVIEW_BROWSER"),
+            review_no_sandbox: flag("EPICCMS_REVIEW_NO_SANDBOX", false),
             assistant_model: var("EPICCMS_ASSISTANT_MODEL"),
             assistant_mcp_url: var("EPICCMS_ASSISTANT_MCP_URL")
                 .unwrap_or_else(|| format!("http://127.0.0.1:{port}/assistant-mcp")),
@@ -174,6 +177,7 @@ impl Config {
             approval_ttl_hours: num("EPICCMS_APPROVAL_TTL_HOURS", 72),
             upload_ttl_minutes: 30,
             delivery_cache_ttl_secs: num("EPICCMS_DELIVERY_CACHE_TTL", 300),
+            assistant_daily_limit: num("EPICCMS_ASSISTANT_DAILY_LIMIT", 200),
         }
     }
 }
@@ -207,6 +211,7 @@ impl Config {
             assistant: AssistantMode::Off,
             assistant_command: None,
             review_browser: None,
+            review_no_sandbox: false,
             assistant_model: None,
             assistant_mcp_url: "http://127.0.0.1:0/assistant-mcp".into(),
         }

@@ -29,3 +29,10 @@ export async function waitSaved(page: Page) {
 export async function treeNames(page: Page) {
   return page.locator('[data-testid=block-item] .b-name').allTextContents();
 }
+
+/** Agrees, as the signed-in admin, to send the space's content to the assistant model. */
+export async function enableAssistant(page: Page, slug: string) {
+  const { csrfToken } = await (await page.request.get('/api/v1/auth/session')).json();
+  const r = await page.request.put(`/api/v1/spaces/${slug}/assistant/consent`, { headers: { 'x-csrf-token': csrfToken } });
+  if (!r.ok()) throw new Error(`consent: ${r.status()} ${await r.text()}`);
+}

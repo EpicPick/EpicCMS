@@ -129,6 +129,18 @@ impl Env {
     }
 
     /// Creates a space with the demo components (via the REST API, as an admin would).
+    /// Agrees, as the admin, to send this space's content to the assistant model.
+    #[allow(dead_code)]
+    pub async fn consent(&self, slug: &str) {
+        self.admin
+            .ok(
+                reqwest::Method::PUT,
+                &format!("/api/v1/spaces/{slug}/assistant/consent"),
+                json!({}),
+            )
+            .await;
+    }
+
     pub async fn space(&self, slug: &str, preview: Option<&str>) -> Value {
         let v = self.admin.ok(reqwest::Method::POST, "/api/v1/spaces", json!({"organization": "acme", "name": slug, "slug": slug, "locales": ["fr-FR", "en-GB"], "previewUrl": preview})).await;
         for s in epiccms_api::seed::demo_components() {

@@ -1,9 +1,10 @@
 import { test, expect } from '@playwright/test';
-import { login, waitSaved } from './helpers';
+import { enableAssistant, login, waitSaved } from './helpers';
 
 // Requires the server to run with EPICCMS_ASSISTANT=simulated (see docs/runbooks/development.md).
 test('Traduction : créer avec l’assistant puis compléter sans écraser les textes traduits', async ({ page }) => {
   await login(page);
+  await enableAssistant(page, 'atelier');
   const { csrfToken } = await (await page.request.get('/api/v1/auth/session')).json();
   expect((await (await page.request.get('/api/v1/spaces/atelier/assistant')).json()).enabled,
     'start the server with EPICCMS_ASSISTANT=simulated').toBe(true);
@@ -14,6 +15,7 @@ test('Traduction : créer avec l’assistant puis compléter sans écraser les t
     return response.json();
   };
   await post('', { organization: 'demo', name: 'Traduction', slug, locales: ['fr-FR', 'en-GB'] });
+  await enableAssistant(page, slug);
   await post(`/${slug}/components`, { schema: {
     key: 'page', name: 'Page', version: 1, kind: 'root',
     fields: [{ key: 'title', label: 'Titre', type: 'text' }, { key: 'intro', label: 'Introduction', type: 'textarea' },

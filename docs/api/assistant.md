@@ -29,6 +29,17 @@ Epic lit les composants, les contenus et la médiathèque **avec vos droits**, e
 seulement dans l'espace courant. Il ne publie pas, ne supprime pas d'espace et ne touche
 ni aux utilisateurs, ni aux jetons, ni aux webhooks.
 
+### Accord de l’espace et quota
+
+Avant tout envoi, une personne qui gère les paramètres de l’espace doit **activer
+l’assistant pour cet espace** : le panneau d’Epic affiche alors une carte d’explication
+et un bouton, à la place du chat. L’accord est enregistré avec son auteur et sa date,
+audité et révocable (`PUT` ou `DELETE /api/v1/spaces/{space}/assistant/consent`). Sans
+lui, Epic, la réécriture, le SEO et la traduction répondent 403
+(`assistant_consent_required`) et rien n’est envoyé. Chaque personne dispose de
+`EPICCMS_ASSISTANT_DAILY_LIMIT` demandes sur 24 heures (200 par défaut) ; au-delà, 429.
+Les espaces créés par `seed-demo` sont déjà activés.
+
 ### Créer un site vitrine en discutant
 
 Dans **Nouvel espace**, choisissez **Espace vide** ou un modèle EpicCMS.

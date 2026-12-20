@@ -276,6 +276,7 @@ async fn whole_site_revision_and_approval(pool: sqlx::PgPool) {
             json!({"name":"studio","organization":"acme","locales":["fr-FR"]}),
         )
         .await;
+    env.consent("studio").await;
     let root = "/api/v1/spaces/studio";
     let chat = format!("{root}/assistant/chat");
     let first = admin.ok(Method::POST, &chat, say("site:initial")).await;
@@ -317,6 +318,7 @@ async fn whole_site_revision_and_approval(pool: sqlx::PgPool) {
         StatusCode::NOT_FOUND
     );
     env.space("beta", None).await;
+    env.consent("beta").await;
     assert_eq!(
         admin
             .post("/api/v1/spaces/beta/assistant/chat", refine.clone())
@@ -389,6 +391,7 @@ async fn connected_site_keeps_its_own_design(pool: sqlx::PgPool) {
             json!({"name":"vitrine","organization":"acme","locales":["fr-FR"]}),
         )
         .await;
+    env.consent("vitrine").await;
     let root = "/api/v1/spaces/vitrine";
     let chat = format!("{root}/assistant/chat");
     let has_theme = |r: &Value| {
@@ -451,6 +454,7 @@ async fn visual_review_tools_need_a_browser(pool: sqlx::PgPool) {
     let env = start_chat(pool, Arc::new(Shared(scripted.clone()))).await;
     scripted.base.set(env.base.clone()).unwrap();
     env.space("alpha", None).await;
+    env.consent("alpha").await;
     env.admin
         .ok(
             Method::POST,
@@ -495,6 +499,7 @@ async fn visual_review_tools_fail_cleanly(pool: sqlx::PgPool) {
     let env = start_with(app, cfg).await;
     scripted.base.set(env.base.clone()).unwrap();
     env.space("beta", None).await;
+    env.consent("beta").await;
     env.admin
         .ok(
             Method::POST,
@@ -555,6 +560,7 @@ async fn live_stream_follows_epic(pool: sqlx::PgPool) {
             json!({"name":"direct","organization":"acme","locales":["fr-FR"]}),
         )
         .await;
+    env.consent("direct").await;
     let stream = uuid::Uuid::new_v4();
     let url = format!("/api/v1/spaces/direct/assistant/streams/{stream}");
     let mut live = admin.get(&url).await;
@@ -615,6 +621,7 @@ async fn site_uses_images_of_the_media_library(pool: sqlx::PgPool) {
     let env = start_chat(pool, Arc::new(Shared(scripted.clone()))).await;
     scripted.base.set(env.base.clone()).unwrap();
     env.space("alpha", None).await;
+    env.consent("alpha").await;
     let a = &env.admin;
     let ticket = a
         .ok(
@@ -695,6 +702,7 @@ async fn revise_site_changes_only_what_is_given(pool: sqlx::PgPool) {
             json!({"name":"retouche","organization":"acme","locales":["fr-FR"]}),
         )
         .await;
+    env.consent("retouche").await;
     let chat = "/api/v1/spaces/retouche/assistant/chat";
     let first = admin.ok(Method::POST, chat, say("site:initial")).await;
     let mut req = say("retouche");
@@ -723,6 +731,86 @@ async fn revise_site_changes_only_what_is_given(pool: sqlx::PgPool) {
     );
 }
 
+#[sqlx::test(migrator = "epiccms_persistence::MIGRATOR")]
+async fn content_goes_to_the_model_only_with_consent(pool: sqlx::PgPool) {
+    let scripted = Arc::new(Scripted::default());
+    let env = start_chat(pool, Arc::new(Shared(scripted.clone()))).await;
+    scripted.base.set(env.base.clone()).unwrap();
+    env.space("alpha", None).await;
+    let a = &env.admin;
+    let chat = "/api/v1/spaces/alpha/assistant/chat";
+    let status = a.json("/api/v1/spaces/alpha/assistant").await;
+    assert_eq!(status["consent"], false);
+    assert_eq!(status["canConsent"], true);
+    let refused = a.post(chat, say("relecture")).await;
+    assert_eq!(refused.status(), StatusCode::FORBIDDEN);
+    let body: Value = refused.json().await.unwrap();
+    assert!(
+        body["detail"]
+            .as_str()
+            .unwrap()
+            .contains("assistant_consent_required"),
+        "{body}"
+    );
+    assert!(
+        scripted.tokens.lock().unwrap().is_empty(),
+        "nothing reached the model"
+    );
+    // only someone who manages the settings can agree
+    let editor = env.user("editor@example.org", "alpha", "editor").await;
+    let url = "/api/v1/spaces/alpha/assistant/consent";
+    assert_eq!(
+        editor.send(Method::PUT, url, json!({})).await.status(),
+        StatusCode::FORBIDDEN
+    );
+    let given = a.ok(Method::PUT, url, json!({})).await;
+    assert_eq!(given["consent"], true);
+    a.ok(Method::POST, chat, say("relecture")).await;
+    let withdrawn = a.ok(Method::DELETE, url, json!({})).await;
+    assert_eq!(withdrawn["consent"], false);
+    assert_eq!(
+        a.post(chat, say("relecture")).await.status(),
+        StatusCode::FORBIDDEN
+    );
+    let audit = a.json("/api/v1/spaces/alpha/audit?limit=50").await;
+    let actions: Vec<String> = audit["data"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|e| e["action"].as_str().unwrap().to_string())
+        .collect();
+    assert!(
+        actions.iter().any(|x| x == "assistant.consent_given"),
+        "{actions:?}"
+    );
+    assert!(actions.iter().any(|x| x == "assistant.consent_withdrawn"));
+}
+
+#[sqlx::test(migrator = "epiccms_persistence::MIGRATOR")]
+async fn assistant_requests_have_a_daily_quota(pool: sqlx::PgPool) {
+    let scripted = Arc::new(Scripted::default());
+    let cfg = Config::for_tests("unused");
+    let mut app_cfg = cfg.app_config();
+    app_cfg.assistant_daily_limit = 1;
+    let app = App::new(
+        pool,
+        epiccms_storage::Storage::memory(),
+        Cache::disabled(),
+        app_cfg,
+    )
+    .with_chat(Arc::new(Shared(scripted.clone())));
+    let env = start_with(app, cfg).await;
+    scripted.base.set(env.base.clone()).unwrap();
+    env.space("alpha", None).await;
+    env.consent("alpha").await;
+    let chat = "/api/v1/spaces/alpha/assistant/chat";
+    env.admin.ok(Method::POST, chat, say("relecture")).await;
+    let second = env.admin.post(chat, say("relecture")).await;
+    assert_eq!(second.status(), StatusCode::TOO_MANY_REQUESTS);
+    let body: Value = second.json().await.unwrap();
+    assert!(body["detail"].as_str().unwrap().contains("Quota"), "{body}");
+}
+
 async fn count(env: &Env, space: &str) -> usize {
     env.admin
         .json(&format!("/api/v1/spaces/{space}/contents?limit=100"))
@@ -738,6 +826,7 @@ async fn template_is_previewed_before_applying(pool: sqlx::PgPool) {
     let env = start_chat(pool, Arc::new(Shared(scripted.clone()))).await;
     scripted.base.set(env.base.clone()).unwrap();
     env.space("alpha", None).await;
+    env.consent("alpha").await;
     let p = env.page("alpha", "Accueil", "/home").await;
     let admin = &env.admin;
     admin
@@ -791,6 +880,7 @@ async fn template_is_previewed_before_applying(pool: sqlx::PgPool) {
 async fn chat_disabled_by_default(pool: sqlx::PgPool) {
     let env = start(pool).await;
     env.space("alpha", None).await;
+    env.consent("alpha").await;
     assert_eq!(
         env.admin.json("/api/v1/spaces/alpha/assistant").await["chat"],
         false
@@ -808,7 +898,9 @@ async fn plans_are_staged_then_applied(pool: sqlx::PgPool) {
     let env = start_chat(pool, Arc::new(Shared(scripted.clone()))).await;
     scripted.base.set(env.base.clone()).unwrap();
     env.space("alpha", None).await;
+    env.consent("alpha").await;
     env.space("beta", None).await;
+    env.consent("beta").await;
     let admin = &env.admin;
     let chat = "/api/v1/spaces/alpha/assistant/chat";
     assert_eq!(
@@ -1086,6 +1178,7 @@ async fn plans_are_staged_then_applied(pool: sqlx::PgPool) {
 async fn simulated_epic_end_to_end(pool: sqlx::PgPool) {
     let env = start_chat(pool, Arc::new(SimulatedChat)).await;
     env.space("alpha", None).await;
+    env.consent("alpha").await;
     let admin = &env.admin;
     let chat = "/api/v1/spaces/alpha/assistant/chat";
     let r = admin.ok(Method::POST, chat, say("Bonjour")).await;

@@ -1,9 +1,10 @@
 import { test, expect } from '@playwright/test';
-import { login, shot, waitSaved } from './helpers';
+import { enableAssistant, login, shot, waitSaved } from './helpers';
 
 // Requires the server to run with EPICCMS_ASSISTANT=simulated (see docs/runbooks/development.md).
 test('Assistant IA : proposer, refuser, accepter et conflit de version', async ({page}) => {
   await login(page);
+  await enableAssistant(page, 'atelier');
   const { csrfToken } = await (await page.request.get('/api/v1/auth/session')).json();
   const status = await page.request.get('/api/v1/spaces/atelier/assistant');
   expect((await status.json()).enabled, 'start the server with EPICCMS_ASSISTANT=simulated').toBe(true);
@@ -16,6 +17,7 @@ test('Assistant IA : proposer, refuser, accepter et conflit de version', async (
     return response.json();
   };
   await post('', { organization: 'demo', name: 'Assistant', slug, locales: ['fr-FR'] });
+  await enableAssistant(page, slug);
   await post(`/${slug}/components`, { schema: {
     key: 'page', name: 'Page', version: 1, kind: 'root',
     fields: [{ key: 'title', label: 'Titre', type: 'text' }, { key: 'intro', label: 'Introduction', type: 'textarea' }]

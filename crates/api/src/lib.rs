@@ -47,6 +47,7 @@ pub async fn build_app(cfg: &Config) -> anyhow::Result<App> {
     let mut app = App::new(db, storage, cache, cfg.app_config());
     if let Some(browser) = &cfg.review_browser {
         app = app.with_review_browser(browser.as_str());
+        app.review_no_sandbox = cfg.review_no_sandbox;
     }
     Ok(with_assistant(app, cfg))
 }

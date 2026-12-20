@@ -91,3 +91,19 @@ pub async fn list<'e>(
         .push_bind(f.limit);
     qb.build_query_as().fetch_all(db).await
 }
+
+/// Assistant requests (chat turns and editor suggestions) of an actor since `since`.
+pub async fn count_assistant_requests<'e>(
+    db: impl PgExecutor<'e>,
+    actor_id: Uuid,
+    since: chrono::DateTime<chrono::Utc>,
+) -> Result<i64, sqlx::Error> {
+    sqlx::query_scalar(
+        "SELECT count(*) FROM audit_events WHERE actor_id = $1 AND created_at >= $2 \
+         AND action IN ('assistant.chat', 'assistant.proposed')",
+    )
+    .bind(actor_id)
+    .bind(since)
+    .fetch_one(db)
+    .await
+}

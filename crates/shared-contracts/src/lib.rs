@@ -622,6 +622,12 @@ pub struct AssistantStatusDto {
     /// `true` when the conversational assistant (Epic) is available.
     #[serde(default)]
     pub chat: bool,
+    /// `true` once the space agreed to send its content to the configured model.
+    #[serde(default)]
+    pub consent: bool,
+    /// `true` when the caller may give or withdraw that agreement (`settings:write`).
+    #[serde(default)]
+    pub can_consent: bool,
 }
 
 /// Asks the assistant to rewrite the plain-text fields of one block (or of the root).

@@ -81,6 +81,12 @@ le CLI.
 
 ## Points à surveiller
 
+- **Accord par espace (fait le 20 décembre).** Rien n’est envoyé au modèle tant
+  qu’une personne ayant `settings:write` n’a pas donné l’accord de l’espace
+  (`PUT …/assistant/consent`, date et auteur enregistrés, audité, révocable). Epic,
+  la réécriture, le SEO et la traduction le vérifient tous. Un quota par personne
+  (`EPICCMS_ASSISTANT_DAILY_LIMIT`, 200 demandes sur 24 h par défaut) borne les coûts.
+
 - **Conditions d'utilisation.** Je n'ai pas vérifié si un abonnement claude.ai peut
   servir à faire fonctionner un outil utilisé par d'autres personnes (les clients de
   l'agence). Il faut lire les conditions d'Anthropic avant un usage en production.

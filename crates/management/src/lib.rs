@@ -124,6 +124,10 @@ pub fn router(state: ApiState) -> Router {
             get(assistant_stream),
         )
         .route(
+            "/spaces/{space}/assistant/consent",
+            put(give_assistant_consent).delete(withdraw_assistant_consent),
+        )
+        .route(
             "/spaces/{space}/assistant/plans/{plan}",
             delete(discard_assistant_plan),
         )
@@ -879,6 +883,28 @@ async fn assistant_chat(
     let access = s.app.access(&auth.actor, &space).await?;
     Ok(Json(
         appl::agent::chat(&s.app, &auth.actor, &access, req).await?,
+    ))
+}
+
+async fn give_assistant_consent(
+    State(s): State<ApiState>,
+    auth: Auth,
+    Path(space): Path<String>,
+) -> R<Json<AssistantStatusDto>> {
+    let access = s.app.access(&auth.actor, &space).await?;
+    Ok(Json(
+        appl::assistant::set_consent(&s.app, &auth.actor, &access, true).await?,
+    ))
+}
+
+async fn withdraw_assistant_consent(
+    State(s): State<ApiState>,
+    auth: Auth,
+    Path(space): Path<String>,
+) -> R<Json<AssistantStatusDto>> {
+    let access = s.app.access(&auth.actor, &space).await?;
+    Ok(Json(
+        appl::assistant::set_consent(&s.app, &auth.actor, &access, false).await?,
     ))
 }
 

@@ -59,6 +59,9 @@ pub async fn list_orgs<'e>(db: impl PgExecutor<'e>) -> Result<Vec<OrganizationRo
 #[derive(Debug, Clone, FromRow)]
 pub struct SpaceRow {
     pub site_blocks: Option<SiteBlocks>,
+    /// When and by whom sending content to the assistant model was agreed (NULL: never).
+    pub assistant_consent_at: Option<DateTime<Utc>>,
+    pub assistant_consent_by: Option<Uuid>,
     pub id: Uuid,
     pub organization_id: Uuid,
     pub slug: String,
@@ -77,7 +80,7 @@ pub struct SpaceRow {
 }
 
 const SPACE_COLS: &str = "s.id, s.organization_id, s.slug, s.name, s.locales, s.default_locale, s.locale_fallbacks, \
-    s.preview_url, s.preview_origins, s.agent_publish_policy, s.guidelines, s.delivery_generation, s.created_at, s.archived_at, s.is_template, s.site_blocks";
+    s.preview_url, s.preview_origins, s.agent_publish_policy, s.guidelines, s.delivery_generation, s.created_at, s.archived_at, s.is_template, s.site_blocks, s.assistant_consent_at, s.assistant_consent_by";
 
 pub struct NewSpace<'a> {
     pub id: Uuid,
@@ -348,4 +351,21 @@ pub async fn delete_redirect<'e>(
         .execute(db)
         .await
         .map(|r| r.rows_affected() > 0)
+}
+
+/// Records (or withdraws, with `None`) the agreement to send content to the model.
+pub async fn set_assistant_consent<'e>(
+    db: impl PgExecutor<'e>,
+    space_id: Uuid,
+    consent: Option<(DateTime<Utc>, Uuid)>,
+) -> Result<(), sqlx::Error> {
+    sqlx::query(
+        "UPDATE spaces SET assistant_consent_at = $2, assistant_consent_by = $3 WHERE id = $1",
+    )
+    .bind(space_id)
+    .bind(consent.map(|c| c.0))
+    .bind(consent.map(|c| c.1))
+    .execute(db)
+    .await?;
+    Ok(())
 }

@@ -669,6 +669,20 @@ paths:
         - {name: space, in: path, required: true, schema: {type: string}}
       requestBody: {content: {application/json: {schema: {type: object}}}}
       responses: {"200": {description: OK}, "4XX": {$ref: "#/components/responses/Problem"}, "503": {$ref: "#/components/responses/Problem"}}
+  /api/v1/spaces/{space}/assistant/consent:
+    put:
+      summary: "PUT /spaces/{space}/assistant/consent — agree to send this space's content to the configured model"
+      description: "Until then, Epic and the editor's suggestions (rewrite, SEO, translation) refuse with 403 `assistant_consent_required` and send nothing. Recorded with its author and date, audited (assistant.consent_given). Returns the assistant status."
+      x-required-scope: "settings:write (humans only)"
+      parameters:
+        - {name: space, in: path, required: true, schema: {type: string}}
+      responses: {"200": {description: OK}, "4XX": {$ref: "#/components/responses/Problem"}}
+    delete:
+      summary: "DELETE /spaces/{space}/assistant/consent — withdraw that agreement"
+      x-required-scope: "settings:write (humans only)"
+      parameters:
+        - {name: space, in: path, required: true, schema: {type: string}}
+      responses: {"200": {description: OK}, "4XX": {$ref: "#/components/responses/Problem"}}
   /api/v1/spaces/{space}/assistant/streams/{stream}:
     get:
       summary: "GET /spaces/{space}/assistant/streams/{stream} — follow Epic live (Server-Sent Events)"

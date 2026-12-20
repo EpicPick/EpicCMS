@@ -50,6 +50,10 @@ smoke down -v  # supprime uniquement les volumes jetables de ce projet
 | `EPICCMS_MAX_UPLOAD_BYTES` | Taille maximale d'un média (défaut 20 Mo) |
 | `EPICCMS_IMAGE_MAX_SIDE` | Grand côté des [variantes d’image](../api/images.md) générées par le worker (1 à 2 048 px, défaut 1 600) |
 | `EPICCMS_SESSION_TTL_HOURS`, `EPICCMS_PREVIEW_TTL_MINUTES`, `EPICCMS_APPROVAL_TTL_HOURS` | Durées de vie |
+| `EPICCMS_ASSISTANT`, `EPICCMS_ASSISTANT_COMMAND` | Assistant (Epic, réécriture, SEO, traduction), désactivé par défaut ; voir [assistant](../api/assistant.md). Chaque espace doit en plus **donner son accord** avant que son contenu soit envoyé au modèle. |
+| `EPICCMS_ASSISTANT_DAILY_LIMIT` | Demandes d’assistant par personne sur 24 h (défaut 200, 0 = illimité ; au-delà : HTTP 429) |
+| `EPICCMS_REVIEW_BROWSER` | Navigateur Chromium pour la [relecture visuelle](../api/assistant.md#epic-regarde-ce-quil-fait) (`/usr/bin/chromium` dans l’image construite avec `--build-arg REVIEW_BROWSER=true`) |
+| `EPICCMS_REVIEW_NO_SANDBOX` | Lance ce navigateur sans son bac à sable, si le conteneur n’autorise pas les espaces de noms utilisateur. À éviter : préférer un profil seccomp qui les autorise, car le navigateur affiche aussi les sites branchés aux espaces. |
 
 ## Santé et observabilité
 

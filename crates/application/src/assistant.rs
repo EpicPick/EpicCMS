@@ -152,8 +152,12 @@ fn usable(app: &App, actor: &Actor, access: &SpaceAccess) -> bool {
 
 pub fn status(app: &App, actor: &Actor, access: &SpaceAccess) -> AppResult<AssistantStatusDto> {
     access.require(Scope::ContentRead)?;
-    let enabled = usable(app, actor, access);
+    let consent = access.space.assistant_consent_at.is_some();
+    // the editor's suggestions need the agreement; Epic shows how to give it
+    let enabled = usable(app, actor, access) && consent;
     Ok(AssistantStatusDto {
+        consent,
+        can_consent: access.can(Scope::SettingsWrite),
         enabled,
         provider: enabled
             .then(|| app.assistant.as_ref().map(|p| p.name().to_string()))
@@ -165,6 +169,72 @@ pub fn status(app: &App, actor: &Actor, access: &SpaceAccess) -> AppResult<Assis
 
 fn invalid(path: &str, e: &AssistantError) -> AppError {
     AppError::Validation(vec![ValidationIssue::new(path, e.code(), e.to_string())])
+}
+
+/// Content is sent to the model only once the space has agreed to it (ADR-004).
+pub(crate) fn require_consent(access: &SpaceAccess) -> AppResult<()> {
+    if access.space.assistant_consent_at.is_none() {
+        return Err(AppError::forbidden(
+            "assistant_consent_required: enable the assistant for this space first \
+             (its content is sent to the configured model)",
+        ));
+    }
+    Ok(())
+}
+
+/// Daily quota per person over chat turns and editor suggestions.
+pub(crate) async fn check_quota(app: &App, actor: &Actor) -> AppResult<()> {
+    let limit = app.config.assistant_daily_limit;
+    if limit <= 0 {
+        return Ok(());
+    }
+    let Some(id) = actor.id else {
+        return Ok(());
+    };
+    let since = chrono::Utc::now() - chrono::Duration::hours(24);
+    let used = epiccms_persistence::audit::count_assistant_requests(&app.db, id, since).await?;
+    if used >= limit {
+        return Err(AppError::QuotaExceeded(format!(
+            "Quota d’assistant atteint : {limit} demandes par 24 heures. Réessayez plus tard."
+        )));
+    }
+    Ok(())
+}
+
+/// Gives (or withdraws) the space's agreement to send content to the model.
+pub async fn set_consent(
+    app: &App,
+    actor: &Actor,
+    access: &SpaceAccess,
+    give: bool,
+) -> AppResult<AssistantStatusDto> {
+    access.require(Scope::SettingsWrite)?;
+    if actor.kind != ActorKind::User {
+        return Err(AppError::forbidden("only a person can agree to this"));
+    }
+    let user = actor
+        .user_id
+        .ok_or_else(|| AppError::forbidden("only a person can agree to this"))?;
+    let consent = give.then(|| (chrono::Utc::now(), user));
+    epiccms_persistence::spaces::set_assistant_consent(&app.db, access.id(), consent).await?;
+    crate::audit::record(
+        &app.db,
+        actor,
+        Some(access.id()),
+        if give {
+            "assistant.consent_given"
+        } else {
+            "assistant.consent_withdrawn"
+        },
+        None,
+        serde_json::json!({}),
+    )
+    .await?;
+    app.spaces_cache.invalidate();
+    let mut access = access.clone();
+    access.space.assistant_consent_at = consent.map(|c| c.0);
+    access.space.assistant_consent_by = consent.map(|c| c.1);
+    status(app, actor, &access)
 }
 
 /// Checks shared by every assistant task and returns the provider, the locale and the
@@ -187,6 +257,8 @@ async fn load_draft(
         .assistant
         .clone()
         .ok_or_else(|| AppError::Unavailable("the editor assistant is not enabled".into()))?;
+    require_consent(access)?;
+    check_quota(app, actor).await?;
     let expected =
         expected.ok_or_else(|| AppError::bad("expectedVersion (or If-Match) is required"))?;
     let locale = resolve_locale(access, locale)?;
@@ -391,6 +463,8 @@ pub async fn propose_translation(
         .assistant
         .clone()
         .ok_or_else(|| AppError::Unavailable("the editor assistant is not enabled".into()))?;
+    require_consent(access)?;
+    check_quota(app, actor).await?;
     let source = resolve_locale(access, req.source_locale.as_deref())?;
     let target = resolve_locale(access, Some(&req.target_locale))?;
     if source == target {

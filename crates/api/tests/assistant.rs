@@ -84,6 +84,7 @@ fn rewrite(block: &str, instruction: &str, version: i64) -> Value {
 async fn disabled_by_default(pool: sqlx::PgPool) {
     let env = start(pool).await;
     env.space("alpha", None).await;
+    env.consent("alpha").await;
     let page = env.page("alpha", "Page", "/page").await;
     let id = page["id"].as_str().unwrap();
     let hero = page["document"]["fields"]["body"][0]["id"]
@@ -106,7 +107,9 @@ async fn disabled_by_default(pool: sqlx::PgPool) {
 async fn propose_accept_refuse_and_guards(pool: sqlx::PgPool) {
     let (env, provider) = start_assistant(pool).await;
     env.space("alpha", None).await;
+    env.consent("alpha").await;
     env.space("beta", None).await;
+    env.consent("beta").await;
     let admin = &env.admin;
     let page = env.page("alpha", "Page", "/page").await;
     let id = page["id"].as_str().unwrap().to_string();
@@ -355,7 +358,9 @@ async fn propose_accept_refuse_and_guards(pool: sqlx::PgPool) {
 async fn seo_suggestion_from_page_text(pool: sqlx::PgPool) {
     let (env, provider) = start_assistant(pool).await;
     env.space("alpha", None).await;
+    env.consent("alpha").await;
     env.space("beta", None).await;
+    env.consent("beta").await;
     let admin = &env.admin;
     let page = env.page("alpha", "Page", "/page").await;
     let id = page["id"].as_str().unwrap().to_string();
@@ -457,7 +462,9 @@ async fn seo_suggestion_from_page_text(pool: sqlx::PgPool) {
 async fn translation_keeps_structure_and_protects_existing_texts(pool: sqlx::PgPool) {
     let (env, provider) = start_assistant(pool).await;
     env.space("alpha", None).await;
+    env.consent("alpha").await;
     env.space("beta", None).await;
+    env.consent("beta").await;
     let admin = &env.admin;
     let page = env.page("alpha", "Page", "/page").await;
     let id = page["id"].as_str().unwrap().to_string();

@@ -567,6 +567,32 @@ pub fn Epic(#[prop(into)] slug: Signal<String>) -> impl IntoView {
                             <crate::ui::Icon name="close"/>
                         </button>
                     </header>
+                    <Show when=move || status.with(|s| s.consent) fallback=move || view! {
+                        <div class="epic-consent" data-testid="epic-consent">
+                            <h3>"Activer Epic pour cet espace"</h3>
+                            <p>"Epic, la réécriture, le SEO et la traduction envoient le contenu de cet espace au modèle configuré sur le serveur ("
+                                {move || status.with(|s| s.provider.clone().unwrap_or_else(|| "assistant".into()))}
+                                "). Rien n’est envoyé avant votre accord, qui reste révocable."</p>
+                            {move || if status.with(|s| s.can_consent) {
+                                view! {
+                                    <button class="btn btn-primary" data-testid="epic-consent-give" disabled=move || busy.get()
+                                        on:click=move |_| {
+                                            let s = slug.get_untracked();
+                                            busy.set(true);
+                                            spawn_local(async move {
+                                                match api::send::<_, AssistantStatusDto>(gloo_net::http::Method::PUT, &format!("spaces/{s}/assistant/consent"), &serde_json::json!({})).await {
+                                                    Ok(st) => status.set(st),
+                                                    Err(e) => state().error(format!("Impossible d’activer Epic : {}", e.message())),
+                                                }
+                                                busy.set(false);
+                                            });
+                                        }>"J’accepte d’activer Epic"</button>
+                                }.into_any()
+                            } else {
+                                view! { <p class="muted">"Demandez à une personne qui gère les paramètres de l’espace de l’activer."</p> }.into_any()
+                            }}
+                        </div>
+                    }>
                     <div class="epic-list" node_ref=list_ref aria-live="polite">
                         <div class="epic-msg epic-bot">{WELCOME}</div>
                         <For each=move || messages.get() key=|m| (m.id, match &m.state { PlanState::Pending => 0, PlanState::Applying => 1, PlanState::Applied(_) => 2, PlanState::Discarded => 3,PlanState::Superseded=>4 }) let:m>
@@ -667,6 +693,7 @@ pub fn Epic(#[prop(into)] slug: Signal<String>) -> impl IntoView {
                             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"></path></svg>
                         </button>
                     </form>
+                    </Show>
                     </div>
                 </aside>
             </Show>

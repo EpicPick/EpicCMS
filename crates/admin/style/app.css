@@ -442,6 +442,10 @@ epic-component-preview.has-example .schema-sample { display: none; }
 .epic-lightbox { position:fixed; inset:0; z-index:100; display:flex; flex-direction:column; align-items:center; gap:var(--ec-sp-3); padding:0 var(--ec-sp-4) var(--ec-sp-4); overflow:auto; background:color-mix(in srgb, var(--ec-ink) 92%, transparent); cursor:zoom-out; }
 .epic-lightbox-bar { position:sticky; top:0; align-self:stretch; display:flex; align-items:center; gap:var(--ec-sp-2); padding:var(--ec-sp-3) 0; color:var(--ec-ink-text); background:inherit; cursor:default; }
 .epic-lightbox img { max-width:none; height:auto; border-radius:var(--ec-radius); box-shadow:var(--ec-shadow-pop); cursor:default; }
+.epic-consent { flex:1; display:flex; flex-direction:column; justify-content:center; gap:var(--ec-sp-3); padding:var(--ec-sp-6); background:var(--ec-surface-2); }
+.epic-consent h3 { margin:0; font-size:var(--ec-fs-lg); }
+.epic-consent p { margin:0; line-height:var(--ec-lh); }
+.epic-consent .btn { align-self:flex-start; }
 .epic-journal { list-style:none; margin:0; padding:0 0 0 var(--ec-sp-2); display:flex; flex-direction:column; gap:4px; font-size:var(--ec-fs-sm); color:var(--ec-text-muted); }
 .epic-journal li { display:flex; gap:var(--ec-sp-2); align-items:baseline; }
 .epic-journal li.current { color:var(--ec-text); font-weight:600; }

@@ -236,6 +236,16 @@ pub async fn seed_demo(app: &App, output: &str) -> anyhow::Result<()> {
     )
     .await
     .map_err(crate::app_error)?;
+    // Demo spaces exist to try the assistant: agree to send their content to the model.
+    for id in [atelier.id, studio.id] {
+        epiccms_persistence::spaces::set_assistant_consent(
+            &app.db,
+            id,
+            Some((chrono::Utc::now(), admin.id)),
+        )
+        .await?;
+    }
+    app.spaces_cache.invalidate();
     spaces::upsert_member(
         app,
         &admin_actor,

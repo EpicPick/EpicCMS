@@ -92,6 +92,7 @@ async fn shoot(app: &App, mut job: Value, size: (u32, u32)) -> AppResult<Vec<u8>
         "--force-prefers-reduced-motion",
         "--force-device-scale-factor=1",
     ])
+    .args(app.review_no_sandbox.then_some("--no-sandbox"))
     .arg(format!("--user-data-dir={}", dir.join("profile").display()))
     .arg(format!(
         "--window-size={},{}",

@@ -32,6 +32,8 @@ pub enum AppError {
     UnsupportedMedia(String),
     #[error("rate limited")]
     RateLimited,
+    #[error("quota exceeded: {0}")]
+    QuotaExceeded(String),
     #[error("service unavailable: {0}")]
     Unavailable(String),
     #[error("internal error")]
@@ -69,7 +71,7 @@ impl AppError {
             AppError::PreconditionFailed { .. } => 412,
             AppError::PayloadTooLarge(_) => 413,
             AppError::UnsupportedMedia(_) => 415,
-            AppError::RateLimited => 429,
+            AppError::RateLimited | AppError::QuotaExceeded(_) => 429,
             AppError::Unavailable(_) => 503,
             AppError::Internal(_) => 500,
         }
@@ -87,6 +89,7 @@ impl AppError {
             AppError::PayloadTooLarge(_) => "payload-too-large",
             AppError::UnsupportedMedia(_) => "unsupported-media-type",
             AppError::RateLimited => "rate-limited",
+            AppError::QuotaExceeded(_) => "quota-exceeded",
             AppError::Unavailable(_) => "unavailable",
             AppError::Internal(_) => "internal",
         }
@@ -116,6 +119,7 @@ impl AppError {
             | AppError::BadRequest(m)
             | AppError::PayloadTooLarge(m)
             | AppError::UnsupportedMedia(m)
+            | AppError::QuotaExceeded(m)
             | AppError::Unavailable(m) => (Some(m.clone()), vec![], None),
         };
         Problem {

@@ -55,6 +55,8 @@ pub struct AppConfig {
     pub approval_ttl_hours: i64,
     pub upload_ttl_minutes: i64,
     pub delivery_cache_ttl_secs: u64,
+    /// Assistant requests allowed per person over 24 hours (0: no limit).
+    pub assistant_daily_limit: i64,
 }
 
 impl AppConfig {
@@ -69,6 +71,7 @@ impl AppConfig {
             approval_ttl_hours: 72,
             upload_ttl_minutes: 30,
             delivery_cache_ttl_secs: 300,
+            assistant_daily_limit: 0,
         }
     }
 }
@@ -89,6 +92,8 @@ pub struct App {
     pub agent: Arc<agent::Sessions>,
     /// Headless browser used by Epic's visual review; `None` disables it.
     pub review_browser: Option<Arc<str>>,
+    /// Runs that browser without its sandbox (containers without user namespaces).
+    pub review_no_sandbox: bool,
 }
 
 impl App {
@@ -103,6 +108,7 @@ impl App {
             chat: None,
             agent: Arc::new(agent::Sessions::default()),
             review_browser: None,
+            review_no_sandbox: false,
         }
     }
 
