@@ -152,7 +152,7 @@ pub fn Epic(#[prop(into)] slug: Signal<String>) -> impl IntoView {
             rows.iter().rev().find_map(|m| {
                 let plan = m.plan.as_ref()?;
                 (m.state == PlanState::Pending && plan.site.is_none())
-                    .then(|| plan.preview.as_ref())
+                    .then_some(plan.preview.as_ref())
                     .flatten()
                     .map(|p| serde_json::to_string(p).unwrap_or_default())
             })
