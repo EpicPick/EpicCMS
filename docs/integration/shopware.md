@@ -9,6 +9,16 @@ produits choisis dans EpicCMS sont affichés avec les vignettes du thème de la 
 
 EpicCMS ne gère ni panier, ni prix, ni stock : il ne stocke que la référence du produit.
 
+Le code vit dans `integrations/shopware/EpicCms` ; un miroir privé installable seul est
+publié sur [EpicPick/epiccms-shopware](https://github.com/EpicPick/epiccms-shopware).
+Pour le mettre à jour après une modification du dossier :
+
+```powershell
+git subtree split --prefix=integrations/shopware/EpicCms -b shopware-split
+git push https://github.com/EpicPick/epiccms-shopware.git shopware-split:main
+git branch -D shopware-split
+```
+
 ## Fonctionnement
 
 1. Shopware demande au CMS, côté serveur, le fragment HTML d’un contenu publié

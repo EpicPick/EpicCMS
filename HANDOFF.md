@@ -77,7 +77,8 @@ Banc local : conteneur `epic-shopware` (`dockware/dev:6.7.2.2`, :8888, plugin mo
 le dépôt), EpicCMS P3 sur :8090 (`target/p3/release`, base `epiccms_p3`, identifiants et
 scripts dans `var/p3/`). Docker Desktop stocke désormais ses données sur `E:\Docker`.
 Reste : Shopware 6.6 et cache HTTP de production non vérifiés ; vignettes dans le sélecteur
-(les déclinaisons ont le même nom) ; décider si le plugin sort dans son propre dépôt.
+(les déclinaisons ont le même nom). Miroir privé du plugin : `EpicPick/epiccms-shopware`,
+mis à jour par `git subtree split` (voir le guide Shopware).
 
 Points ouverts : les types TypeScript générés des exemples (`examples/*/epiccms.ts`) ne
 contiennent pas encore `EpicProduct` (`npm run types` sur un espace à jour) ; le binaire de
