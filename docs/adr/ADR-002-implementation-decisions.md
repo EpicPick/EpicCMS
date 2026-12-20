@@ -103,9 +103,10 @@ est indisponible (fallback base). ETag fort = hash des données renvoyées ; `30
 
 ### 2.11 Authentification MCP
 Streamable HTTP en mode sans session (`legacy_session_mode = false`, réponses JSON),
-jeton `ecms_mcp_*` en `Authorization: Bearer`. OAuth 2.1 est documenté comme évolution
-(`docs/integration/mcp.md`) ; les clients testés (client rmcp officiel, Claude Code)
-acceptent un en-tête d'autorisation statique.
+jeton `ecms_mcp_*` en `Authorization: Bearer` ou [OAuth 2.1](../runbooks/federation.md).
+EpicCMS agit comme serveur de ressources. Le serveur d’autorisation externe gère
+les clients, le consentement, PKCE et les jetons. L’introspection par requête et
+l’autorisation locale révocable limitent les droits à leur intersection.
 
 ### 2.12 Hors MVP (phase 4, conformément à l'ADR-001)
 La [publication programmée](../api/publication.md) est implémentée avec une tâche
@@ -143,14 +144,18 @@ Les [circuits de validation](../api/workflow.md) sont linéaires et facultatifs.
 Leur version est contrôlée à chaque transition, avec la révision de la traduction.
 La publication immédiate et le worker vérifient la même condition sous verrou.
 
-Restent à réaliser : collaboration éditoriale, Kanban,
-RLS PostgreSQL (défense en profondeur à valider), OIDC.
+La [discussion](../api/workflow.md) conserve les événements par traduction et révision.
+OIDC associe explicitement un sujet de l’émetteur de confiance à un compte existant.
+La [RLS](../runbooks/federation.md) utilise un rôle HTTP distinct, avec sélection de
+l’espace à chaque acquisition de connexion SQLx. Le worker reste transversal.
 
 ## 3. Dépendances et justification
 
 | Crate / paquet | Usage |
 |---|---|
 | axum, tokio, tower, tower-http | Serveur HTTP, middlewares (trace, request-id, limites, compression) |
+| tokio (persistance) | Contexte d’espace local à la tâche, isolé entre requêtes concurrentes. |
+| jsonwebtoken, reqwest (`form`) | Vérification RS256 des ID tokens avec AWS-LC, échange de code et introspection en formulaire HTTPS. `aws-lc-rs` est aussi utilisé en test pour générer une clé éphémère. |
 | serde, serde_json | Sérialisation DTO / JSONB |
 | sqlx (postgres, uuid, time, json, migrate) | Accès PostgreSQL, migrations versionnées |
 | uuid (v7), time | Identifiants et instants UTC. `time` remplace les usages directs de `chrono` (RUSTSEC-2026-0543), prend en charge `timestamptz`, les dates civiles, la sérialisation explicite RFC 3339 et l’horloge WASM via `wasm-bindgen`. |

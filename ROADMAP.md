@@ -128,15 +128,15 @@ Epic est intégré à l’administration. Le [serveur MCP](docs/adr/ADR-001-Epic
 | F6 | [Exemples Next.js, Nuxt, Astro et Symfony/Twig](examples/README.md) : Delivery, aperçu (incrémental ou rechargement), blocs et thème publié `/globals/theme` ; recette Playwright des quatre exemples | ✅ |
 | F7 | [Explorateur d’API](docs/api/explorer.md) intégré à l’administration : contrat OpenAPI servi, paramètres encodés, droits affichés, écritures confirmées, Delivery API avec jeton non enregistré, commande curl | ✅ |
 
-## Fonctionnalités reportées
+## Phase 4 — Collaboration et sécurité
 
 | # | Tâche | Statut |
 |---|---|---|
-| 4.4a | Collaboration : assignations, commentaires, demandes de correction, notifications et historique des décisions | ⏭️ |
+| 4.4a | [Collaboration](docs/api/workflow.md#discussion-et-notifications) : assignations, commentaires, demandes de correction, notifications et historique des décisions | ✅ |
 | 4.4b | Vue Kanban des contenus par étape, avec navigation au clavier | ⏭️ |
-| 4.4c | Authentification unique (SSO) avec OIDC optionnel | ⏭️ |
-| 4.4d | Isolation des espaces par politiques PostgreSQL RLS | ⏭️ |
-| 4.5 | OAuth 2.1 pour MCP : autorisations limitées et révocables | ⏭️ |
+| 4.4c | [SSO OIDC optionnel](docs/runbooks/federation.md#oidc) : code + PKCE, comptes préassociés, fournisseur simulé en recette | ✅ |
+| 4.4d | [PostgreSQL RLS](docs/runbooks/federation.md#postgresql-rls) : rôle HTTP dédié, isolation des données éditoriales et réutilisation des connexions | ✅ |
+| 4.5 | [OAuth 2.1 pour MCP](docs/runbooks/federation.md#oauth-21-pour-mcp) : serveur d’autorisation externe, introspection simulée en recette et droits locaux révocables | ✅ |
 
 ## Stabilisation en parallèle (état au 2026-12-19)
 
