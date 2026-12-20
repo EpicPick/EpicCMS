@@ -698,6 +698,9 @@ pub struct AssistantChatRequest {
     pub messages: Vec<AssistantChatMessage>,
     #[serde(default)]
     pub context: AssistantChatContext,
+    /// Live stream opened by the admin (`GET …/assistant/streams/{id}`) to follow Epic.
+    #[serde(default)]
+    pub stream: Option<Uuid>,
 }
 
 /// One action of a plan, described for the person who validates it.

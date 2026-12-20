@@ -573,8 +573,15 @@ pub async fn stage(app: &App, session: Uuid, input: Value) -> AppResult<Value> {
         ));
     }
     s.previous_site = Some(input);
-    s.site = Some(preview);
+    s.site = Some(preview.clone());
     s.plan = actions;
+    drop(map);
+    app.agent
+        .emit(session, json!({"type":"site","site":preview}));
+    let map = app.agent.lock();
+    let s = map
+        .get(&session)
+        .ok_or_else(|| AppError::not_found("assistant session"))?;
     Ok(
         json!({"staged":true,"actions":s.plan.iter().map(|a|a.describe().title).collect::<Vec<_>>(),"notes":notes}),
     )

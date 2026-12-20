@@ -32,6 +32,7 @@ use std::future::Future;
 use std::pin::Pin;
 use std::sync::Mutex;
 use uuid::Uuid;
+pub mod live;
 pub mod review;
 pub mod site;
 
@@ -205,6 +206,8 @@ struct Session {
     previous_site: Option<Value>,
     site: Option<SitePreview>,
     expires_at: DateTime<Utc>,
+    /// Live stream of the admin that sent the request, if it opened one.
+    stream: Option<Uuid>,
 }
 
 /// In-memory store of chat sessions and their staged plans.
@@ -213,6 +216,8 @@ pub struct Sessions {
     inner: Mutex<HashMap<Uuid, Session>>,
     /// Single-use tickets of the visual review page.
     pub tickets: review::Tickets,
+    /// Live streams of the admin (events while Epic works).
+    pub live: live::Live,
 }
 
 impl Sessions {
@@ -248,6 +253,7 @@ impl Sessions {
                 previous_site: None,
                 site: None,
                 expires_at: now + Duration::minutes(PLAN_TTL_MINUTES),
+                stream: None,
             },
         );
         (id, token)
@@ -1075,6 +1081,9 @@ pub async fn chat(
     if let Some(s) = app.agent.lock().get_mut(&session) {
         s.previous_site = (!previous.is_null()).then_some(previous);
     }
+    if let Some(stream) = req.stream {
+        app.agent.attach_stream(session, actor, stream)?;
+    }
     let run = ChatRun {
         app: app.clone(),
         session,
@@ -1091,6 +1100,7 @@ pub async fn chat(
     )
     .await;
     app.agent.revoke_token(session);
+    app.agent.emit(session, json!({"type":"done"}));
     metrics::histogram!("epiccms_assistant_chat_seconds", "provider" => provider.name().to_string())
         .record(started.elapsed().as_secs_f64());
     let reply = match answer {

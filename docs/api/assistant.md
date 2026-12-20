@@ -107,6 +107,25 @@ animations réduites : une section haute de tout l’écran y paraît plus grand
 sur un écran réel. Chaque capture prend quelques secondes et consomme des jetons
 du modèle. Sans `EPICCMS_REVIEW_BROWSER`, ces outils ne sont pas proposés.
 
+### Suivre Epic en direct
+
+Pendant qu’Epic travaille, le panneau montre ce qu’il fait, sans attendre sa réponse :
+
+- le **journal** des étapes (lecture des composants, composition du site, chaque page
+  regardée), avec une coche lorsqu’une étape est réellement terminée et un point
+  d’exclamation lorsqu’une proposition est refusée par la validation et corrigée ;
+- l’onglet **Site**, qui affiche chaque version proposée dès qu’elle est prête ;
+- l’onglet **Ce qu’Epic regarde**, avec la dernière capture en grand, les vignettes de
+  toutes les captures et une visionneuse plein écran en taille réelle (flèches ← →,
+  Échap pour fermer).
+
+Le bouton **Agrandir le panneau** de l’en-tête fait occuper tout l’écran à Epic, et ce
+choix est mémorisé. La séparation entre le chat et l’aperçu se déplace à la souris.
+Techniquement, l’admin ouvre un flux Server-Sent Events
+(`GET /api/v1/spaces/{space}/assistant/streams/{id}`, identifiant qu’il génère) puis envoie
+la requête de chat avec `"stream": "{id}"`. Le flux n’appartient qu’à la personne qui l’a
+ouvert ; rien n’est conservé.
+
 ### Management API
 
 - `POST /api/v1/spaces/{space}/assistant/chat` avec

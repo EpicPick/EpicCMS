@@ -995,9 +995,11 @@ dependencies = [
  "epiccms-application",
  "epiccms-domain",
  "epiccms-shared-contracts",
+ "futures",
  "http",
  "serde",
  "serde_json",
+ "tokio",
  "tracing",
  "uuid",
 ]

@@ -482,19 +482,35 @@ impl ServerHandler for AssistantMcp {
         };
         metrics::counter!("epiccms_assistant_tool_calls_total", "tool" => def.name).increment(1);
         let args = request.arguments.clone().unwrap_or_default();
+        let step = self.app.agent.emit_step(session, def.name, &args);
         if def.name.starts_with("review_") {
             return Ok(match review(&self.app, session, def.name, &args).await {
-                Ok(r) => r.into(),
+                Ok(r) => {
+                    self.app.agent.emit_step_end(session, step, None);
+                    r.into()
+                }
                 Err(e) => {
                     tracing::info!(tool = def.name, error = %e, "assistant tool error");
+                    self.app
+                        .agent
+                        .emit_step_end(session, step, Some("capture impossible"));
                     error_result(&e, None).into()
                 }
             });
         }
         match self.dispatch(session, def.name, &args).await {
-            Ok(v) => Ok(ok_result(v).into()),
+            Ok(v) => {
+                self.app.agent.emit_step_end(session, step, None);
+                Ok(ok_result(v).into())
+            }
             Err(e) => {
                 tracing::info!(tool = def.name, error = %e, "assistant tool error");
+                let note = if def.name.starts_with("propose_") {
+                    "refusé par la validation, Epic corrige"
+                } else {
+                    "lecture impossible"
+                };
+                self.app.agent.emit_step_end(session, step, Some(note));
                 Ok(error_result(&e, None).into())
             }
         }

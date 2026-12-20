@@ -663,12 +663,21 @@ paths:
   /api/v1/spaces/{space}/assistant/chat:
     post:
       summary: "POST /spaces/{space}/assistant/chat — one turn with Epic, the conversational assistant"
-      description: "Body: messages [{role: user|assistant, content}] (last from the user, 40 max), context {contentId?, locale?, blockId?}, optional previousSite (pending site plan UUID). Returns reply, provider and plan (staged actions, optional site preview, nothing written). 503 when Epic is unavailable."
+      description: "Body: messages [{role: user|assistant, content}] (last from the user, 40 max), context {contentId?, locale?, blockId?}, optional previousSite (pending site plan UUID), optional stream (UUID of a live stream opened beforehand). Returns reply, provider and plan (staged actions, optional site preview, nothing written). 503 when Epic is unavailable."
       x-required-scope: "content:write (humans only)"
       parameters:
         - {name: space, in: path, required: true, schema: {type: string}}
       requestBody: {content: {application/json: {schema: {type: object}}}}
       responses: {"200": {description: OK}, "4XX": {$ref: "#/components/responses/Problem"}, "503": {$ref: "#/components/responses/Problem"}}
+  /api/v1/spaces/{space}/assistant/streams/{stream}:
+    get:
+      summary: "GET /spaces/{space}/assistant/streams/{stream} — follow Epic live (Server-Sent Events)"
+      description: "Open with a UUID you generate, then send the chat request with the same `stream`. Each event is JSON: step {id, tool, text}, step_end {id, error, note}, site {site} (staged proposal), shot {label, viewport, image (PNG data URL)}, done. The stream belongs to the user who opened it and ends after done or 15 minutes."
+      x-required-scope: "content:write (humans only)"
+      parameters:
+        - {name: space, in: path, required: true, schema: {type: string}}
+        - {name: stream, in: path, required: true, schema: {type: string, format: uuid}}
+      responses: {"200": {description: "text/event-stream", content: {text/event-stream: {schema: {type: string}}}}, "4XX": {$ref: "#/components/responses/Problem"}}
   /api/v1/spaces/{space}/assistant/plans/{plan}:
     delete:
       summary: "DELETE /spaces/{space}/assistant/plans/{plan} — discard a plan (nothing is written)"

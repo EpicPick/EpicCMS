@@ -120,6 +120,10 @@ pub fn router(state: ApiState) -> Router {
         .route("/spaces/{space}/assistant", get(assistant_status))
         .route("/spaces/{space}/assistant/chat", post(assistant_chat))
         .route(
+            "/spaces/{space}/assistant/streams/{stream}",
+            get(assistant_stream),
+        )
+        .route(
             "/spaces/{space}/assistant/plans/{plan}",
             delete(discard_assistant_plan),
         )
@@ -876,6 +880,42 @@ async fn assistant_chat(
     Ok(Json(
         appl::agent::chat(&s.app, &auth.actor, &access, req).await?,
     ))
+}
+
+/// Live events of Epic for a chat request sent with the same `stream` id
+/// (Server-Sent Events). Ends after `done`, or after 15 minutes.
+async fn assistant_stream(
+    State(s): State<ApiState>,
+    auth: Auth,
+    Path((space, stream)): Path<(String, Uuid)>,
+) -> R<axum::response::Response> {
+    use axum::response::IntoResponse;
+    use axum::response::sse::{Event, KeepAlive, Sse};
+    let access = s.app.access(&auth.actor, &space).await?;
+    access.require(epiccms_domain::auth::Scope::ContentWrite)?;
+    let rx = s.app.agent.live.subscribe(&auth.actor, stream)?;
+    let deadline = tokio::time::Instant::now() + std::time::Duration::from_secs(15 * 60);
+    let events = futures::stream::unfold((rx, false), move |(mut rx, finished)| async move {
+        if finished {
+            return None;
+        }
+        loop {
+            match tokio::time::timeout_at(deadline, rx.recv()).await {
+                Ok(Ok(event)) => {
+                    let done = event["type"] == "done";
+                    let sse = Event::default().data(event.to_string());
+                    return Some((Ok::<_, std::convert::Infallible>(sse), (rx, done)));
+                }
+                Ok(Err(tokio::sync::broadcast::error::RecvError::Lagged(_))) => continue,
+                _ => return None,
+            }
+        }
+    });
+    Ok((
+        [(axum::http::header::CACHE_CONTROL, "no-store")],
+        Sse::new(events).keep_alive(KeepAlive::default()),
+    )
+        .into_response())
 }
 
 async fn apply_assistant_plan(

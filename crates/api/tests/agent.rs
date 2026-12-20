@@ -509,6 +509,73 @@ async fn visual_review_tools_fail_cleanly(pool: sqlx::PgPool) {
     assert_eq!(job.status(), StatusCode::NOT_FOUND);
 }
 
+#[sqlx::test(migrator = "epiccms_persistence::MIGRATOR")]
+async fn live_stream_follows_epic(pool: sqlx::PgPool) {
+    let scripted = Arc::new(Scripted::default());
+    let env = start_chat(pool, Arc::new(Shared(scripted.clone()))).await;
+    scripted.base.set(env.base.clone()).unwrap();
+    let admin = &env.admin;
+    admin
+        .ok(
+            Method::POST,
+            "/api/v1/spaces",
+            json!({"name":"direct","organization":"acme","locales":["fr-FR"]}),
+        )
+        .await;
+    let stream = uuid::Uuid::new_v4();
+    let url = format!("/api/v1/spaces/direct/assistant/streams/{stream}");
+    let mut live = admin.get(&url).await;
+    assert_eq!(live.status(), StatusCode::OK);
+    assert!(
+        live.headers()["content-type"]
+            .to_str()
+            .unwrap()
+            .starts_with("text/event-stream")
+    );
+    // The id is bound to its owner: another user cannot follow it.
+    let other = env.user("other@example.org", "direct", "owner").await;
+    assert_eq!(other.get(&url).await.status(), StatusCode::NOT_FOUND);
+    let reader = tokio::spawn(async move {
+        let mut text = String::new();
+        while let Ok(Some(chunk)) = live.chunk().await {
+            text.push_str(&String::from_utf8_lossy(&chunk));
+            if text.contains("\"type\":\"done\"") {
+                break;
+            }
+        }
+        text
+    });
+    let mut req = say("site:initial");
+    req["stream"] = json!(stream);
+    let r = admin
+        .ok(Method::POST, "/api/v1/spaces/direct/assistant/chat", req)
+        .await;
+    assert!(r["plan"]["site"].is_object());
+    let text = tokio::time::timeout(std::time::Duration::from_secs(10), reader)
+        .await
+        .expect("the stream ends with done")
+        .unwrap();
+    let events: Vec<Value> = text
+        .lines()
+        .filter_map(|l| l.strip_prefix("data: "))
+        .map(|d| serde_json::from_str(d).unwrap())
+        .collect();
+    let kinds: Vec<&str> = events.iter().map(|e| e["type"].as_str().unwrap()).collect();
+    assert!(
+        kinds.contains(&"step") && kinds.contains(&"site"),
+        "{kinds:?}"
+    );
+    assert_eq!(kinds.last(), Some(&"done"));
+    assert!(
+        events.iter().any(|e| e["text"] == "Compose le site"),
+        "{events:?}"
+    );
+    // the rejected attempts are shown as corrections, not hidden
+    assert!(events.iter().any(|e| e["error"] == true));
+    let site = events.iter().find(|e| e["type"] == "site").unwrap();
+    assert_eq!(site["site"]["theme"]["effect"], "aurora");
+}
+
 async fn count(env: &Env, space: &str) -> usize {
     env.admin
         .json(&format!("/api/v1/spaces/{space}/contents?limit=100"))

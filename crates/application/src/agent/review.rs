@@ -146,6 +146,20 @@ fn crop(png: &[u8], size: (u32, u32)) -> AppResult<Vec<u8>> {
     Ok(out.into_inner())
 }
 
+/// Shows the shot in the admin's live view, exactly as the model receives it.
+fn emit_shot(app: &App, session: Uuid, png: &[u8], label: String, view: Option<&str>) {
+    use base64::Engine;
+    app.agent.emit(
+        session,
+        json!({
+            "type": "shot",
+            "label": label,
+            "viewport": view.unwrap_or("desktop"),
+            "image": format!("data:image/png;base64,{}", base64::engine::general_purpose::STANDARD.encode(png)),
+        }),
+    );
+}
+
 /// Screenshot of one page of the staged site proposal, with the shared renderer.
 pub async fn proposal(
     app: &App,
@@ -174,6 +188,13 @@ pub async fn proposal(
         size,
     )
     .await?;
+    emit_shot(
+        app,
+        session,
+        &png,
+        format!("Proposition · {}", site.pages[page].name),
+        view,
+    );
     let note = if faithful {
         "Rendered with the proposal's theme, as the preview and the HTML export show it."
     } else {
@@ -220,6 +241,7 @@ pub async fn draft(
             },
         });
         let png = shoot(app, job, size).await?;
+        emit_shot(app, session, &png, format!("Site · {}", content.name), view);
         return Ok((
             png,
             format!(
@@ -255,6 +277,13 @@ pub async fn draft(
         size,
     )
     .await?;
+    emit_shot(
+        app,
+        session,
+        &png,
+        format!("Brouillon · {}", content.name),
+        view,
+    );
     Ok((
         png,
         "No website is connected: rendered with the shared renderer and the space's theme.".into(),

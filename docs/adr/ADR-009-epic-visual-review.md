@@ -38,6 +38,13 @@ rendu lui-même.
 6. **Le modèle est invité à relire.** Lorsque la relecture est disponible, le contexte
    lui demande de regarder l’accueil sur ordinateur et mobile et les autres pages sur
    ordinateur, de corriger avant de répondre et de dire ce qu’il a vérifié.
+7. **Suivi en direct.** L’admin ouvre un flux Server-Sent Events avec un identifiant
+   qu’il génère et le joint à sa requête de chat. Le serveur y pousse les étapes
+   (début et fin, car le modèle appelle des outils en parallèle), chaque proposition
+   de site et chaque capture, identique à celle que reçoit le modèle, puis `done`.
+   Le flux appartient à son ouvreur (un autre compte reçoit 404), n’est pas conservé,
+   et les événements émis sans auditeur sont perdus. Aucune dépendance ajoutée :
+   `tokio::sync::broadcast` et le SSE d’`axum`.
 
 ## Conséquences
 

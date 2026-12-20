@@ -47,11 +47,22 @@ test('Epic : valider un site dans un espace vide', async ({page}) => {
   await dialog.getByRole('button',{name:'Créer l’espace'}).click();
   await page.waitForURL(`**/s/${project}`);
   await page.getByTestId('epic-launcher').click();
+  // the panel can take the whole screen, and remembers it
+  const panel = page.getByTestId('epic-panel');
+  await page.getByTestId('epic-wide').click();
+  await expect(panel).toHaveClass(/epic-wide/);
+  await expect(page.getByTestId('epic-stage')).toContainText('Le site s’affichera ici');
+  await page.reload();
+  await page.getByTestId('epic-launcher').click();
+  await expect(panel).toHaveClass(/epic-wide/);
   await page.getByText('Crée un site complet : pose-moi les questions utiles').click();
   await expect(page.getByTestId('epic-plan')).toContainText('Installer le kit');
   // no connected site: the proposal carries its own art direction
   const preview=page.frameLocator('epic-site-preview iframe');
   await expect(preview.locator('html')).toHaveClass(/epic-theme.*t-fx-orbits/);
+  await expect(page.getByTestId('epic-tab-shots')).toHaveText('Ce qu’Epic regarde (0)');
+  await page.getByTestId('epic-wide').click();
+  await expect(panel).not.toHaveClass(/epic-wide/);
   expect(await preview.locator('h1:visible').evaluate(e => getComputedStyle(e).fontStyle)).toBe('italic');
   await page.getByTestId('epic-apply').click();
   await expect(page.getByTestId('epic-applied')).toContainText('Appliqué en brouillon');

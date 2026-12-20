@@ -30,10 +30,14 @@
   Chrome : Epic a corrigé un hero vide sur une proposition et relu l'accueil réel d'`atelier` sur
   ordinateur et mobile. Le site de démo doit tourner (`node examples/demo-site/server.mjs`).
 
+- **Epic en direct.** Flux SSE `GET …/assistant/streams/{id}` (`crates/application/src/agent/live.rs`,
+  route dans `crates/management/src/lib.rs`) ; le panneau (`crates/admin/src/epic.rs`) affiche
+  journal, site proposé et captures en direct, visionneuse plein écran, mode agrandi mémorisé et
+  séparation déplaçable. Vérifié avec Claude Code (`var/live-check.cjs`, captures dans `var/live/`).
+
 ## Reprendre ici
 
-**Suite proposée :** rendu en direct dans le chat (flux d'événements : propositions et captures
-affichées au fil de l'eau, le chat est aujourd'hui une requête, une réponse) ; faire lire `/globals/theme` aux exemples Next.js, Nuxt, Astro et Symfony (ils
+**Suite proposée :** faire lire `/globals/theme` aux exemples Next.js, Nuxt, Astro et Symfony (ils
 gardent aujourd'hui leur design) ; laisser Epic retoucher seulement le thème (« plus sombre », « moins
 d'animations ») ; CI GitHub Actions (0.9) à confirmer.
 

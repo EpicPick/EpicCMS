@@ -27,6 +27,44 @@ struct Msg {
     state: PlanState,
 }
 
+/// A screenshot Epic took while reviewing, shown live.
+#[derive(Clone, PartialEq)]
+struct Shot {
+    id: u32,
+    label: String,
+    mobile: bool,
+    src: String,
+}
+
+/// One tool call of Epic: running until its own end arrives (calls run in parallel).
+#[derive(Clone, PartialEq)]
+struct Step {
+    id: String,
+    text: String,
+    done: bool,
+    error: Option<String>,
+}
+
+/// The live stream of one request and its handlers (kept alive until replaced).
+type LiveSource = (
+    web_sys::EventSource,
+    wasm_bindgen::closure::Closure<dyn FnMut(web_sys::MessageEvent)>,
+    wasm_bindgen::closure::Closure<dyn FnMut(web_sys::Event)>,
+);
+
+fn stored_wide() -> bool {
+    web_sys::window()
+        .and_then(|w| w.local_storage().ok().flatten())
+        .and_then(|s| s.get_item("epic-wide").ok().flatten())
+        .is_some_and(|v| v == "1")
+}
+
+fn store_wide(on: bool) {
+    if let Some(s) = web_sys::window().and_then(|w| w.local_storage().ok().flatten()) {
+        let _ = s.set_item("epic-wide", if on { "1" } else { "0" });
+    }
+}
+
 const WELCOME: &str = "Bonjour ! Je suis Epic. Décrivez votre activité, vos clients et le style souhaité. Je peux préparer un site complet, une page ou une traduction. Vous pourrez tout relire avant de valider.";
 
 /// Epic, drawn in blocks. `mood`: idle, think or happy.
@@ -95,6 +133,114 @@ pub fn Epic(#[prop(into)] slug: Signal<String>) -> impl IntoView {
         })
     });
     let next_id = StoredValue::new(1u32);
+    // live view: what Epic does, proposes and looks at while it works
+    let live_site = RwSignal::new(None::<String>);
+    let shots = RwSignal::new(Vec::<Shot>::new());
+    let steps = RwSignal::new(Vec::<Step>::new());
+    let tab = RwSignal::new("site");
+    let follow = StoredValue::new(true);
+    let selected = RwSignal::new(None::<u32>);
+    let lightbox = RwSignal::new(false);
+    let wide = RwSignal::new(stored_wide());
+    let chat_w = RwSignal::new(420i32);
+    let dragging = RwSignal::new(false);
+    let panel_ref = NodeRef::<leptos::html::Aside>::new();
+    let source = StoredValue::new_local(None::<LiveSource>);
+    let stage_site = Memo::new(move |_| {
+        if busy.get() && live_site.with(Option::is_some) {
+            live_site.get()
+        } else {
+            site.get().map(|(_, data, _)| data)
+        }
+    });
+    let studio = Signal::derive(move || {
+        wide.get() || stage_site.with(Option::is_some) || shots.with(|s| !s.is_empty())
+    });
+    let current_shot = Memo::new(move |_| {
+        shots.with(|list| {
+            selected
+                .get()
+                .and_then(|id| list.iter().find(|s| s.id == id).cloned())
+                .or_else(|| list.last().cloned())
+        })
+    });
+    let step_shot = move |delta: i32| {
+        let ids: Vec<u32> = shots.with(|l| l.iter().map(|s| s.id).collect());
+        let cur = current_shot.get_untracked().map(|s| s.id);
+        if let Some(pos) = cur.and_then(|c| ids.iter().position(|i| *i == c)) {
+            let next = (pos as i32 + delta).clamp(0, ids.len() as i32 - 1) as usize;
+            selected.set(Some(ids[next]));
+        }
+    };
+    let _keys = window_event_listener(leptos::ev::keydown, move |ev| {
+        if !lightbox.get_untracked() {
+            return;
+        }
+        match ev.key().as_str() {
+            "Escape" => lightbox.set(false),
+            "ArrowLeft" => step_shot(-1),
+            "ArrowRight" => step_shot(1),
+            _ => {}
+        }
+    });
+    let _drag = window_event_listener(leptos::ev::mousemove, move |ev| {
+        if !dragging.get_untracked() {
+            return;
+        }
+        if let Some(panel) = panel_ref.get_untracked() {
+            let r = panel.get_bounding_client_rect();
+            let w = (ev.client_x() as f64 - r.left()) as i32;
+            chat_w.set(w.clamp(320, (r.width() as i32 - 360).max(320)));
+        }
+    });
+    let _drop = window_event_listener(leptos::ev::mouseup, move |_| dragging.set(false));
+    let on_live = move |v: serde_json::Value| match v["type"].as_str() {
+        Some("step") => steps.update(|s| {
+            s.push(Step {
+                id: v["id"].as_str().unwrap_or_default().to_string(),
+                text: v["text"].as_str().unwrap_or_default().to_string(),
+                done: false,
+                error: None,
+            })
+        }),
+        Some("step_end") => steps.update(|s| {
+            if let Some(step) = s.iter_mut().find(|x| v["id"] == x.id.as_str()) {
+                step.done = true;
+                step.error = v["note"]
+                    .as_str()
+                    .filter(|_| v["error"] == true)
+                    .map(str::to_string);
+            }
+        }),
+        Some("site") => {
+            live_site.set(Some(v["site"].to_string()));
+            if follow.get_value() && shots.with(Vec::is_empty) {
+                tab.set("site");
+            }
+        }
+        Some("shot") => {
+            let id = next_id.get_value();
+            next_id.set_value(id + 1);
+            shots.update(|s| {
+                s.push(Shot {
+                    id,
+                    label: v["label"].as_str().unwrap_or_default().to_string(),
+                    mobile: v["viewport"] == "mobile",
+                    src: v["image"].as_str().unwrap_or_default().to_string(),
+                })
+            });
+            if follow.get_value() {
+                tab.set("shots");
+                selected.set(Some(id));
+            }
+        }
+        Some("done") => source.with_value(|s| {
+            if let Some((es, _, _)) = s {
+                es.close();
+            }
+        }),
+        _ => {}
+    };
     let happy = RwSignal::new(false);
     let location = use_location();
     let query = use_query_map();
@@ -192,10 +338,57 @@ pub fn Epic(#[prop(into)] slug: Signal<String>) -> impl IntoView {
                 &location.pathname.get_untracked(),
                 query.with_untracked(|q| q.get("locale")),
             ),
+            stream: None,
         };
         let s = slug.get_untracked();
         busy.set(true);
+        steps.set(vec![]);
+        shots.set(vec![]);
+        live_site.set(None);
+        selected.set(None);
+        follow.set_value(true);
+        let stream = Uuid::new_v4();
+        let opened = std::rc::Rc::new(std::cell::Cell::new(false));
+        source.update_value(|old| {
+            if let Some((es, _, _)) = old.take() {
+                es.close();
+            }
+            let Ok(es) = web_sys::EventSource::new(&format!(
+                "/api/v1/spaces/{s}/assistant/streams/{stream}"
+            )) else {
+                return;
+            };
+            let on_message =
+                wasm_bindgen::closure::Closure::<dyn FnMut(web_sys::MessageEvent)>::new(
+                    move |ev: web_sys::MessageEvent| {
+                        if let Some(v) = ev
+                            .data()
+                            .as_string()
+                            .and_then(|d| serde_json::from_str::<serde_json::Value>(&d).ok())
+                        {
+                            on_live(v);
+                        }
+                    },
+                );
+            let flag = opened.clone();
+            let on_open = wasm_bindgen::closure::Closure::<dyn FnMut(web_sys::Event)>::new(
+                move |_: web_sys::Event| flag.set(true),
+            );
+            use wasm_bindgen::JsCast;
+            es.set_onmessage(Some(on_message.as_ref().unchecked_ref()));
+            es.set_onopen(Some(on_open.as_ref().unchecked_ref()));
+            *old = Some((es, on_message, on_open));
+        });
+        let mut req = req;
+        req.stream = Some(stream);
         spawn_local(async move {
+            // follow from the first step: wait briefly for the stream to open
+            for _ in 0..30 {
+                if opened.get() {
+                    break;
+                }
+                gloo_timers::future::TimeoutFuture::new(50).await;
+            }
             match api::post::<_, AssistantChatResponse>(&format!("spaces/{s}/assistant/chat"), &req)
                 .await
             {
@@ -208,6 +401,12 @@ pub fn Epic(#[prop(into)] slug: Signal<String>) -> impl IntoView {
                 ),
             }
             busy.set(false);
+            gloo_timers::future::TimeoutFuture::new(500).await;
+            source.with_value(|s| {
+                if let Some((es, _, _)) = s {
+                    es.close();
+                }
+            });
         });
     };
 
@@ -265,8 +464,73 @@ pub fn Epic(#[prop(into)] slug: Signal<String>) -> impl IntoView {
     view! {
         <Show when=move || status.with(|s| s.chat)>
             <Show when=move || open.get()>
-                <aside class="epic-panel" class:epic-studio=move ||site.get().is_some() aria-label="Epic, l'assistant" data-testid="epic-panel">
-                    {move ||site.get().map(|(_,data,_)|view!{<epic-site-preview data-site=data></epic-site-preview>})}
+                <aside class="epic-panel" node_ref=panel_ref class:epic-studio=move || studio.get() class:epic-wide=move || wide.get()
+                    class:epic-dragging=move || dragging.get() style=move || format!("--epic-chat-w:{}px", chat_w.get())
+                    aria-label="Epic, l'assistant" data-testid="epic-panel">
+                    <Show when=move || studio.get()>
+                        <section class="epic-stage" aria-label="Ce que fait Epic" data-testid="epic-stage">
+                            <div class="epic-stage-tabs" role="tablist">
+                                <button role="tab" class="epic-tab" aria-selected=move || (tab.get() == "site").to_string()
+                                    on:click=move |_| { follow.set_value(false); tab.set("site"); }>"Site"</button>
+                                <button role="tab" class="epic-tab" data-testid="epic-tab-shots" aria-selected=move || (tab.get() == "shots").to_string()
+                                    on:click=move |_| { follow.set_value(false); tab.set("shots"); }>
+                                    {move || format!("Ce qu’Epic regarde ({})", shots.with(Vec::len))}</button>
+                                <span class="spacer"></span>
+                                <Show when=move || busy.get()><span class="epic-live" role="status">"En direct"</span></Show>
+                            </div>
+                            {move || if tab.get() == "shots" {
+                                match current_shot.get() {
+                                    None => view! { <p class="epic-stage-empty">"Les pages qu’Epic regarde pour vérifier son travail s’afficheront ici."</p> }.into_any(),
+                                    Some(shot) => view! {
+                                        <div class="epic-shots">
+                                            <figure class="epic-shot-main" class:mobile=shot.mobile>
+                                                <button class="epic-shot-zoom" title="Agrandir" on:click=move |_| lightbox.set(true)>
+                                                    <img src=shot.src.clone() alt=format!("Capture : {}", shot.label) data-testid="epic-shot"/>
+                                                </button>
+                                                <figcaption>{format!("{} · {}", shot.label, if shot.mobile { "mobile" } else { "ordinateur" })}</figcaption>
+                                            </figure>
+                                            <div class="epic-shot-strip" role="list">
+                                                <For each=move || shots.get() key=|x| x.id let:x>
+                                                    {
+                                                        let id = x.id;
+                                                        view! {
+                                                            <button role="listitem" class="epic-thumb" class:mobile=x.mobile
+                                                                aria-current=move || (current_shot.with(|c| c.as_ref().map(|c| c.id)) == Some(id)).to_string()
+                                                                title=x.label.clone() on:click=move |_| { follow.set_value(false); selected.set(Some(id)); }>
+                                                                <img src=x.src.clone() alt=""/>
+                                                            </button>
+                                                        }
+                                                    }
+                                                </For>
+                                            </div>
+                                        </div>
+                                    }.into_any(),
+                                }
+                            } else {
+                                match stage_site.get() {
+                                    Some(data) => view! { <epic-site-preview data-site=data></epic-site-preview> }.into_any(),
+                                    None => view! { <p class="epic-stage-empty">"Le site s’affichera ici dès qu’Epic le propose, et se mettra à jour à chaque correction."</p> }.into_any(),
+                                }
+                            }}
+                        </section>
+                        <div class="epic-splitter" role="separator" aria-orientation="vertical" aria-label="Largeur du chat"
+                            title="Glisser pour redimensionner" on:mousedown=move |ev| { ev.prevent_default(); dragging.set(true); }></div>
+                    </Show>
+                    <Show when=move || lightbox.get()>
+                        {move || current_shot.get().map(|shot| view! {
+                            <div class="epic-lightbox" role="dialog" aria-modal="true" aria-label=format!("Capture : {}", shot.label)
+                                on:click=move |_| lightbox.set(false)>
+                                <div class="epic-lightbox-bar" on:click=|ev| ev.stop_propagation()>
+                                    <strong>{format!("{} · {}", shot.label, if shot.mobile { "mobile" } else { "ordinateur" })}</strong>
+                                    <span class="spacer"></span>
+                                    <button class="btn btn-sm" aria-label="Capture précédente" on:click=move |_| step_shot(-1)>"←"</button>
+                                    <button class="btn btn-sm" aria-label="Capture suivante" on:click=move |_| step_shot(1)>"→"</button>
+                                    <button class="btn btn-sm" on:click=move |_| lightbox.set(false)>"Fermer"</button>
+                                </div>
+                                <img src=shot.src.clone() alt=format!("Capture : {}", shot.label) on:click=|ev| ev.stop_propagation()/>
+                            </div>
+                        })}
+                    </Show>
                     <div class="epic-chat">
                     <header class="epic-head">
                         <Mascot mood=mood size=46/>
@@ -275,6 +539,16 @@ pub fn Epic(#[prop(into)] slug: Signal<String>) -> impl IntoView {
                             <span class="epic-status"><span class="epic-dot" data-busy=move || busy.get().to_string()></span>
                                 {move || if busy.get() { "Réfléchit…".to_string() } else { format!("Prêt · {}", status.with(|s| s.provider.clone().unwrap_or_default())) }}</span>
                         </div>
+                        <button class="btn btn-ghost btn-icon btn-sm epic-close" data-testid="epic-wide"
+                            aria-label=move || if wide.get() { "Réduire le panneau" } else { "Agrandir le panneau" }
+                            aria-pressed=move || wide.get().to_string()
+                            on:click=move |_| { let on = !wide.get_untracked(); wide.set(on); store_wide(on); }>
+                            {move || if wide.get() {
+                                view! { <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5"></path></svg> }.into_any()
+                            } else {
+                                view! { <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"></path></svg> }.into_any()
+                            }}
+                        </button>
                         <button class="btn btn-ghost btn-icon btn-sm epic-close" aria-label="Réduire Epic" on:click=move |_| open.set(false)>
                             <crate::ui::Icon name="close"/>
                         </button>
@@ -352,6 +626,17 @@ pub fn Epic(#[prop(into)] slug: Signal<String>) -> impl IntoView {
                         </For>
                         <Show when=move || busy.get()>
                             <div class="epic-msg epic-bot epic-typing" aria-label="Epic réfléchit"><span></span><span></span><span></span></div>
+                            <ol class="epic-journal" aria-label="Étapes en cours" data-testid="epic-journal">
+                                {move || steps.get().into_iter().map(|step| {
+                                    let error = step.error.is_some();
+                                    view! {
+                                        <li class:error=error class:current=!step.done>
+                                            <span class="epic-journal-mark" aria-hidden="true">{if error { "!" } else if step.done { "✓" } else { "…" }}</span>
+                                            {match step.error { Some(note) => format!("{} : {note}", step.text), None => step.text }}
+                                        </li>
+                                    }
+                                }).collect::<Vec<_>>()}
+                            </ol>
                         </Show>
                     </div>
                     <div class="epic-suggest">
