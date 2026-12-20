@@ -91,6 +91,7 @@ impl Sessions {
             "list_assets" => "Parcourt la médiathèque".into(),
             "get_site" => "Relit sa proposition précédente".into(),
             "propose_site" => "Compose le site".into(),
+            "revise_site" => "Retouche le site".into(),
             "propose_page" => "Prépare une page".into(),
             "propose_changes" => "Prépare des modifications".into(),
             "propose_translation" => "Prépare une traduction".into(),

@@ -558,6 +558,61 @@ pub(crate) async fn preview_assets(
     Ok(Some(Value::Object(map)))
 }
 
+/// A small revision of the staged proposal: only what changes.
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Revision {
+    name: Option<String>,
+    tagline: Option<String>,
+    /// Theme keys to change; the others are kept.
+    theme: Option<Map<String, Value>>,
+    /// Whole pages to replace (same path) or add.
+    #[serde(default)]
+    pages: Vec<Value>,
+    /// Paths of pages to remove.
+    #[serde(default)]
+    remove: Vec<String>,
+}
+
+/// Applies a revision to the previous proposal and stages the result, validated
+/// exactly like propose_site. The model sends a few keys instead of the whole site.
+pub async fn revise(app: &App, session: Uuid, rev: Revision) -> AppResult<Value> {
+    let mut site = {
+        let map = app.agent.lock();
+        map.get(&session)
+            .and_then(|s| s.previous_site.clone())
+            .ok_or_else(|| AppError::bad("no site proposal to revise: use propose_site"))?
+    };
+    if let Some(name) = rev.name {
+        site["name"] = json!(name);
+    }
+    if let Some(tagline) = rev.tagline {
+        site["tagline"] = json!(tagline);
+    }
+    if let Some(theme) = rev.theme {
+        let current = site
+            .get_mut("theme")
+            .filter(|t| t.is_object())
+            .map(Value::take)
+            .unwrap_or_else(|| json!({}));
+        let mut merged = current.as_object().cloned().unwrap_or_default();
+        merged.extend(theme);
+        site["theme"] = Value::Object(merged);
+    }
+    let pages = site["pages"]
+        .as_array_mut()
+        .ok_or_else(|| AppError::bad("the previous proposal has no pages"))?;
+    pages.retain(|p| !rev.remove.iter().any(|r| p["path"] == r.as_str()));
+    for page in rev.pages {
+        let path = page["path"].clone();
+        match pages.iter_mut().find(|p| p["path"] == path) {
+            Some(old) => *old = page,
+            None => pages.push(page),
+        }
+    }
+    stage(app, session, site).await
+}
+
 pub fn get(app: &App, session: Uuid) -> AppResult<Value> {
     let map = app.agent.lock();
     let s = map

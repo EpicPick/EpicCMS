@@ -93,6 +93,16 @@ fichier n’est chargé depuis un service tiers.
    publiés (`theme.js` et `theme.css`, à copier dans votre site si vous le souhaitez).
    Un site peut aussi ignorer le thème : EpicCMS n’impose aucun design.
 
+### Retouches rapides
+
+Pour retoucher un site proposé (« plus sombre », « moins d’animations », « refais la
+page Contact »), Epic n’envoie que ce qui change avec `revise_site` : quelques clés du
+thème, une page entière à remplacer ou ajouter, des pages à retirer. Le serveur
+fusionne avec la proposition précédente et valide le tout comme une nouvelle
+proposition ; une retouche qui casserait un lien est refusée. Une fois le site
+appliqué, son apparence se modifie comme un contenu : Epic propose des changements du
+global `/globals/theme`.
+
 ### Epic regarde ce qu’il fait
 
 Avec un navigateur de la famille Chromium installé sur l’hôte (Chrome, Edge ou

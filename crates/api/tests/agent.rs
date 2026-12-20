@@ -77,6 +77,19 @@ impl Scripted {
             bad["pages"][0]["sections"][0]["image"] = json!({"asset": asset});
             record("image without text", call(&c, "propose_site", bad).await);
             record("propose_site", call(&c, "propose_site", site(asset)).await);
+        } else if text == "retouche" {
+            // removing /contact would break the home page's call to action
+            record(
+                "revise(broken)",
+                call(&c, "revise_site", json!({"remove": ["/contact"]})).await,
+            );
+            record("revise", call(&c, "revise_site", json!({
+                "theme": {"mood": "light", "accent": "#0055ff"},
+                "pages": [
+                    {"path":"/","label":"Accueil","title":"Retouché","intro":"Notre atelier","seo_title":"Atelier","description":"Menuiserie","cta":{"label":"Écrire","path":"/contact"},"sections":[]},
+                    {"path":"/atelier","label":"L'atelier","title":"L'atelier","intro":"Nos machines","seo_title":"Atelier","description":"Atelier","sections":[]}
+                ]
+            })).await);
         } else if text == "relecture" {
             let tools = c.list_all_tools().await.expect("tools");
             let names: Vec<String> = tools.iter().map(|t| t.name.to_string()).collect();
@@ -667,6 +680,47 @@ async fn site_uses_images_of_the_media_library(pool: sqlx::PgPool) {
     assert_eq!(assets.len(), 1);
     let url = assets[&asset]["url"].as_str().unwrap();
     assert!(url.contains("sig=") && url.contains(&asset), "{url}");
+}
+
+#[sqlx::test(migrator = "epiccms_persistence::MIGRATOR")]
+async fn revise_site_changes_only_what_is_given(pool: sqlx::PgPool) {
+    let scripted = Arc::new(Scripted::default());
+    let env = start_chat(pool, Arc::new(Shared(scripted.clone()))).await;
+    scripted.base.set(env.base.clone()).unwrap();
+    let admin = &env.admin;
+    admin
+        .ok(
+            Method::POST,
+            "/api/v1/spaces",
+            json!({"name":"retouche","organization":"acme","locales":["fr-FR"]}),
+        )
+        .await;
+    let chat = "/api/v1/spaces/retouche/assistant/chat";
+    let first = admin.ok(Method::POST, chat, say("site:initial")).await;
+    let mut req = say("retouche");
+    req["previousSite"] = first["plan"]["id"].clone();
+    let r = admin.ok(Method::POST, chat, req).await;
+    let log = scripted.log.lock().unwrap().clone();
+    let broken = log.iter().find(|l| l.0 == "revise(broken)").unwrap();
+    assert!(broken.1, "{broken:?}");
+    let ok = log.iter().find(|l| l.0 == "revise").unwrap();
+    assert!(!ok.1, "{ok:?}");
+    let site = &r["plan"]["site"];
+    // changed keys only: the rest of the theme is kept
+    assert_eq!(site["theme"]["mood"], "light");
+    assert_eq!(site["theme"]["accent"], "#0055ff");
+    assert_eq!(site["theme"]["effect"], "aurora");
+    let keys: Vec<&str> = site["pages"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|p| p["key"].as_str().unwrap())
+        .collect();
+    assert_eq!(keys, ["/", "/contact", "/atelier"]);
+    assert_eq!(
+        site["pages"][0]["fields"]["body"][0]["fields"]["title"],
+        "Retouché"
+    );
 }
 
 async fn count(env: &Env, space: &str) -> usize {
