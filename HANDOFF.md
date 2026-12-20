@@ -113,6 +113,11 @@ sous `php -S` : cache, ciblage, absence, déplacement par identifiant, thème, p
 4,2 s, puis 0,2 s pendant la pause), `test.mjs` OK. Non testé : la course entre un rendu en
 cours et le webhook (couverte par conception, pas par un test). ZIP local reconstruit.
 
+**README Shopware réécrit** (`integrations/shopware/EpicCms/README.md`, affiché sur le miroir) :
+schémas Mermaid, configuration en 6 étapes avec captures, dépannage. Images dans
+`EpicCms/docs/` (exclues du ZIP par `package.php`) ; captures de configuration refaites par
+`var/p3/readme-shots.mjs` (préfixe du jeton masqué).
+
 **Miroir PrestaShop** : dépôt privé `EpicPick/epiccms-prestashop`, `git subtree split` de
 `integrations/prestashop/epiccms` (commandes dans le guide PrestaShop, section Distribution).
 Les tests sont désormais dans le module (`epiccms/tests/`, refusés par `.htaccess`, CLI
