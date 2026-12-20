@@ -74,4 +74,41 @@ test.describe.serial('Exemples de frameworks', () => {
       }
     });
   }
+
+  test('Les quatre exemples appliquent uniquement le thème publié', async ({ page }) => {
+    test.skip(process.env.EPICCMS_TEST_THEME !== '1', 'Requires a fresh disposable atelier space');
+    await login(page);
+    const { csrfToken } = await (await page.request.get('/api/v1/auth/session')).json();
+    const headers = { 'x-csrf-token': csrfToken };
+    const created = await page.request.post(`${root}/contents`, {
+      headers, data: { type: 'site_theme', path: '/globals/theme', name: 'Thème de recette',
+        fields: { mood: 'dark', accent: '#aabbcc', shape: 'sharp', headings: 'italic', motion: 'none' } },
+    });
+    expect(created.ok(), await created.text()).toBe(true);
+    const { id, version } = await created.json();
+    const url = `${root}/contents/${id}`;
+    let published = false;
+    try {
+      for (const { origin } of EXAMPLES) {
+        await page.goto(origin);
+        await expect(page.locator('html')).not.toHaveClass(/epic-theme/);
+      }
+      const publish = await page.request.post(`${url}/publish`, { headers, data: { revision: version } });
+      published = publish.ok();
+      expect(published, await publish.text()).toBe(true);
+      for (const { origin } of EXAMPLES) {
+        await page.goto(origin);
+        await expect(page.locator('html')).toHaveClass(/t-mood-dark/);
+        await expect(page.locator('.hero h1')).toHaveCSS('font-style', 'italic');
+        await expect(page.locator('.hero')).toHaveCSS('border-radius', '0px');
+        await expect(page.locator('html')).toHaveCSS('--t-accent', '#aabbcc');
+        expect((await page.request.get(`${origin}/globals/theme`)).status()).toBe(404);
+        await page.goto(`${origin}/?epic_preview=1`);
+        await expect(page.locator('html')).toHaveClass(/t-motion-none/);
+      }
+    } finally {
+      if (published) expect((await page.request.post(`${url}/unpublish`, { headers, data: {} })).ok()).toBe(true);
+      expect((await page.request.patch(url, { headers, data: { archived: true } })).ok()).toBe(true);
+    }
+  });
 });

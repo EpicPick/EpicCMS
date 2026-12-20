@@ -5,6 +5,16 @@
         <meta name="viewport" content="width=device-width, initial-scale=1">
         <title>{% block title %}Atelier — exemple Symfony{% endblock %}</title>
         <link rel="stylesheet" href="/site.css">
+        {% if theme is defined and theme is not null %}
+            <link rel="stylesheet" href="/framework-theme.css">
+            <script type="module" id="epic-theme" data-fields="{{ theme|json_encode|e('html_attr') }}">
+                import { themeClasses, themeVariables } from '/demo-site/theme.js';
+                const fields = JSON.parse(document.getElementById('epic-theme').dataset.fields);
+                const root = document.documentElement;
+                root.classList.add(...themeClasses(fields));
+                for (const [key, value] of Object.entries(themeVariables(fields))) root.style.setProperty(key, value);
+            </script>
+        {% endif %}
     </head>
     <body>
         <header class="site-header"><a href="/">Exemple Symfony / Twig</a></header>

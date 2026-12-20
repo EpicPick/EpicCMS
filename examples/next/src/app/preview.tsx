@@ -20,7 +20,7 @@ export function Preview({ cms, space }: { cms: string; space: string }) {
     // The SDK is served by EpicCMS itself: no npm dependency, same version as the editor.
     import(/* webpackIgnore: true */ `${cms}/sdk/preview-bridge.js`).then((sdk: Sdk) => {
       if (!active) return;
-      const site = sdk.createEpicCMS({ space, components: renderers, versions: EPIC_SCHEMA_VERSIONS });
+      const site = sdk.createEpicCMS({ space, components: { ...renderers, site_theme: true }, versions: { ...EPIC_SCHEMA_VERSIONS, site_theme: [1] } });
       bridge.current = site.preview({
         cmsOrigin: cms,
         incremental: true,

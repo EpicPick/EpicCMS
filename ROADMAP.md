@@ -125,7 +125,7 @@ Epic est intégré à l’administration. Le [serveur MCP](docs/adr/ADR-001-Epic
 |---|---|---|
 | F8 | [Compatibilité des blocs avec le site](docs/integration/site.md#déclarer-les-blocs-pris-en-charge) : déclaration des versions exactes par le SDK, détection depuis l’aperçu, blocage de la publication, filtrage pour Epic et l’éditeur, `epiccms check` en CI ([ADR-007](docs/adr/ADR-007-site-block-compatibility.md)) | ✅ |
 | F5 | [Types TypeScript](docs/integration/site.md#types-typescript) générés depuis les schémas : champs, blocs, types de contenu et versions ; téléchargement dans Composants, `epiccms types` et `--check` en CI | ✅ |
-| F6 | [Exemples Next.js, Nuxt, Astro et Symfony/Twig](examples/README.md) : Delivery, aperçu (incrémental ou rechargement) et rendu typé des blocs, sans framework obligatoire ; recette Playwright des quatre exemples | ✅ |
+| F6 | [Exemples Next.js, Nuxt, Astro et Symfony/Twig](examples/README.md) : Delivery, aperçu (incrémental ou rechargement), blocs et thème publié `/globals/theme` ; recette Playwright des quatre exemples | ✅ |
 | F7 | [Explorateur d’API](docs/api/explorer.md) intégré à l’administration : contrat OpenAPI servi, paramètres encodés, droits affichés, écritures confirmées, Delivery API avec jeton non enregistré, commande curl | ✅ |
 
 ## Fonctionnalités reportées

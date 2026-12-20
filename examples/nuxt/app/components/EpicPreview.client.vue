@@ -15,7 +15,7 @@ const bridge = shallowRef<Bridge | null>(null);
 onMounted(async () => {
   // The SDK is served by EpicCMS itself: no npm dependency, same version as the editor.
   const sdk = await import(/* @vite-ignore */ `${epiccms.url}/sdk/preview-bridge.js`);
-  const site = sdk.createEpicCMS({ space: epiccms.space, components: renderers, versions: EPIC_SCHEMA_VERSIONS });
+  const site = sdk.createEpicCMS({ space: epiccms.space, components: { ...renderers, site_theme: true }, versions: { ...EPIC_SCHEMA_VERSIONS, site_theme: [1] } });
   bridge.value = site.preview({
     cmsOrigin: epiccms.url,
     incremental: true,

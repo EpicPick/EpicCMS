@@ -67,13 +67,18 @@ export function themeClasses(theme) {
     `t-tex-${t.texture}`, `t-cards-${t.cards}`, `t-motion-${t.motion}`, `t-head-${t.headings}`, `t-display-${t.display_font}`];
 }
 
-/** Custom properties for `selector` (`:root` by default). */
-export function themeCss(theme, selector = ':root') {
+/** Validated properties for inline styles and stylesheets. */
+export function themeVariables(theme) {
   const t = resolveTheme(theme);
-  const vars = {
+  return {
     '--t-bg': t.background, '--t-ink': t.ink, '--t-accent': t.accent, '--t-accent-2': t.accent_2,
     '--on-accent': onColor(t.accent), '--on-accent-2': onColor(t.accent_2),
     '--t-display': FONTS[t.display_font], '--t-body': FONTS[t.body_font],
   };
+}
+
+/** Custom properties for `selector` (`:root` by default). */
+export function themeCss(theme, selector = ':root') {
+  const vars = themeVariables(theme);
   return `${selector}{${Object.entries(vars).map(([k, v]) => `${k}:${v}`).join(';')}}`;
 }

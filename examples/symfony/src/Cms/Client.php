@@ -10,6 +10,7 @@ final class Client
     /** Blocks rendered by templates/epic/blocks.html.twig, with their schema versions. */
     public const SITE_BLOCKS = [
         'hero' => [1], 'text' => [1], 'cards' => [1], 'card' => [1], 'faq' => [1], 'faq_item' => [1],
+        'site_theme' => [1],
     ];
 
     public function __construct(
@@ -58,7 +59,19 @@ final class Client
         );
     }
 
-    private function get(string $path, array $query, string $token): ?array
+    public function theme(): ?array
+    {
+        $theme = $this->get(
+            sprintf('/delivery/v1/%s/content', rawurlencode($this->space)),
+            ['slug' => '/globals/theme', 'locale' => $this->locale],
+            $this->deliveryToken,
+            'site_theme',
+        );
+
+        return $theme['content'] ?? null;
+    }
+
+    private function get(string $path, array $query, string $token, string $type = 'page'): ?array
     {
         $response = $this->http->request('GET', rtrim($this->apiUrl, '/').$path, [
             'query' => $query,
@@ -71,6 +84,6 @@ final class Client
         }
         $data = $response->toArray()['data'] ?? null;
 
-        return is_array($data) && 'page' === ($data['type'] ?? null) ? $data : null;
+        return is_array($data) && $type === ($data['type'] ?? null) ? $data : null;
     }
 }

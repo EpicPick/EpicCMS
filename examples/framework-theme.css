@@ -1,0 +1,11 @@
+@import './demo-site/theme.css';
+
+/* The four framework examples share the same compact block markup. */
+.epic-theme .site-header a { color: var(--t-ink); }
+.epic-theme .site-footer { background: var(--surface); }
+.epic-theme.t-cards-elevated .card { background: var(--raised); }
+.epic-theme .hero { padding-inline: clamp(16px, 4vw, 48px); overflow-wrap: anywhere; }
+.epic-theme .hero h1 { max-width: 100%; }
+.epic-theme a.button { border-radius: var(--r-btn); color: var(--on-accent); background: var(--t-accent); }
+.epic-theme details { background: var(--surface); border-radius: var(--r); }
+.epic-theme img { border-radius: var(--r); }

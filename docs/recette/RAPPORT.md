@@ -38,6 +38,18 @@ Image Linux construite avec `infra/Dockerfile`. [Essai Compose local](../runbook
 - **Worker séparé** : arrêt forcé, création et publication pendant l’arrêt, puis redémarrage. L’outbox passe de 65 événements traités et 2 en attente à 67 traités et 0 en attente. L’interruption au milieu d’un envoi HTTP reste à tester.
 - **Redis et webhooks** : tests réussis pour le démarrage sans Redis joignable, l’invalidation à la publication, la signature, les nouvelles tentatives et la mise en échec définitive des webhooks.
 
+## Thème des quatre exemples et import Storyblok — 20 décembre 2026
+
+Sept tests Playwright réussis sur une base PostgreSQL isolée : pages publiées,
+404, aperçu et sélection dans Next.js, Nuxt, Astro et Symfony/Twig ; thème absent
+tant que le global est en brouillon, puis couleur, typographie et forme contrôlées
+après publication, avec la classe de mouvement dans l’aperçu ; deux parcours
+Storyblok (API simulée et fichier local avec réimport).
+
+Les trois tests PostgreSQL de `cargo test -p epiccms-api --test storyblok`
+passent également, dont le ZIP avec médias et traductions et la protection des
+modifications locales. Aucun export de projet réel n’était disponible.
+
 ## Sauvegarde Management
 
 300 sauvegardes du même brouillon en 299,05 s, **p95 de 54,85 ms** (objectif < 500 ms),

@@ -2,7 +2,7 @@ import { defineConfig } from '@playwright/test';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 
-const creds = JSON.parse(readFileSync(resolve(__dirname, '../../var/demo-credentials.json'), 'utf8'));
+const creds = JSON.parse(readFileSync(process.env.EPICCMS_TEST_CREDENTIALS ?? resolve(__dirname, '../../var/demo-credentials.json'), 'utf8'));
 const token = creds.tokens.atelierDelivery as string;
 // Framework examples (F6): built beforehand, see examples/*/README.md.
 const example = (name: string, port: number, command: string, env: Record<string, string>) => ({

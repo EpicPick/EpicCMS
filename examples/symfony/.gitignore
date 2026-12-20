@@ -7,6 +7,8 @@
 !/config/secrets/dev/dev.decrypt.private.php
 !/config/secrets/test/test.decrypt.private.php
 /public/bundles/
+/public/framework-theme.css
+/public/demo-site/
 /var/
 /vendor/
 ###< symfony/framework-bundle ###

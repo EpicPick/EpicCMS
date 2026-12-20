@@ -69,8 +69,8 @@ relancer la commande documentée, compléter les mesures et valider les deux sc�
 (RUSTSEC-2026-0543, voir le runbook de développement). Mesure sur dix brouillons dans le
 rapport de recette ; reste à suivre la mémoire sur plusieurs heures.
 
-**3. Ensuite** : faire lire `/globals/theme` aux exemples Next.js, Nuxt, Astro et Symfony (non
-prioritaire selon la personne).
+**3. Exemples** : Next.js, Nuxt, Astro et Symfony lisent le thème publié de
+`/globals/theme`. Voir la [recette des exemples](examples/README.md#appliquer-le-thème-du-site).
 
 **C3b, E1 et E2** : [modèles de pages et d’espaces](docs/api/templates.md),
 [ADR-006](docs/adr/ADR-006-templates.md). Tests : `crates/api/tests/templates.rs`,

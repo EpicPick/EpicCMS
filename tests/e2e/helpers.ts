@@ -2,8 +2,8 @@ import { expect, type Page, type APIRequestContext } from '@playwright/test';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 
-export const creds = JSON.parse(readFileSync(resolve(__dirname, '../../var/demo-credentials.json'), 'utf8'));
-export const SHOTS = resolve(__dirname, '../../docs/recette/captures');
+export const creds = JSON.parse(readFileSync(process.env.EPICCMS_TEST_CREDENTIALS ?? resolve(__dirname, '../../var/demo-credentials.json'), 'utf8'));
+export const SHOTS = process.env.EPICCMS_TEST_SHOTS ?? resolve(__dirname, '../../docs/recette/captures');
 
 export async function login(page: Page, who: 'admin' | 'editor' | 'publisher' = 'admin') {
   await page.goto('/login');

@@ -29,6 +29,27 @@ avec le jeton d’aperçu, transmis en en-tête et jamais dans l’URL.
   (`npm run types` les régénère depuis l’espace).
 - `Content-Security-Policy: frame-ancestors 'self' <CMS>` autorise l’iframe de l’éditeur.
 
+## Appliquer le thème du site
+
+Next.js, Nuxt, Astro et Symfony annoncent `site_theme: [1]` au bridge. Pour
+activer le thème, installer le kit de départ et publier un global **Thème du site**
+à `/globals/theme` dans la langue configurée. Recharger la page ou l’iframe.
+L’aperçu d’une page utilise le thème publié, même quand son contenu est en brouillon.
+Sans thème publié, les styles propres à l’exemple restent actifs. Le global ne
+devient pas une page navigable.
+
+Les quatre exemples lisent le global côté serveur avec le jeton Delivery. Les trois
+exemples TypeScript produisent les classes et variables CSS au rendu serveur.
+Symfony les applique dans le navigateur à partir des champs échappés par Twig.
+Les couleurs hexadécimales et les options sont contrôlées par
+[`theme.js`](demo-site/theme.js). Les styles communs de
+[`framework-theme.css`](framework-theme.css) complètent ceux de la démo.
+Conserver ces fichiers partagés en copiant un exemple hors du dépôt.
+
+Docker Compose monte les trois fichiers requis par Symfony. Pour exécuter PHP
+directement, depuis `examples/symfony`, copier `../framework-theme.css` dans
+`public/` et `../demo-site/theme.js` et `../demo-site/theme.css` dans `public/demo-site/`.
+
 ## Brancher un exemple sur l’éditeur
 
 1. `epiccms seed-demo` affiche le jeton de distribution de l’espace `atelier`
@@ -39,4 +60,6 @@ avec le jeton d’aperçu, transmis en en-tête et jamais dans l’URL.
 3. Ouvrez une page dans l’éditeur.
 
 La recette `tests/e2e/examples.spec.ts` vérifie les quatre exemples de frameworks (pages
-publiées, 404, aperçu dans l’éditeur et sélection d’un bloc).
+publiées, 404, aperçu dans l’éditeur et sélection d’un bloc). Sur une base de recette
+neuve, `EPICCMS_TEST_THEME=1` ajoute un cycle de création, publication, retrait et
+archivage du thème dans `atelier`. Ce test réserve le chemin `/globals/theme`.

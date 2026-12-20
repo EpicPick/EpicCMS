@@ -13,7 +13,7 @@ export interface PageData {
 /** Blocks rendered by this site; declared to EpicCMS with their schema versions. */
 export const SUPPORTED = ['hero', 'text', 'cards', 'card', 'faq', 'faq_item'] as const;
 export type Supported = (typeof SUPPORTED)[number];
-export const SITE_BLOCKS = Object.fromEntries(SUPPORTED.map((k) => [k, EPIC_SCHEMA_VERSIONS[k]]));
+export const SITE_BLOCKS = { ...Object.fromEntries(SUPPORTED.map((k) => [k, EPIC_SCHEMA_VERSIONS[k]])), site_theme: [1] };
 
 export function isSupported(b: EpicNestedBlock): b is Extract<EpicNestedBlock, { component: Supported }> {
   return (SUPPORTED as readonly string[]).includes(b.component);

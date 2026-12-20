@@ -38,18 +38,20 @@ final class SiteController extends AbstractController
     #[Route('/{path}', requirements: ['path' => '.*'], methods: ['GET'])]
     public function page(Request $request, string $path = ''): Response
     {
+        $theme = $this->cms->theme();
         if ($request->query->has('epic_preview')) {
             $response = $this->render('epic/preview.html.twig', [
                 'cms' => $this->cms->publicOrigin(),
                 'space' => $this->cms->space(),
                 'site_blocks' => Client::SITE_BLOCKS,
+                'theme' => $theme,
             ]);
             $response->headers->set('Cache-Control', 'no-store');
         } else {
             $page = $this->cms->published('/'.implode('/', array_map('rawurlencode', array_filter(explode('/', $path)))));
             $response = $page
-                ? $this->render('epic/page.html.twig', ['page' => $page])
-                : $this->render('epic/not_found.html.twig', [], new Response('', 404));
+                ? $this->render('epic/page.html.twig', ['page' => $page, 'theme' => $theme])
+                : $this->render('epic/not_found.html.twig', ['theme' => $theme], new Response('', 404));
         }
         // The EpicCMS editor embeds the site in an iframe for the preview.
         $response->headers->set('Content-Security-Policy', "frame-ancestors 'self' ".$this->cms->publicOrigin());

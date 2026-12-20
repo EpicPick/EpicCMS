@@ -5,7 +5,11 @@ services:
     image: php:8.4-fpm-bookworm
     command: php -S 0.0.0.0:4500 -t public
     working_dir: /app
-    volumes: [".:/app"]
+    volumes:
+      - .:/app
+      - ../framework-theme.css:/app/public/framework-theme.css:ro
+      - ../demo-site/theme.css:/app/public/demo-site/theme.css:ro
+      - ../demo-site/theme.js:/app/public/demo-site/theme.js:ro
     ports: ["127.0.0.1:4500:4500"]
     extra_hosts: ["host.docker.internal:host-gateway"]
     environment:
