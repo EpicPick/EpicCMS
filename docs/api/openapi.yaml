@@ -549,6 +549,49 @@ paths:
         - {name: space, in: path, required: true, schema: {type: string}}
         - {name: id, in: path, required: true, schema: {type: string}}
       responses: {"200": {description: OK}, "4XX": {$ref: "#/components/responses/Problem"}}
+  /api/v1/spaces/{space}/notifications:
+    parameters:
+      - {name: space, in: path, required: true, schema: {type: string}}
+    get:
+      summary: Unread notifications for the current member
+      x-required-scope: "content:read"
+      responses: {"200": {description: Latest 100 unread notifications}}
+  /api/v1/spaces/{space}/notifications/{id}/read:
+    parameters:
+      - {name: space, in: path, required: true, schema: {type: string}}
+      - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+    post:
+      summary: Mark a personal notification read
+      x-required-scope: "content:read"
+      responses: {"204": {description: OK}}
+  /api/v1/spaces/{space}/contents/{id}/discussion:
+    parameters:
+      - {name: space, in: path, required: true, schema: {type: string}}
+      - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+    get:
+      summary: Members, current assignment and latest 100 events
+      x-required-scope: "content:read"
+      parameters:
+        - {name: locale, in: query, schema: {type: string}}
+      responses: {"200": {description: Discussion}}
+    post:
+      summary: Add a comment, assignment or correction decision
+      x-required-scope: "content:write"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [kind, locale, expectedVersion]
+              properties:
+                locale: {type: string}
+                expectedVersion: {type: integer}
+                expectedEvent: {type: string, format: uuid}
+                kind: {type: string, enum: [assign, comment, correction, resolved]}
+                recipientId: {type: string, format: uuid}
+                message: {type: string, maxLength: 2000}
+      responses: {"204": {description: OK}, "409": {$ref: "#/components/responses/Problem"}}
   /api/v1/spaces/{space}/workflow:
     parameters:
       - {name: space, in: path, required: true, schema: {type: string}}

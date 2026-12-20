@@ -41,3 +41,24 @@ Les écritures exigent une session humaine et `X-CSRF-Token`. Une transition non
 autorisée renvoie `403`, un état ou une version obsolète `409`. Une demande de
 publication d’agent ne fait pas avancer le circuit. Les événements d’audit sont
 `workflow.configured` et `workflow.transitioned`.
+## Discussion et notifications
+
+Dans l’éditeur, **Discussion** ouvre les 100 derniers événements de la langue
+active. Un membre disposant de `content:write` peut commenter, désigner un
+responsable, retirer l’attribution ou demander et résoudre une correction.
+L’attribution persiste entre révisions. Une correction est un signal éditorial ;
+les règles de publication restent celles du circuit de validation.
+
+`GET /api/v1/spaces/{space}/contents/{id}/discussion?locale=fr-FR` fournit
+les membres, le responsable, la correction en attente et les événements. Pour
+le `POST`, transmettre `locale`, `expectedVersion`, `expectedEvent` (UUID du
+dernier événement, sinon `null`), `kind` (`comment`, `assign`, `correction`,
+`resolved`), `recipientId` facultatif et `message` (2 000 caractères maximum,
+obligatoire pour commenter ou demander une correction). Un conflit renvoie 409.
+Le serveur inscrit les transitions dans le même fil et dans la même transaction.
+
+Sans destinataire explicite, le responsable reçoit la notification, sauf pour
+un retrait d’attribution. Les propres actions sont exclues. Le tableau de bord
+lit `GET /api/v1/spaces/{space}/notifications` (100 non lues au plus) ;
+`POST /api/v1/spaces/{space}/notifications/{id}/read` marque la notification
+personnelle comme lue. Ces routes exigent une session humaine.

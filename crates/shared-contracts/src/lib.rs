@@ -32,6 +32,43 @@ use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use std::collections::BTreeMap;
 use time::OffsetDateTime;
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct DiscussionRequest {
+    pub locale: String,
+    pub expected_version: i32,
+    pub kind: String,
+    #[serde(default)]
+    pub message: String,
+    pub recipient_id: Option<Uuid>,
+    pub expected_event: Option<Uuid>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct DiscussionEvent {
+    pub id: Uuid,
+    pub item_id: Uuid,
+    pub path: String,
+    pub locale: String,
+    pub revision: i32,
+    pub author: String,
+    pub kind: String,
+    pub message: String,
+    pub recipient: Option<String>,
+    #[serde(with = "time::serde::rfc3339")]
+    pub created_at: OffsetDateTime,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Discussion {
+    pub members: Vec<(Uuid, String)>,
+    pub events: Vec<DiscussionEvent>,
+    pub assignee: Option<String>,
+    pub correction_pending: bool,
+}
 use uuid::Uuid;
 
 /// Cursor-paginated list.

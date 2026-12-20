@@ -23,12 +23,12 @@ export default defineConfig({
   reporter: [['list'], ['json', { outputFile: '../../docs/recette/playwright-results.json' }]],
   outputDir: '../../test-results',
   use: {
-    baseURL: 'http://localhost:8080',
+    baseURL: process.env.EPICCMS_TEST_URL ?? 'http://localhost:8080',
     viewport: { width: 1440, height: 900 },
     trace: 'retain-on-failure',
     screenshot: 'only-on-failure',
   },
-  webServer: [
+  webServer: process.env.EPICCMS_TEST_URL ? [] : [
     { command: 'node examples/demo-site/server.mjs', url: 'http://localhost:4000/', reuseExistingServer: true, cwd: '../..' },
     { command: 'node examples/demo-ssr/server.mjs', url: 'http://localhost:4100/', reuseExistingServer: true, cwd: '../..' },
     example('next', 4200, 'npx next start -p 4200', { EPICCMS_DELIVERY_TOKEN: token }),

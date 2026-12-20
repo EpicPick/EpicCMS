@@ -2,8 +2,55 @@
 use crate::api;
 use crate::app::{TopBar, space_slug};
 use crate::ui::{Loading, relative, state_badge, type_initials};
-use epiccms_shared_contracts::DashboardDto;
+use epiccms_shared_contracts::{DashboardDto, DiscussionEvent};
 use leptos::prelude::*;
+
+pub(crate) fn event_label(kind: &str) -> &'static str {
+    match kind {
+        "assign" => "Attribution",
+        "correction" => "Correction demandée",
+        "resolved" => "Correction terminée",
+        "transition" => "Décision",
+        "comment" => "Commentaire",
+        _ => "Événement",
+    }
+}
+
+#[component]
+fn Notifications() -> impl IntoView {
+    let slug = space_slug();
+    let refresh = RwSignal::new(0u32);
+    let notices = LocalResource::new(move || {
+        refresh.get();
+        let path = format!("spaces/{}/notifications", slug.get());
+        async move { api::get::<Vec<DiscussionEvent>>(&path).await }
+    });
+    view! {
+        {move ||{
+            let list=notices.get()?.ok()?;
+            (!list.is_empty()).then(||view!{
+                <section class="card"><div class="card-head"><h3>"Notifications"</h3></div>
+                <ul class="list">{list.into_iter().map(|e|{
+                    let url=format!("spaces/{}/notifications/{}/read",slug.get(),e.id);
+                    view!{<li class="list-item">
+                        <div class="grow"><a href=format!("/s/{}/edit/{}?locale={}",slug.get(),e.item_id,e.locale)>{format!("{} · {} · {}",e.path,e.locale,event_label(&e.kind))}</a>
+                            <div class="small muted">{format!("{} · {}",e.author,relative(&e.created_at))}</div>
+                        </div>
+                        <button class="btn btn-sm" on:click=move |_|{
+                            let url=url.clone();
+                            leptos::task::spawn_local(async move{
+                                match api::post::<_,serde_json::Value>(&url,&()).await{
+                                    Ok(_)=>{refresh.try_update(|n|*n+=1);},
+                                    Err(e)=>crate::state::state().error(e.message()),
+                                }
+                            });
+                        }>"Marquer comme lu"</button>
+                    </li>}
+                }).collect_view()}</ul></section>
+            })
+        }}
+    }
+}
 
 #[component]
 pub fn Dashboard() -> impl IntoView {
@@ -33,6 +80,7 @@ pub fn Dashboard() -> impl IntoView {
         </TopBar>
         <div class="page"><div class="page-narrow stack-6">
             <div class="page-head"><div><h1>"Bonjour " {user}</h1><p class="desc">"Voici l'état de l'espace aujourd'hui."</p></div></div>
+            <Notifications/>
             <Suspense fallback=|| view! { <Loading/> }>
             {move || data.get().map(|r| match r {
                 Err(e) => view! { <div class="banner banner-error">{e.message()}</div> }.into_any(),

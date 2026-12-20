@@ -51,6 +51,15 @@ pub fn router(state: ApiState) -> Router {
         .route("/project-templates", get(project_templates))
         .route("/project-templates/{key}/create", post(start_project))
         .route("/spaces/{space}", get(get_space).patch(update_space))
+        .route("/spaces/{space}/notifications", get(notifications))
+        .route(
+            "/spaces/{space}/notifications/{id}/read",
+            post(read_notification),
+        )
+        .route(
+            "/spaces/{space}/contents/{id}/discussion",
+            get(discussion).post(post_discussion),
+        )
         .route(
             "/spaces/{space}/templates",
             get(list_templates).post(create_template),
@@ -1019,6 +1028,47 @@ async fn assistant_seo(
         .await
         .map_err(|e| precondition(e, im.is_some()))?;
     Ok(Json(res))
+}
+
+async fn notifications(
+    State(s): State<ApiState>,
+    auth: Auth,
+    Path(space): Path<String>,
+) -> R<Json<Vec<DiscussionEvent>>> {
+    let access = s.app.access(&auth.actor, &space).await?;
+    Ok(Json(
+        appl::discussion::inbox(&s.app, &auth.actor, &access).await?,
+    ))
+}
+async fn read_notification(
+    State(s): State<ApiState>,
+    auth: Auth,
+    Path((space, id)): Path<(String, Uuid)>,
+) -> R<Response> {
+    let access = s.app.access(&auth.actor, &space).await?;
+    appl::discussion::read(&s.app, &auth.actor, &access, id).await?;
+    Ok(no_content())
+}
+async fn discussion(
+    State(s): State<ApiState>,
+    auth: Auth,
+    Path((space, id)): Path<(String, Uuid)>,
+    Query(q): Query<LocaleQuery>,
+) -> R<Json<Discussion>> {
+    let access = s.app.access(&auth.actor, &space).await?;
+    Ok(Json(
+        appl::discussion::get(&s.app, &auth.actor, &access, id, q.locale.as_deref()).await?,
+    ))
+}
+async fn post_discussion(
+    State(s): State<ApiState>,
+    auth: Auth,
+    Path((space, id)): Path<(String, Uuid)>,
+    Json(req): Json<DiscussionRequest>,
+) -> R<Response> {
+    let access = s.app.access(&auth.actor, &space).await?;
+    appl::discussion::post(&s.app, &auth.actor, &access, id, req).await?;
+    Ok(no_content())
 }
 
 async fn get_workflow(

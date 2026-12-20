@@ -145,6 +145,16 @@ pub async fn transition(
         contents::validate_publication(app, &mut tx, access.id(), rev.content).await?;
     }
     repo::set_workflow_state(&mut *tx, access.id(), id, &locale, &req.to).await?;
+    crate::discussion::record(
+        &mut tx,
+        actor,
+        access.id(),
+        &loc,
+        "transition",
+        &format!("{} → {}", req.from, req.to),
+        None,
+    )
+    .await?;
     audit::record(&mut *tx,actor,Some(access.id()),"workflow.transitioned",Some(("content",id)),json!({"locale":locale,"revision":loc.version,"from":req.from,"to":req.to,"workflowVersion":flow.version})).await?;
     tx.commit().await?;
     contents::get(app, access, id, Some(&locale)).await

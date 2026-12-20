@@ -16,6 +16,7 @@ pub mod auth;
 pub mod cache;
 pub mod contents;
 pub mod delivery;
+pub mod discussion;
 pub mod editorial;
 pub mod error;
 pub mod exchange;

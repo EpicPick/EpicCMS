@@ -132,6 +132,11 @@ async fn roles_revision_locale_and_legacy_guards(pool: sqlx::PgPool) {
     publisher
         .ok(Method::POST, &next, transition("review", "ready"))
         .await;
+    let history = admin.json(&format!("{base}/discussion")).await;
+    assert_eq!(history["events"].as_array().unwrap().len(), 4);
+    assert_eq!(history["events"][0]["kind"], "transition");
+    assert_eq!(history["events"][0]["message"], "review → ready");
+    assert_eq!(history["events"][0]["revision"], 2);
     assert_eq!(
         admin.post(&publish, json!({"revision":1})).await.status(),
         StatusCode::CONFLICT
