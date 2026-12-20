@@ -12,9 +12,9 @@ pub mod tools;
 use base64::Engine;
 use epiccms_application::actor::Actor;
 use epiccms_application::{
-    App, AppError, approvals, assets, auth, contents, exchange, preview, schemas, spaces,
+    App, AppError, approvals, assets, contents, exchange, preview, schemas, spaces,
 };
-use epiccms_domain::auth::{Scope, TokenKind};
+use epiccms_domain::auth::Scope;
 use epiccms_domain::ops::{NewBlock, Operation};
 use epiccms_shared_contracts::*;
 use rmcp::model::{
@@ -70,11 +70,11 @@ impl EpicMcp {
             .get("x-request-id")
             .and_then(|v| v.to_str().ok())
             .map(str::to_string);
-        Ok(
-            auth::authenticate_token(&self.app, token, &[TokenKind::Mcp])
-                .await?
-                .with_request_id(rid),
-        )
+        let actor = match parts.extensions.get::<Actor>() {
+            Some(actor) if actor.is_agent() => actor.clone(),
+            _ => epiccms_application::federation::authenticate_mcp(&self.app, token).await?,
+        };
+        Ok(actor.with_request_id(rid))
     }
 }
 

@@ -30,7 +30,8 @@ thiserror.workspace = true
 tracing.workspace = true
 tokio.workspace = true
 bytes.workspace = true
-reqwest.workspace = true
+reqwest = {workspace=true, features=["form"]}
+jsonwebtoken = {version="12", default-features=false, features=["aws_lc_rs"]}
 metrics.workspace = true
 argon2 = "0.6"
 infer = "0.22"

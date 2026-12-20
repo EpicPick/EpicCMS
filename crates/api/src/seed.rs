@@ -496,6 +496,7 @@ pub async fn seed_demo(app: &App, output: &str) -> anyhow::Result<()> {
         &admin_actor,
         "atelier",
         CreateTokenRequest {
+            oauth: None,
             kind: "delivery".into(),
             name: "Site démo".into(),
             scopes: vec![],
@@ -509,6 +510,7 @@ pub async fn seed_demo(app: &App, output: &str) -> anyhow::Result<()> {
         &admin_actor,
         "studio",
         CreateTokenRequest {
+            oauth: None,
             kind: "delivery".into(),
             name: "Site SSR".into(),
             scopes: vec![],
@@ -522,6 +524,7 @@ pub async fn seed_demo(app: &App, output: &str) -> anyhow::Result<()> {
         &admin_actor,
         "atelier",
         CreateTokenRequest {
+            oauth: None,
             kind: "mcp".into(),
             name: "Agent rédactionnel".into(),
             scopes: [

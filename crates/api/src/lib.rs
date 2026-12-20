@@ -14,7 +14,6 @@ use axum::{Json, Router};
 use config::Config;
 use epiccms_application::cache::Cache;
 use epiccms_application::{App, AppConfig, AppError};
-use epiccms_domain::auth::TokenKind;
 use epiccms_management::ApiState;
 use governor::{DefaultKeyedRateLimiter, Quota};
 use metrics_exporter_prometheus::PrometheusHandle;
@@ -45,6 +44,15 @@ pub async fn build_app(cfg: &Config) -> anyhow::Result<App> {
         None => Cache::disabled(),
     };
     let mut app = App::new(db, storage, cache, cfg.app_config());
+    if let Some(path) = std::env::var_os("EPICCMS_FEDERATION_FILE") {
+        if !cfg.cookie_secure {
+            anyhow::bail!("Federation requires secure cookies")
+        }
+        app.federation = Arc::new(epiccms_application::federation::Federation::parse(
+            &std::fs::read(path)?,
+            &cfg.public_url,
+        )?);
+    }
     if let Some(browser) = &cfg.review_browser {
         app = app.with_review_browser(browser.as_str());
         app.review_no_sandbox = cfg.review_no_sandbox;
@@ -213,6 +221,10 @@ pub fn router(app: App, cfg: Arc<Config>, metrics: Option<PrometheusHandle>) -> 
 
     let mut r = Router::new()
         .route("/health/live", get(live))
+        .route(
+            "/.well-known/oauth-protected-resource/mcp",
+            get(mcp_metadata),
+        )
         .route("/health/ready", get(ready))
         .route("/metrics", get(metrics_endpoint))
         .route("/assistant-review", get(review_page))
@@ -284,6 +296,14 @@ async fn review_job(State(s): State<HttpState>, headers: axum::http::HeaderMap) 
         Ok(job) => ([(header::CACHE_CONTROL, "no-store")], Json(job)).into_response(),
         Err(_) => StatusCode::NOT_FOUND.into_response(),
     }
+}
+
+async fn mcp_metadata(State(s): State<HttpState>) -> Response {
+    let Some(o) = &s.app.federation.oauth else {
+        return StatusCode::NOT_FOUND.into_response();
+    };
+    Json(json!({"resource":s.app.url("/mcp"),"authorization_servers":[o.issuer],"bearer_methods_supported":["header"],
+        "scopes_supported":epiccms_domain::auth::Scope::ALL.into_iter().filter(|s|*s!=epiccms_domain::auth::Scope::MembersWrite).collect::<Vec<_>>()})).into_response()
 }
 
 async fn live() -> Json<serde_json::Value> {
@@ -382,14 +402,14 @@ fn problem(status: StatusCode, code: &str, detail: &str) -> Response {
 }
 
 /// Rate limits, MCP authentication pre-check and security headers.
-async fn guard(State(s): State<HttpState>, req: Request, next: Next) -> Response {
+async fn guard(State(s): State<HttpState>, mut req: Request, next: Next) -> Response {
     let path = req.uri().path().to_string();
     let key = rate_key(&req);
     let limited = if path.starts_with("/delivery/") || path.starts_with("/preview/") {
         s.limits.delivery.check_key(&key).is_err()
     } else if path.starts_with("/mcp") {
         s.limits.mcp.check_key(&key).is_err()
-    } else if path == "/api/v1/auth/login" {
+    } else if path == "/api/v1/auth/login" || path.starts_with("/api/v1/auth/oidc/") {
         s.limits
             .login
             .check_key(&format!("login:{}", client_ip(&req)))
@@ -416,21 +436,31 @@ async fn guard(State(s): State<HttpState>, req: Request, next: Next) -> Response
             .and_then(|v| v.to_str().ok())
             .and_then(|v| v.strip_prefix("Bearer "))
             .map(str::to_string);
-        let ok = match token {
-            Some(t) => epiccms_application::auth::authenticate_token(&s.app, &t, &[TokenKind::Mcp])
+        let principal = match token {
+            Some(t) => epiccms_application::federation::authenticate_mcp(&s.app, &t)
                 .await
-                .is_ok(),
-            None => false,
+                .ok(),
+            None => None,
         };
-        if !ok {
+        if let Some(actor) = principal {
+            req.extensions_mut().insert(actor);
+        } else {
             let mut res = problem(
                 StatusCode::UNAUTHORIZED,
                 "unauthorized",
-                "a valid MCP token is required (Authorization: Bearer ecms_mcp_...)",
+                "a valid MCP bearer token is required",
             );
             res.headers_mut().insert(
                 header::WWW_AUTHENTICATE,
-                HeaderValue::from_static("Bearer realm=\"epiccms-mcp\""),
+                if s.app.federation.oauth.is_some() {
+                    HeaderValue::from_str(&format!(
+                        "Bearer resource_metadata=\"{}\"",
+                        s.app.url("/.well-known/oauth-protected-resource/mcp")
+                    ))
+                    .expect("validated origin")
+                } else {
+                    HeaderValue::from_static("Bearer realm=\"epiccms-mcp\"")
+                },
             );
             return res;
         }

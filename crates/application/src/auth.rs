@@ -71,6 +71,16 @@ pub async fn login(
         .await?;
         return Err(invalid());
     }
+    issue_session(app, user, user_agent, ip, "password").await
+}
+
+pub(crate) async fn issue_session(
+    app: &App,
+    user: identity::UserRow,
+    user_agent: Option<&str>,
+    ip: Option<&str>,
+    method: &str,
+) -> AppResult<LoginOutcome> {
     let token = security::random_secret();
     let csrf = security::random_secret();
     let expires_at = OffsetDateTime::now_utc() + Duration::hours(app.config.session_ttl_hours);
@@ -93,7 +103,7 @@ pub async fn login(
         None,
         "auth.login",
         Some(("user", user.id)),
-        json!({}),
+        json!({"method":method}),
     )
     .await?;
     tx.commit().await?;
@@ -162,7 +172,7 @@ pub async fn authenticate_token(app: &App, raw: &str, allowed: &[TokenKind]) -> 
     if row.kind != kind.as_str() {
         return Err(reject());
     }
-    identity::touch_credential(&app.db, row.id).await?;
+    identity::touch_credential(&app.db, row.space_id, row.id).await?;
     let scopes = match kind {
         TokenKind::Delivery => [Scope::ContentRead, Scope::AssetsRead]
             .into_iter()

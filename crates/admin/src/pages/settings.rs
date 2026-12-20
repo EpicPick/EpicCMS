@@ -236,7 +236,7 @@ pub fn Tokens(kind_filter: Option<&'static str>) -> impl IntoView {
             </Suspense>
         </section>
         {move || show_new.get().then(|| view! { <NewTokenDialog default_kind=kind_filter.unwrap_or("delivery") on_close=Callback::new(move |_| show_new.set(false))
-            on_created=Callback::new(move |c: CreatedToken| { show_new.set(false); secret.set(Some(c)); reload.update(|n| *n += 1); })/> })}
+            on_created=Callback::new(move |c: CreatedToken| { show_new.set(false); secret.set((!c.secret.is_empty()).then_some(c)); reload.update(|n| *n += 1); })/> })}
     }
 }
 
@@ -249,6 +249,10 @@ fn NewTokenDialog(
     let slug = space_slug();
     let space = current_space();
     let kind = RwSignal::new(default_kind.to_string());
+    let providers = LocalResource::new(|| api::get::<serde_json::Value>("auth/providers"));
+    let oauth = RwSignal::new(false);
+    let client = RwSignal::new(String::new());
+    let subject = RwSignal::new(String::new());
     let name = RwSignal::new(String::new());
     let scopes = RwSignal::new(vec![
         "content:read".to_string(),
@@ -265,6 +269,10 @@ fn NewTokenDialog(
     let submit = move |ev: leptos::ev::SubmitEvent| {
         ev.prevent_default();
         let req = CreateTokenRequest {
+            oauth: (kind.get_untracked() == "mcp" && oauth.get_untracked()).then(|| OAuthBinding {
+                client_id: client.get_untracked(),
+                subject: subject.get_untracked(),
+            }),
             kind: kind.get_untracked(),
             name: name.get_untracked(),
             scopes: if kind.get_untracked() == "delivery" {
@@ -292,6 +300,14 @@ fn NewTokenDialog(
                             <button type="button" aria-pressed=move || (kind.get() == k).to_string() on:click=move |_| kind.set(k.to_string())>{l}</button>
                         }).collect::<Vec<_>>()}</div></div>
                     <div class="field"><label class="label" for="tok-name">"Nom"</label><input id="tok-name" class="input" required prop:value=move || name.get() on:input=move |ev| name.set(event_target_value(&ev))/></div>
+                    {move ||(kind.get()=="mcp" && providers.get().and_then(Result::ok).is_some_and(|p|p["mcpOAuth"]==true)).then(||view!{
+                        <label class="check"><input type="checkbox" prop:checked=move ||oauth.get() on:change=move |ev|oauth.set(event_target_checked(&ev))/>"Autoriser un client OAuth 2.1"</label>
+                        {move ||oauth.get().then(||view!{
+                            <label class="field">"Client ID"<input class="input" required maxlength="255" prop:value=move ||client.get() on:input=move |ev|client.set(event_target_value(&ev))/></label>
+                            <label class="field">"Sujet (sub)"<input class="input" required maxlength="255" prop:value=move ||subject.get() on:input=move |ev|subject.set(event_target_value(&ev))/></label>
+                            <p class="help">"Le fournisseur délivre le jeton. Cette autorisation fixe les droits maximums dans cet espace."</p>
+                        })}
+                    })}
                     {move || (kind.get() != "delivery").then(|| { let mine = mine.clone(); view! {
                         <div class="field"><span class="label">"Scopes (limités aux vôtres)"</span>
                             <div class="form-grid" style="gap:4px">

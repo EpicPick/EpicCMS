@@ -224,20 +224,25 @@ pub async fn find_active_credential<'e>(
 ) -> Result<Option<CredentialRow>, sqlx::Error> {
     sqlx::query_as(crate::sql!(
         "SELECT {CRED_COLS} FROM api_credentials
-         WHERE token_hash = $1 AND revoked_at IS NULL AND (expires_at IS NULL OR expires_at > now())"
+         WHERE token_hash = $1 AND oauth_issuer IS NULL AND revoked_at IS NULL AND (expires_at IS NULL OR expires_at > now())"
     ))
     .bind(token_hash)
     .fetch_optional(db)
     .await
 }
 
-pub async fn touch_credential<'e>(db: impl PgExecutor<'e>, id: Uuid) -> Result<(), sqlx::Error> {
+pub async fn touch_credential<'e>(
+    db: impl PgExecutor<'e>,
+    space: Uuid,
+    id: Uuid,
+) -> Result<(), sqlx::Error> {
     // Only write when stale to avoid a write per request.
     sqlx::query(
         "UPDATE api_credentials SET last_used_at = now()
-         WHERE id = $1 AND (last_used_at IS NULL OR last_used_at < now() - interval '1 minute')",
+         WHERE id = $1 AND space_id=$2 AND (last_used_at IS NULL OR last_used_at < now() - interval '1 minute')",
     )
     .bind(id)
+    .bind(space)
     .execute(db)
     .await
     .map(|_| ())

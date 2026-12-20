@@ -133,6 +133,7 @@ fn Home() -> impl IntoView {
 #[component]
 fn Login() -> impl IntoView {
     let st = state();
+    let providers = LocalResource::new(|| api::get::<serde_json::Value>("auth/providers"));
     let email = RwSignal::new(String::new());
     let password = RwSignal::new(String::new());
     let error = RwSignal::new(None::<String>);
@@ -187,6 +188,9 @@ fn Login() -> impl IntoView {
             <div class="auth-form">
                 <form on:submit=submit>
                     <h2 style="margin-bottom:6px">"Connexion"</h2>
+                    {move ||providers.get().and_then(Result::ok).filter(|p|p["oidc"]==true).map(|_|view!{
+                        <a class="btn" rel="external" href="/api/v1/auth/oidc/start">"Connexion avec mon organisation"</a>
+                    })}
                     <p class="muted" style="margin-bottom:24px">"Accédez à vos espaces de contenu."</p>
                     {move || error.get().map(|e| view! { <div class="banner banner-error" role="alert" style="margin-bottom:16px">{e}</div> })}
                     <div class="field"><label class="label" for="email">"E-mail"</label>

@@ -20,6 +20,7 @@ pub mod discussion;
 pub mod editorial;
 pub mod error;
 pub mod exchange;
+pub mod federation;
 pub mod folders;
 pub mod idempotency;
 pub mod kits;
@@ -80,6 +81,7 @@ impl AppConfig {
 /// Shared application state (cheap to clone).
 #[derive(Clone)]
 pub struct App {
+    pub federation: Arc<federation::Federation>,
     pub db: PgPool,
     pub storage: Storage,
     pub cache: cache::Cache,
@@ -100,6 +102,7 @@ pub struct App {
 impl App {
     pub fn new(db: PgPool, storage: Storage, cache: cache::Cache, config: AppConfig) -> Self {
         Self {
+            federation: Arc::default(),
             db,
             storage,
             cache,

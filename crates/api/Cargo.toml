@@ -44,6 +44,7 @@ metrics-exporter-prometheus = { version = "0.19", default-features = false }
 rmcp = { version = "3.16", default-features = false, features = ["server", "transport-streamable-http-server"] }
 
 [dev-dependencies]
+aws-lc-rs = "1.20"
 zip = { version = "9", default-features = false, features = ["deflate"] }
 reqwest = { workspace = true, features = ["cookies"] }
 rmcp = { version = "3.16", default-features = false, features = ["client", "transport-streamable-http-client-reqwest", "reqwest"] }

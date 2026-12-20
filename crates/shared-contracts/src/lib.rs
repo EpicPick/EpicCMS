@@ -328,12 +328,21 @@ pub struct TokenDto {
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct CreateTokenRequest {
+    #[serde(default)]
+    pub oauth: Option<OAuthBinding>,
     pub kind: String,
     pub name: String,
     #[serde(default)]
     pub scopes: Vec<String>,
     #[serde(default)]
     pub expires_in_days: Option<i64>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct OAuthBinding {
+    pub client_id: String,
+    pub subject: String,
 }
 
 /// The secret is shown once and never stored in clear.

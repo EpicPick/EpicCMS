@@ -598,7 +598,11 @@ pub async fn create_token(
         None => Some(OffsetDateTime::now_utc() + Duration::days(90)),
     };
     let secret = security::new_token(kind.prefix());
-    let prefix: String = secret.chars().take(kind.prefix().len() + 6).collect();
+    let prefix: String = if req.oauth.is_some() {
+        "OAuth 2.1".into()
+    } else {
+        secret.chars().take(kind.prefix().len() + 6).collect()
+    };
     let scope_strings: Vec<String> = scopes.iter().map(|s| s.as_str().to_string()).collect();
     let mut tx = app.db.begin().await?;
     let row = identity::insert_credential(
@@ -614,19 +618,46 @@ pub async fn create_token(
         expires_at,
     )
     .await?;
+    if let Some(binding) = &req.oauth {
+        let provider = app
+            .federation
+            .oauth
+            .as_ref()
+            .ok_or_else(|| AppError::bad("OAuth MCP is disabled"))?;
+        if kind != TokenKind::Mcp
+            || [&binding.client_id, &binding.subject]
+                .iter()
+                .any(|v| v.trim().is_empty() || v.len() > 255)
+        {
+            return Err(AppError::invalid(
+                "/oauth",
+                "invalid_binding",
+                "MCP, client ID and subject required",
+            ));
+        }
+        sqlx::query("UPDATE api_credentials SET oauth_issuer=$3,oauth_client=$4,oauth_subject=$5 WHERE space_id=$1 AND id=$2")
+            .bind(access.id()).bind(row.id).bind(&provider.issuer).bind(&binding.client_id).bind(&binding.subject)
+            .execute(&mut *tx).await.map_err(|e|if epiccms_persistence::is_unique_violation(&e){
+                AppError::conflict("Révoquez d’abord l’autorisation existante.")
+            }else{e.into()})?;
+    }
     audit::record(
         &mut *tx,
         actor,
         Some(access.id()),
         "token.created",
         Some(("token", row.id)),
-        json!({"kind": kind.as_str(), "scopes": scope_strings}),
+        json!({"kind": kind.as_str(), "scopes": scope_strings,"oauth":req.oauth}),
     )
     .await?;
     tx.commit().await?;
     Ok(CreatedToken {
         token: mappers::token(row),
-        secret,
+        secret: if req.oauth.is_some() {
+            String::new()
+        } else {
+            secret
+        },
     })
 }
 

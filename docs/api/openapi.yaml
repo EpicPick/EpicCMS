@@ -162,6 +162,32 @@ paths:
       summary: "GET /openapi.yaml"
       x-required-scope: "public"
       responses: {"200": {description: OK}, "4XX": {$ref: "#/components/responses/Problem"}}
+  /api/v1/auth/providers:
+    get:
+      summary: Enabled identity providers
+      x-required-scope: public
+      responses: {"200": {description: OIDC and MCP OAuth availability}}
+  /api/v1/auth/oidc/start:
+    get:
+      summary: Initiate OIDC code flow with PKCE
+      x-required-scope: public
+      responses: {"303": {description: Redirect to identity provider}, "404": {description: Disabled}}
+  /api/v1/auth/oidc/callback:
+    post:
+      summary: OIDC form_post response
+      x-required-scope: public
+      requestBody:
+        content:
+          application/x-www-form-urlencoded:
+            schema:
+              type: object
+              required: [code, state]
+              properties: {code: {type: string}, state: {type: string}}
+      responses: {"303": {description: New session}, "401": {description: Invalid login}}
+  /.well-known/oauth-protected-resource/mcp:
+    get:
+      summary: MCP protected resource metadata (RFC 9728)
+      responses: {"200": {description: Resource and authorization server}, "404": {description: Disabled}}
   /api/v1/auth/login:
     post:
       summary: "POST /auth/login"
@@ -300,8 +326,25 @@ paths:
       x-required-scope: "settings:write"
       parameters:
         - {name: space, in: path, required: true, schema: {type: string}}
-      requestBody: {content: {application/json: {schema: {type: object}}}}
-      responses: {"200": {description: OK}, "4XX": {$ref: "#/components/responses/Problem"}}
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [kind, name]
+              properties:
+                kind: {type: string, enum: [delivery, management, mcp]}
+                name: {type: string}
+                scopes: {type: array, items: {type: string}}
+                expiresInDays: {type: integer, minimum: 1, maximum: 3650}
+                oauth:
+                  type: object
+                  description: Optional MCP grant bound to the configured authorization server
+                  required: [clientId, subject]
+                  properties:
+                    clientId: {type: string}
+                    subject: {type: string}
+      responses: {"201": {description: Credential created. Empty secret for delegated MCP grants.}, "4XX": {$ref: "#/components/responses/Problem"}}
   /api/v1/spaces/{space}/tokens/{id}:
     delete:
       summary: "DELETE /spaces/{space}/tokens/{id}"

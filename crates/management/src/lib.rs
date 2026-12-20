@@ -43,6 +43,9 @@ pub fn router(state: ApiState) -> Router {
     Router::new()
         .route("/openapi.yaml", get(openapi))
         .route("/auth/login", post(login))
+        .route("/auth/providers", get(providers))
+        .route("/auth/oidc/start", get(oidc_start))
+        .route("/auth/oidc/callback", post(oidc_callback))
         .route("/auth/logout", post(logout))
         .route("/auth/session", get(session))
         .route("/auth/password", post(change_password))
@@ -270,6 +273,60 @@ fn session_cookie(value: &str, max_age: i64, secure: bool) -> HeaderValue {
         "{SESSION_COOKIE}={value}; Path=/; HttpOnly; SameSite=Strict; Max-Age={max_age}{secure}"
     ))
     .expect("valid cookie")
+}
+
+async fn providers(State(s): State<ApiState>) -> Json<serde_json::Value> {
+    Json(
+        serde_json::json!({"oidc":s.app.federation.oidc.is_some(),"mcpOAuth":s.app.federation.oauth.is_some()}),
+    )
+}
+
+async fn oidc_start(State(s): State<ApiState>) -> R<Response> {
+    let (url, browser) = appl::federation::start(&s.app).await?;
+    let mut res = axum::response::Redirect::to(&url).into_response();
+    res.headers_mut()
+        .insert(header::CACHE_CONTROL, HeaderValue::from_static("no-store"));
+    res.headers_mut().insert(
+        header::SET_COOKIE,
+        HeaderValue::from_str(&format!(
+            "__Host-epiccms_oidc={browser}; Path=/; Max-Age=300; HttpOnly; Secure; SameSite=None"
+        ))
+        .expect("base64url cookie"),
+    );
+    Ok(res)
+}
+
+#[derive(Deserialize)]
+struct CallbackForm {
+    code: String,
+    state: String,
+}
+
+async fn oidc_callback(
+    State(s): State<ApiState>,
+    headers: HeaderMap,
+    axum::Form(form): axum::Form<CallbackForm>,
+) -> R<Response> {
+    let browser = extract::cookie(&headers, "__Host-epiccms_oidc").unwrap_or_default();
+    let out = appl::federation::finish(&s.app, &browser, &form.state, &form.code).await?;
+    let mut response = axum::response::Redirect::to("/").into_response();
+    let headers = response.headers_mut();
+    headers.insert(header::CACHE_CONTROL, HeaderValue::from_static("no-store"));
+    headers.append(
+        header::SET_COOKIE,
+        session_cookie(
+            &out.session_token,
+            (out.expires_at - time::OffsetDateTime::now_utc()).whole_seconds(),
+            true,
+        ),
+    );
+    headers.append(
+        header::SET_COOKIE,
+        HeaderValue::from_static(
+            "__Host-epiccms_oidc=; Path=/; Max-Age=0; HttpOnly; Secure; SameSite=None",
+        ),
+    );
+    Ok(response)
 }
 
 async fn login(
