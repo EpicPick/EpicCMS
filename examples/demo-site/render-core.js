@@ -279,9 +279,16 @@ const STYLES = [
   ['hideOn', 'hide', ['mobile', 'desktop']],
 ];
 /** Classes of a block's `style`: only the known choices (see blocks.css). */
-export const styleClasses = (style) => STYLES
-  .filter(([key, , allowed]) => allowed.includes(style?.[key]))
-  .map(([key, name]) => `s-${name}-${style[key]}`);
+const SCREEN = [...STYLES.slice(1, 5),
+  ['textSize', 'text', ['small', 'medium', 'large']],
+  ['visibility', 'visibility', ['visible', 'hidden']]];
+export const styleClasses = (style) => {
+  const classes = (obj, choices, prefix = '') => choices
+    .filter(([key, , allowed]) => allowed.includes(obj?.[key]))
+    .map(([key, name]) => `s-${prefix}${name}-${obj[key]}`);
+  return [...classes(style, STYLES), ...classes(style?.desktop, SCREEN, 'd-'),
+    ...classes(style?.tablet, SCREEN, 't-'), ...classes(style?.mobile, SCREEN, 'm-')];
+};
 
 /** Renders a list of blocks. `ctx` is passed to the renderers (tabs group, table of contents). */
 export function blocks(list = [], refs = {}, ctx = {}) {

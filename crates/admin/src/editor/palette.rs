@@ -153,7 +153,7 @@ fn Palette(model: Model) -> impl IntoView {
                     <span class="col grow" style="gap:0;min-width:0"><strong class="truncate">{s.name.clone()}</strong>
                         <span class="xs muted truncate">{describe(&model, &s)}</span></span>
                 </button>
-                {can_write.then(|| view! { <super::saved::DeleteSaved model entry/> })}
+                {(can_write && model.can("content:destructive")).then(|| view! { <super::saved::DeleteSaved model entry/> })}
             </div>
         }
     };

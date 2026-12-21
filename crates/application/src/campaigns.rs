@@ -599,6 +599,7 @@ async fn apply(
     }
     // the end never depends on the account that planned it
     let access = SpaceAccess {
+        custom_role: None,
         space: app.cached_space(&c.space_id.to_string()).await?,
         role: None,
         scopes: [Scope::ContentRead, Scope::ContentPublish]

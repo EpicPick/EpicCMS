@@ -121,8 +121,49 @@
 .s-width-narrow { max-width: 720px !important; margin-inline: auto !important; }
 .s-width-wide { max-width: 1400px !important; margin-inline: auto !important; }
 .s-width-full { max-width: none !important; margin-inline: 0 !important; border-radius: 0 !important; }
-@media (max-width: 700px) { .s-hide-mobile { display: none !important; } }
-@media (min-width: 701px) { .s-hide-desktop { display: none !important; } }
+/* Device rules override the shared choices only inside their own range. */
+@media (width <= 700px) {
+  .s-hide-mobile:not(.s-m-visibility-visible), .s-m-visibility-hidden { display: none !important; }
+  .s-m-pt-none { padding-top: 0 !important; } .s-m-pt-small { padding-top: 16px !important; }
+  .s-m-pt-large { padding-top: 72px !important; } .s-m-pt-huge { padding-top: 128px !important; }
+  .s-m-pb-none { padding-bottom: 0 !important; } .s-m-pb-small { padding-bottom: 16px !important; }
+  .s-m-pb-large { padding-bottom: 72px !important; } .s-m-pb-huge { padding-bottom: 128px !important; }
+  .s-m-align-left { text-align: left !important; } .s-m-align-center { text-align: center !important; } .s-m-align-right { text-align: right !important; }
+  .s-m-width-narrow { max-width: 720px !important; margin-inline: auto !important; }
+  .s-m-width-wide { max-width: 1400px !important; margin-inline: auto !important; }
+  .s-m-width-full { max-width: none !important; margin-inline: 0 !important; border-radius: 0 !important; }
+  .s-m-text-small :is(p,li) { font-size: 14px !important; } .s-m-text-small :is(h1,h2,h3) { font-size: 24px !important; }
+  .s-m-text-medium :is(p,li) { font-size: 16px !important; } .s-m-text-medium :is(h1,h2,h3) { font-size: 32px !important; }
+  .s-m-text-large :is(p,li) { font-size: 20px !important; } .s-m-text-large :is(h1,h2,h3) { font-size: 44px !important; }
+}
+@media (700px < width <= 1024px) {
+  .s-hide-desktop:not(.s-t-visibility-visible), .s-t-visibility-hidden { display: none !important; }
+  .s-t-pt-none { padding-top: 0 !important; } .s-t-pt-small { padding-top: 16px !important; }
+  .s-t-pt-large { padding-top: 72px !important; } .s-t-pt-huge { padding-top: 128px !important; }
+  .s-t-pb-none { padding-bottom: 0 !important; } .s-t-pb-small { padding-bottom: 16px !important; }
+  .s-t-pb-large { padding-bottom: 72px !important; } .s-t-pb-huge { padding-bottom: 128px !important; }
+  .s-t-align-left { text-align: left !important; } .s-t-align-center { text-align: center !important; } .s-t-align-right { text-align: right !important; }
+  .s-t-width-narrow { max-width: 720px !important; margin-inline: auto !important; }
+  .s-t-width-wide { max-width: 1400px !important; margin-inline: auto !important; }
+  .s-t-width-full { max-width: none !important; margin-inline: 0 !important; border-radius: 0 !important; }
+  .s-t-text-small :is(p,li) { font-size: 14px !important; } .s-t-text-small :is(h1,h2,h3) { font-size: 24px !important; }
+  .s-t-text-medium :is(p,li) { font-size: 16px !important; } .s-t-text-medium :is(h1,h2,h3) { font-size: 32px !important; }
+  .s-t-text-large :is(p,li) { font-size: 20px !important; } .s-t-text-large :is(h1,h2,h3) { font-size: 44px !important; }
+}
+@media (width > 1024px) {
+  .s-hide-desktop:not(.s-d-visibility-visible), .s-d-visibility-hidden { display: none !important; }
+  .s-d-pt-none { padding-top: 0 !important; } .s-d-pt-small { padding-top: 16px !important; }
+  .s-d-pt-large { padding-top: 72px !important; } .s-d-pt-huge { padding-top: 128px !important; }
+  .s-d-pb-none { padding-bottom: 0 !important; } .s-d-pb-small { padding-bottom: 16px !important; }
+  .s-d-pb-large { padding-bottom: 72px !important; } .s-d-pb-huge { padding-bottom: 128px !important; }
+  .s-d-align-left { text-align: left !important; } .s-d-align-center { text-align: center !important; } .s-d-align-right { text-align: right !important; }
+  .s-d-width-narrow { max-width: 720px !important; margin-inline: auto !important; }
+  .s-d-width-wide { max-width: 1400px !important; margin-inline: auto !important; }
+  .s-d-width-full { max-width: none !important; margin-inline: 0 !important; border-radius: 0 !important; }
+  .s-d-text-small :is(p,li) { font-size: 14px !important; } .s-d-text-small :is(h1,h2,h3) { font-size: 24px !important; }
+  .s-d-text-medium :is(p,li) { font-size: 16px !important; } .s-d-text-medium :is(h1,h2,h3) { font-size: 32px !important; }
+  .s-d-text-large :is(p,li) { font-size: 20px !important; } .s-d-text-large :is(h1,h2,h3) { font-size: 44px !important; }
+}
 /* forms */
 .form-block form { display: grid; gap: 16px; max-width: 640px; font-family: system-ui, sans-serif; }
 .form-field { display: grid; gap: 6px; font-weight: 600; font-size: 15px; }

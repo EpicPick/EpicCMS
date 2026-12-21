@@ -364,6 +364,7 @@ async fn authenticate(
         .map_err(|_| reject())?;
     epiccms_persistence::select_space(space.id);
     let access = SpaceAccess {
+        custom_role: None,
         space,
         role: None,
         scopes: [Scope::ContentRead, Scope::PreviewRead]

@@ -69,11 +69,19 @@ fn ContentEditor(space_slug: String, id: String) -> impl IntoView {
     let model = Model::new(space.clone(), id, locale, campaign);
     let load_error = RwSignal::new(None::<api::ApiError>);
     let loaded = RwSignal::new(false);
+    let initial_block = query
+        .with_untracked(|q| q.get("block"))
+        .and_then(|s| s.parse::<Uuid>().ok());
     let reload = move || {
         loaded.set(false);
         spawn_local(async move {
             match model.load().await {
-                Ok(()) => load_error.set(None),
+                Ok(()) => {
+                    if let Some(id) = initial_block.filter(|id| model.block(*id).is_some()) {
+                        model.select(Some(id), false);
+                    }
+                    load_error.set(None)
+                }
                 Err(e) => load_error.set(Some(e)),
             }
             loaded.set(true);
@@ -100,7 +108,7 @@ fn ContentEditor(space_slug: String, id: String) -> impl IntoView {
         reload();
     };
     let mode = RwSignal::new("visual".to_string());
-    let viewport = RwSignal::new("desktop".to_string());
+    let viewport = model.viewport;
     let inspector_open = RwSignal::new(true);
     let left_w = RwSignal::new(300.0f64);
     let right_w = RwSignal::new(360.0f64);
@@ -253,6 +261,7 @@ fn ContentEditor(space_slug: String, id: String) -> impl IntoView {
         <div class="editor" data-testid="editor">
             <div class="editor-bar">
                 <a class="btn btn-ghost btn-icon" href=back_href aria-label="Retour aux contenus"><Icon name="back" class="nav-icon"/></a>
+                <crate::search::Search editor=true/>
                 <div class="editor-title">
                     <strong data-testid="content-name">{move || model.meta.with(|m| m.as_ref().map(|m| m.name.clone()).unwrap_or_default())}</strong>
                     <span class="xs muted mono">{move || model.meta.with(|m| m.as_ref().map(|m| format!("{} · {} · révision {}", m.content_type, m.path, model.version.get())).unwrap_or_default())}</span>

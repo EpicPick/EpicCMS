@@ -55,6 +55,13 @@ export interface EpicBlockStyle {
   align?: "left" | "center" | "right";
   width?: "narrow" | "wide" | "full";
   hideOn?: "mobile" | "desktop";
+  desktop?: EpicScreenStyle;
+  tablet?: EpicScreenStyle;
+  mobile?: EpicScreenStyle;
+}
+export interface EpicScreenStyle extends Pick<EpicBlockStyle, "spaceTop" | "spaceBottom" | "align" | "width"> {
+  textSize?: "small" | "medium" | "large";
+  visibility?: "visible" | "hidden";
 }
 export interface EpicBlock<C extends string, V extends number, F> {
   id: string;

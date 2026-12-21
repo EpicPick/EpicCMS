@@ -19,6 +19,7 @@ pub mod identity;
 pub mod outbox;
 pub mod reviews;
 pub mod saved;
+pub mod search;
 pub mod spaces;
 pub mod templates;
 pub mod workflow;

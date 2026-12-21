@@ -71,7 +71,8 @@ pub fn Components() -> impl IntoView {
         let s = slug.get();
         async move { api::get::<Vec<ComponentDto>>(&format!("spaces/{s}/components")).await }
     });
-    let selected_key = RwSignal::new(None::<String>);
+    let selected_key =
+        RwSignal::new(leptos_router::hooks::use_query_map().with_untracked(|q| q.get("component")));
     let draft = RwSignal::new(None::<ComponentSchema>);
     let selected_field = RwSignal::new(None::<usize>);
     let report = RwSignal::new(None::<NewVersionResult>);

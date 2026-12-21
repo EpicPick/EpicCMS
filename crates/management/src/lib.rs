@@ -153,6 +153,9 @@ pub fn router(state: ApiState) -> Router {
             get(list_members).post(upsert_member),
         )
         .route("/spaces/{space}/members/{user}", delete(remove_member))
+        .route("/spaces/{space}/search", get(global_search))
+        .route("/spaces/{space}/roles", get(list_roles).post(save_role))
+        .route("/spaces/{space}/roles/{id}", delete(delete_role))
         .route(
             "/spaces/{space}/tokens",
             get(list_tokens).post(create_token),
@@ -548,6 +551,47 @@ async fn dashboard(
 ) -> R<Json<DashboardDto>> {
     let access = s.app.access(&auth.actor, &space).await?;
     Ok(Json(spaces::dashboard(&s.app, &access).await?))
+}
+
+#[derive(Deserialize)]
+struct SearchQuery {
+    q: String,
+}
+async fn global_search(
+    State(s): State<ApiState>,
+    auth: Auth,
+    Path(space): Path<String>,
+    Query(q): Query<SearchQuery>,
+) -> R<Json<Vec<SearchHit>>> {
+    Ok(Json(
+        spaces::search(&s.app, &auth.actor, &space, &q.q).await?,
+    ))
+}
+
+async fn list_roles(
+    State(s): State<ApiState>,
+    auth: Auth,
+    Path(space): Path<String>,
+) -> R<Json<Vec<CustomRoleDto>>> {
+    Ok(Json(spaces::roles(&s.app, &auth.actor, &space).await?))
+}
+async fn save_role(
+    State(s): State<ApiState>,
+    auth: Auth,
+    Path(space): Path<String>,
+    Json(req): Json<CustomRoleDto>,
+) -> R<Json<CustomRoleDto>> {
+    Ok(Json(
+        spaces::save_role(&s.app, &auth.actor, &space, req).await?,
+    ))
+}
+async fn delete_role(
+    State(s): State<ApiState>,
+    auth: Auth,
+    Path((space, id)): Path<(String, Uuid)>,
+) -> R<Response> {
+    spaces::delete_role(&s.app, &auth.actor, &space, id).await?;
+    Ok(no_content())
 }
 
 async fn list_members(

@@ -40,6 +40,7 @@ pub async fn submit(
     let space = app.cached_space(space_ref).await?;
     epiccms_persistence::select_space(space.id);
     let access = SpaceAccess {
+        custom_role: None,
         space,
         role: None,
         scopes: [Scope::ContentRead].into_iter().collect(),

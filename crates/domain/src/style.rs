@@ -42,6 +42,38 @@ pub enum Device {
     Desktop,
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Visibility {
+    Visible,
+    Hidden,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum TextSize {
+    Small,
+    Medium,
+    Large,
+}
+
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct ScreenStyle {
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub space_top: Option<Space>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub space_bottom: Option<Space>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub align: Option<Align>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub width: Option<Width>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub text_size: Option<TextSize>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub visibility: Option<Visibility>,
+}
+
 /// Absent choices follow the site's own design.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
@@ -58,6 +90,12 @@ pub struct BlockStyle {
     pub width: Option<Width>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub hide_on: Option<Device>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub desktop: Option<ScreenStyle>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub tablet: Option<ScreenStyle>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub mobile: Option<ScreenStyle>,
 }
 
 impl BlockStyle {
@@ -70,6 +108,22 @@ impl BlockStyle {
 mod tests {
     use super::*;
     use serde_json::json;
+
+    #[test]
+    fn responsive_values_are_closed() {
+        let valid = json!({"spaceTop":"huge","mobile":{"spaceTop":"none","visibility":"hidden"},"tablet":{"textSize":"small"}});
+        assert_eq!(
+            json!(serde_json::from_value::<BlockStyle>(valid.clone()).unwrap()),
+            valid
+        );
+        for invalid in [
+            json!({"mobile":{"width":"100vw"}}),
+            json!({"tablet":{"css":"color:red"}}),
+            json!({"desktop":{"desktop":{}}}),
+        ] {
+            assert!(serde_json::from_value::<BlockStyle>(invalid).is_err());
+        }
+    }
 
     #[test]
     fn only_named_choices() {

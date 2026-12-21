@@ -39,7 +39,11 @@ pub fn Media() -> impl IntoView {
     let space = current_space();
     let q = RwSignal::new(String::new());
     let reload = RwSignal::new(0);
-    let selected = RwSignal::new(None::<Uuid>);
+    let selected = RwSignal::new(
+        leptos_router::hooks::use_query_map()
+            .with_untracked(|q| q.get("asset"))
+            .and_then(|id| id.parse::<Uuid>().ok()),
+    );
     let over = RwSignal::new(false);
     let uploading = RwSignal::new(0usize);
     let assets = LocalResource::new(move || {

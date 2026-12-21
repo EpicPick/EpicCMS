@@ -367,6 +367,28 @@ pub struct UpsertMemberRequest {
     pub role: String,
 }
 
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SearchHit {
+    pub kind: String,
+    pub id: Uuid,
+    pub title: String,
+    pub detail: String,
+    pub locale: Option<String>,
+    pub block_id: Option<Uuid>,
+    pub campaign_id: Option<Uuid>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct CustomRoleDto {
+    #[serde(default)]
+    pub id: Option<Uuid>,
+    pub name: String,
+    pub scopes: Vec<epiccms_domain::auth::Scope>,
+    #[serde(default)]
+    pub version: i32,
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 #[serde(rename_all = "camelCase")]
 pub struct TokenDto {

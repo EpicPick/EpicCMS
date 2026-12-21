@@ -320,6 +320,7 @@ async fn create_synced(
 /// A synchronised block is a content: it is archived only when no page uses it.
 pub async fn delete(app: &App, actor: &Actor, access: &SpaceAccess, id: Uuid) -> AppResult<()> {
     access.require(Scope::ContentWrite)?;
+    access.require(Scope::ContentDestructive)?;
     let mut tx = app.db.begin().await?;
     if repo::delete(&mut *tx, access.id(), id).await? {
         audit::record(

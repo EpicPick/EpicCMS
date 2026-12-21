@@ -84,7 +84,10 @@ pub async fn list(app: &App, actor: &Actor) -> AppResult<Vec<SpaceDto>> {
 pub fn to_dto(access: &SpaceAccess) -> SpaceDto {
     mappers::space(
         &access.space,
-        access.role.map(|r| r.as_str().to_string()),
+        access
+            .custom_role
+            .clone()
+            .or_else(|| access.role.map(|r| r.as_str().to_string())),
         access.scope_strings(),
     )
 }
@@ -420,7 +423,141 @@ pub async fn update(
     Ok(to_dto(&access))
 }
 
+pub async fn search(app: &App, actor: &Actor, space: &str, q: &str) -> AppResult<Vec<SearchHit>> {
+    let access = app.access(actor, space).await?;
+    let q = q.trim();
+    if !(2..=100).contains(&q.chars().count()) {
+        return Err(AppError::invalid(
+            "/q",
+            "length",
+            "Saisissez entre 2 et 100 caractères.",
+        ));
+    }
+    let content = access.can(Scope::ContentRead);
+    let assets = access.can(Scope::AssetsRead);
+    let schemas = access.can(Scope::SchemasRead);
+    if !(content || assets || schemas) {
+        return Err(AppError::forbidden("missing read permission"));
+    }
+    let hits = epiccms_persistence::search::find(&app.db, access.id(), q, content, assets, schemas)
+        .await?;
+    Ok(hits
+        .into_iter()
+        .map(|h| SearchHit {
+            kind: h.kind,
+            id: h.id,
+            title: h.title,
+            detail: h.detail,
+            locale: h.locale,
+            block_id: h.block_id.and_then(|id| id.parse().ok()),
+            campaign_id: h.campaign_id,
+        })
+        .collect())
+}
+
 // ---------------------------------------------------------------- members
+
+pub async fn roles(app: &App, actor: &Actor, space: &str) -> AppResult<Vec<CustomRoleDto>> {
+    let access = app.access(actor, space).await?;
+    access.require(Scope::MembersWrite)?;
+    repo::custom_roles(&app.db, access.id())
+        .await?
+        .into_iter()
+        .map(|(id, name, raw, version)| {
+            let scopes = raw
+                .iter()
+                .map(|s| s.parse())
+                .collect::<Result<_, String>>()
+                .map_err(AppError::Internal)?;
+            Ok(CustomRoleDto {
+                id: Some(id),
+                name,
+                scopes,
+                version,
+            })
+        })
+        .collect()
+}
+
+pub async fn save_role(
+    app: &App,
+    actor: &Actor,
+    space: &str,
+    mut req: CustomRoleDto,
+) -> AppResult<CustomRoleDto> {
+    let access = app.access(actor, space).await?;
+    access.require(Scope::MembersWrite)?;
+    req.name = req.name.trim().to_owned();
+    if req.name.is_empty()
+        || req.name.chars().count() > 60
+        || req.name.chars().any(char::is_control)
+        || req.name.to_lowercase().parse::<Role>().is_ok()
+    {
+        return Err(AppError::invalid(
+            "/name",
+            "invalid_role",
+            "Nom vide, réservé ou trop long.",
+        ));
+    }
+    let id = match (req.id, req.version) {
+        (None, 0) => Uuid::now_v7(),
+        (Some(id), 1..) => id,
+        _ => {
+            return Err(AppError::invalid(
+                "/version",
+                "invalid_version",
+                "Indiquez la version du rôle à modifier.",
+            ));
+        }
+    };
+    req.scopes = Scope::custom(&req.scopes)
+        .map_err(|m| AppError::invalid("/scopes", "invalid_scope", m))?
+        .into_iter()
+        .collect();
+    let raw = req
+        .scopes
+        .iter()
+        .map(ToString::to_string)
+        .collect::<Vec<_>>();
+    let mut tx = app.db.begin().await?;
+    repo::lock_members(&mut *tx, access.id()).await?;
+    req.version = repo::save_role(&mut *tx, access.id(), id, &req.name, &raw, req.version)
+        .await?
+        .ok_or_else(|| AppError::conflict("Rôle modifié ou supprimé."))?;
+    req.id = Some(id);
+    audit::record(
+        &mut *tx,
+        actor,
+        Some(access.id()),
+        "role.saved",
+        Some(("role", id)),
+        json!(req),
+    )
+    .await?;
+    tx.commit().await?;
+    Ok(req)
+}
+
+pub async fn delete_role(app: &App, actor: &Actor, space: &str, id: Uuid) -> AppResult<()> {
+    let access = app.access(actor, space).await?;
+    access.require(Scope::MembersWrite)?;
+    let mut tx = app.db.begin().await?;
+    repo::lock_members(&mut *tx, access.id()).await?;
+    if !repo::delete_role(&mut *tx, access.id(), id).await? {
+        return Err(AppError::conflict("Rôle introuvable ou encore attribué."));
+    }
+    audit::record(
+        &mut *tx,
+        actor,
+        Some(access.id()),
+        "role.deleted",
+        Some(("role", id)),
+        json!({}),
+    )
+    .await?;
+    tx.commit().await?;
+    Ok(())
+}
 
 pub async fn members(app: &App, actor: &Actor, space_ref: &str) -> AppResult<Vec<MemberDto>> {
     let access = app.access(actor, space_ref).await?;
@@ -445,10 +582,8 @@ pub async fn upsert_member(
 ) -> AppResult<MemberDto> {
     let access = app.access(actor, space_ref).await?;
     access.require(Scope::MembersWrite)?;
-    let role: Role = req
-        .role
-        .parse()
-        .map_err(|m: String| AppError::invalid("/role", "invalid_role", m))?;
+    let builtin = req.role.parse::<Role>().ok();
+    let role = builtin.unwrap_or(Role::Viewer);
     if role == Role::Owner && access.role != Some(Role::Owner) {
         return Err(AppError::forbidden("only owners can grant the owner role"));
     }
@@ -464,7 +599,11 @@ pub async fn upsert_member(
             )
         })?;
     let mut tx = app.db.begin().await?;
+    repo::lock_members(&mut *tx, access.id()).await?;
     let previous = repo::find_role(&mut *tx, access.id(), user.id).await?;
+    if previous.as_deref() == Some("owner") && access.role != Some(Role::Owner) {
+        return Err(AppError::forbidden("only owners can change an owner"));
+    }
     if previous.as_deref() == Some("owner")
         && role != Role::Owner
         && repo::count_owners(&mut *tx, access.id()).await? <= 1
@@ -472,13 +611,20 @@ pub async fn upsert_member(
         return Err(AppError::conflict("a space must keep at least one owner"));
     }
     repo::upsert_membership(&mut *tx, access.id(), user.id, role.as_str()).await?;
+    if builtin.is_none() && !repo::assign_custom(&mut *tx, access.id(), user.id, &req.role).await? {
+        return Err(AppError::invalid(
+            "/role",
+            "invalid_role",
+            "Rôle inconnu dans cet espace.",
+        ));
+    }
     audit::record(
         &mut *tx,
         actor,
         Some(access.id()),
         "member.upserted",
         Some(("user", user.id)),
-        json!({"role": role.as_str(), "previous": previous}),
+        json!({"role": req.role, "previous": previous}),
     )
     .await?;
     tx.commit().await?;
@@ -486,7 +632,7 @@ pub async fn upsert_member(
         user_id: user.id,
         email: user.email,
         display_name: user.display_name,
-        role: role.as_str().into(),
+        role: req.role,
     })
 }
 
@@ -499,6 +645,7 @@ pub async fn remove_member(
     let access = app.access(actor, space_ref).await?;
     access.require(Scope::MembersWrite)?;
     let mut tx = app.db.begin().await?;
+    repo::lock_members(&mut *tx, access.id()).await?;
     let role = repo::find_role(&mut *tx, access.id(), user_id)
         .await?
         .ok_or_else(|| AppError::not_found("member"))?;

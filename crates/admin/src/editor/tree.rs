@@ -193,7 +193,10 @@ fn render_block(model: Model, ui: TreeUi, b: Value, depth: usize) -> AnyView {
             ev.prevent_default();
             move_by(&model, id, if key == "ArrowUp" { -1 } else { 1 });
             focus_block(id);
-        } else if (key == "Delete" || key == "Backspace") && can_write {
+        } else if (key == "Delete" || key == "Backspace")
+            && can_write
+            && model.can("content:destructive")
+        {
             ev.prevent_default();
             model.confirm_delete.set(Some(id));
         } else if (ev.ctrl_key() || ev.meta_key()) && key.eq_ignore_ascii_case("d") && can_write {
@@ -247,7 +250,7 @@ fn render_block(model: Model, ui: TreeUi, b: Value, depth: usize) -> AnyView {
                 <span class="b-actions">
                     <button class="btn btn-sm btn-ghost btn-icon" title="Dupliquer (Ctrl+D)" aria-label="Dupliquer" disabled=!can_write on:click=move |ev| { ev.stop_propagation(); duplicate(&model, id); }><Icon name="copy" class="nav-icon"/></button>
                     {(!synced).then(|| view! { <button class="btn btn-sm btn-ghost btn-icon" title="Enregistrer ce bloc" aria-label="Enregistrer ce bloc" data-testid="save-block" disabled=!can_write on:click=move |ev| { ev.stop_propagation(); model.save_target.set(Some(Some(id))); }><Icon name="bookmark" class="nav-icon"/></button> })}
-                    <button class="btn btn-sm btn-ghost btn-icon" title="Supprimer (Suppr)" aria-label="Supprimer" data-testid="delete-block" disabled=!can_write on:click=move |ev| { ev.stop_propagation(); model.confirm_delete.set(Some(id)); }><Icon name="trash" class="nav-icon"/></button>
+                    <button class="btn btn-sm btn-ghost btn-icon" title="Supprimer (Suppr)" aria-label="Supprimer" data-testid="delete-block" disabled=!can_write||!model.can("content:destructive") on:click=move |ev| { ev.stop_propagation(); model.confirm_delete.set(Some(id)); }><Icon name="trash" class="nav-icon"/></button>
                 </span>
             </div>
             {render_fields(model, ui, Some(id), depth + 1)}

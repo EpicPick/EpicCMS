@@ -326,6 +326,13 @@ epic-template-preview.template-thumb { pointer-events:none; height:56px; overflo
 .url-pill { flex: 1; min-width: 0; height: 28px; display: flex; align-items: center; gap: 6px; padding: 0 10px; border-radius: 999px; background: var(--ec-surface); border: 1px solid var(--ec-border); color: var(--ec-text-muted); font-size: var(--ec-fs-xs); font-family: var(--ec-font-mono); }
 .stage-canvas { flex: 1; overflow: auto; display: flex; justify-content: center; padding: var(--ec-sp-5); }
 .device { background: #fff; border-radius: 10px; box-shadow: var(--ec-shadow-2); overflow: hidden; width: 100%; height: 100%; transition: width var(--ec-transition); border: 1px solid var(--ec-border); display: flex; }
+.stage-canvas { justify-content: safe center; }
+.pal-list a.pal-item[href] { cursor: pointer; }
+.pal-list a.pal-item:not([href]) { cursor: default; }
+.segmented[aria-label="Style par écran"] { max-width: 100%; flex-wrap: wrap; }
+.segmented[aria-label="Style par écran"] button { font-size: var(--ec-fs-xs); padding-inline: var(--ec-sp-2); }
+.device { flex-shrink: 0; }
+.device[data-viewport="desktop"] { min-width: 1028px; }
 .device[data-viewport="tablet"] { width: 820px; }
 .device[data-viewport="mobile"] { width: 390px; }
 .device iframe { border: 0; width: 100%; height: 100%; display: block; background: #fff; }

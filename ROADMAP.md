@@ -139,17 +139,25 @@ Epic est intégré à l’administration. Le [serveur MCP](docs/adr/ADR-001-Epic
 | B8 | [Relecture client et contrôle avant publication](docs/api/reviews.md). Tests d’intégration et Playwright verts | ✅ |
 | B9 | [Epic](docs/api/assistant.md) propose blocs réutilisables, style et campagnes, et contrôle une page ; il ne programme jamais. Test avec le client MCP | ✅ |
 
-## P6 — Versions groupées (prochain chantier)
+## Outils éditoriaux
+
+| Fonctionnalité | Mise en œuvre |
+|---|---|
+| [Rôles sur mesure](docs/api/editorial-tools.md) | Permissions par espace et affectation aux membres |
+| [Recherche globale](docs/api/editorial-tools.md) | Contenus, blocs, médias et composants accessibles par Ctrl/⌘ K |
+| [Édition responsive](docs/api/blocks.md) | Styles communs et variantes bureau, tablette et mobile |
+
+## P6 — Versions groupées
 
 Spécification et ordre de travail : [HANDOFF.md](HANDOFF.md#reprendre-ici).
 
 | ID | Travail à réaliser | Statut |
 |---|---|---|
-| R1 | Version sans date, publiée et annulée d’un coup (extension des campagnes) | ⏭️ |
-| R2 | Modifier une page dans une version sans toucher au brouillon courant | ⏭️ |
-| R3 | Aperçu du site entier dans une version | ⏭️ |
-| R4 | Relecture client de toute la version | ⏭️ |
-| R5 | Alerte et comparaison si la page en ligne a changé | ⏭️ |
+| R1 | Version sans date, publiée et annulée d’un coup (extension des campagnes) | ✅ |
+| R2 | Modifier une page dans une version sans toucher au brouillon courant | ✅ |
+| R3 | Aperçu du site entier dans une version | ✅ |
+| R4 | Relecture client de toute la version | ✅ |
+| R5 | Alerte et comparaison si la page en ligne a changé | ✅ |
 
 ## P5 — Mesurer et améliorer
 

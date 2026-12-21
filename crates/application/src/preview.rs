@@ -156,6 +156,7 @@ pub async fn draft(
     }
     .ok_or_else(|| AppError::not_found("content"))?;
     let access = SpaceAccess {
+        custom_role: None,
         space,
         role: None,
         scopes: [Scope::ContentRead].into_iter().collect(),
@@ -191,6 +192,7 @@ pub async fn site(
         .ok_or_else(|| AppError::not_found("campaign"))?;
     epiccms_persistence::select_space(id);
     let access = SpaceAccess {
+        custom_role: None,
         space,
         role: None,
         scopes: [Scope::ContentRead].into_iter().collect(),

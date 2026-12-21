@@ -263,6 +263,7 @@ fn Shell() -> impl IntoView {
                     </select>
                 </label>
                 <crate::projects::NewSpace/>
+                <crate::search::Search/>
                 <NavLink href=Signal::derive(base) icon="home" label="Accueil" exact=true/>
                 <NavLink href=Signal::derive(move || format!("{}/contents", base())) icon="content" label="Contenus"/>
                 <NavLink href=Signal::derive(move || format!("{}/campaigns", base())) icon="calendar" label="Campagnes"/>

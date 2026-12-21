@@ -292,6 +292,35 @@ paths:
       parameters:
         - {name: space, in: path, required: true, schema: {type: string}}
       responses: {"200": {description: OK}, "4XX": {$ref: "#/components/responses/Problem"}}
+  /api/v1/spaces/{space}/search:
+    get:
+      summary: Rechercher dans les contenus, blocs, composants et médias autorisés
+      parameters:
+        - {name: space, in: path, required: true, schema: {type: string}}
+        - {name: q, in: query, required: true, schema: {type: string, minLength: 2, maxLength: 100}}
+      responses: {"200": {description: Résultats filtrés par les droits de lecture}, "4XX": {$ref: "#/components/responses/Problem"}}
+  /api/v1/spaces/{space}/roles:
+    get:
+      summary: Lister les rôles sur mesure
+      x-required-scope: "members:write"
+      parameters:
+        - {name: space, in: path, required: true, schema: {type: string}}
+      responses: {"200": {description: OK}, "4XX": {$ref: "#/components/responses/Problem"}}
+    post:
+      summary: Créer un rôle ou modifier ses droits avec sa version courante
+      x-required-scope: "members:write"
+      parameters:
+        - {name: space, in: path, required: true, schema: {type: string}}
+      requestBody: {required: true, content: {application/json: {schema: {type: object, required: [name, scopes], properties: {name: {type: string, maxLength: 60}, scopes: {type: array, items: {type: string}}, version: {type: integer}, id: {type: string, format: uuid}}}}}}
+      responses: {"200": {description: OK}, "4XX": {$ref: "#/components/responses/Problem"}}
+  /api/v1/spaces/{space}/roles/{id}:
+    delete:
+      summary: Supprimer un rôle inutilisé
+      x-required-scope: "members:write"
+      parameters:
+        - {name: space, in: path, required: true, schema: {type: string}}
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      responses: {"204": {description: Supprimé}, "4XX": {$ref: "#/components/responses/Problem"}}
   /api/v1/spaces/{space}/members:
     get:
       summary: "GET /spaces/{space}/members"

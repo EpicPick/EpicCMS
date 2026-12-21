@@ -35,6 +35,23 @@ renvoie ces choix dans `style`, à côté de `fields` :
 `render-core.js` et le rendu HTML ajoutent les classes `s-*` définies dans `blocks.css`. Avec
 votre propre rendu, appliquez-les à votre charte ou ignorez-les.
 
+### Adapter une section à l’écran
+
+**Tous** définit la base. Choisissez **Bureau**, **Tablette** ou **Mobile** pour
+adapter les espacements, l’alignement, la largeur, la taille du texte et la visibilité.
+**Auto** reprend la valeur commune. **Réinitialiser** efface uniquement les réglages
+de l’onglet sélectionné. Pour retrouver un bloc masqué, utilisez l’arborescence.
+
+```json
+{"spaceTop":"large","tablet":{"spaceTop":"small"},"mobile":{"spaceTop":"none","textSize":"small"}}
+```
+
+Les objets `desktop`, `tablet`, `mobile` acceptent `spaceTop`, `spaceBottom`, `align`
+et `width` avec les choix ci-dessus, `textSize` (`small`, `medium`, `large`) et
+`visibility` (`visible`, `hidden`). La visibilité explicite prévaut sur `hideOn`.
+Le site de référence passe du mobile à la tablette au-dessus de 700 px, puis au
+bureau au-dessus de 1024 px. Ces seuils restent au choix du site consommateur.
+
 ## Mes blocs
 
 Sélectionnez un bloc, puis **Enregistrer ce bloc** (signet). Pour toute la page, utilisez le

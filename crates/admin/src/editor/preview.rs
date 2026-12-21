@@ -245,7 +245,9 @@ pub fn PreviewStage(
                     (Some("undo"), _) => model.undo(),
                     (Some("redo"), _) => model.redo(),
                     (Some("duplicate"), Some(id)) => super::tree::duplicate(&model, id),
-                    (Some("delete"), Some(id)) => model.confirm_delete.set(Some(id)),
+                    (Some("delete"), Some(id)) if model.can("content:destructive") => {
+                        model.confirm_delete.set(Some(id))
+                    }
                     (Some("save"), Some(id)) => model.save_target.set(Some(Some(id))),
                     (Some("insert_after"), Some(id)) => {
                         if let Some((parent, field, index, _)) = model.position(id) {
@@ -321,7 +323,7 @@ pub fn PreviewStage(
             <div class="stage-bar">
                 <div class="segmented" role="group" aria-label="Aperçu">
                     {[("desktop", "Bureau"), ("tablet", "Tablette"), ("mobile", "Mobile")].into_iter().map(|(k, l)| view! {
-                        <button aria-pressed=move || (viewport.get() == k).to_string() on:click=move |_| viewport.set(k.to_string()) data-viewport=k>{l}</button>
+                        <button aria-pressed=move || (viewport.get() == k).to_string() on:click=move |_| {viewport.set(k.to_string());model.screen_styles.set(true);} data-viewport=k>{l}</button>
                     }).collect::<Vec<_>>()}
                 </div>
                 {channels.map(|(_,origins,presta)|view!{

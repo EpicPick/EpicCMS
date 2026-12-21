@@ -3,9 +3,19 @@ use epiccms_domain::auth::Role;
 
 #[component]
 pub fn ReviewBar(model: Model) -> impl IntoView {
-    let role = model
-        .space
-        .with_value(|s| s.role.as_deref().and_then(|r| r.parse::<Role>().ok()));
+    let role = model.space.with_value(|s| {
+        s.role.as_deref().map(|r| {
+            r.parse::<Role>().unwrap_or_else(|_| {
+                if model.can("content:publish") {
+                    Role::Publisher
+                } else if model.can("content:write") {
+                    Role::Editor
+                } else {
+                    Role::Viewer
+                }
+            })
+        })
+    });
     let busy = RwSignal::new(false);
     view! {
         {move || {

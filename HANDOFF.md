@@ -45,13 +45,42 @@
 
 ## Reprendre ici
 
-### Versions groupées — R1 à R5 implémentées localement
+### Rôles sur mesure, recherche globale et édition responsive — 21 décembre 2026
+
+Demande suivante du client, après le push des campagnes (`03d74a4` sur `origin/main`).
+Ne pas pousser ce nouveau chantier sans son accord. Migration `0023_custom_roles.sql` ;
+prochaine migration libre : `0024`. Aucun nouveau service ni appel IA.
+
+- **Paramètres → Membres** : droits par espace, affectation par nom, suppression refusée
+  si le rôle est attribué, révision du rôle vérifiée à la modification. Les droits sont
+  relus en base à chaque requête (`application/src/actor.rs`). Le circuit existant utilise
+  les étapes de `publisher`, `editor` ou `viewer` selon les droits ; pas de règle par page.
+- **Recherche globale** (`Ctrl/Cmd + K`) : `GET /api/v1/spaces/{space}/search?q=…`,
+  requête dans `persistence/src/search.rs`. Brouillons courants, campagnes en préparation,
+  blocs, médias et composants filtrés par droit de lecture. Lien direct vers la traduction
+  et le bloc. Recherche littérale PostgreSQL, sans index externe ; pas de mesure à grande échelle.
+- **Style → Tous / Bureau / Tablette / Mobile** : `style.desktop`, `tablet`, `mobile`,
+  valeurs fermées. Rendu JS, Rust, CSS de référence et types TypeScript. Refaire
+  `npm run build:bridge` pour les régions, puis `trunk build --release` dans `crates/admin`.
+  Les sites qui ont leur propre rendu doivent interpréter ces propriétés.
+- **Recette** : 162 tests Rust passés sur PostgreSQL (`cargo test --workspace -j 2
+  -- --test-threads=6`), Clippy workspace et WASM, formatage, `cargo deny check`,
+  `npm run build:bridge`, cas de référence JS/Rust et `trunk build --release` passés.
+  Les deux parcours `tests/e2e/editorial-tools.spec.ts` passent sur Chromium avant
+  les derniers ajustements (raccourci dans l’éditeur et boutons de suppression).
+  Suite complète Playwright relancée, résultat à consigner. Éviter les compilations
+  lourdes simultanées sur ce poste. Les scripts locaux ignorés `var/campaign-server.ps1`
+  et `var/campaign-e2e.ps1 -Full` servent à la recette de démo. Laisser la démo
+  accessible au client sur `http://localhost:8080/login` avec le site sur le port 4000.
+  Guide : [outils éditoriaux](docs/api/editorial-tools.md).
+
+### Versions groupées — R1 à R5 poussées sur main
 
 Les cinq étapes sont dans `cb85848`, `bb896d8`, `ede8fe9`, `e5a8c18` et `6b064be`.
 Voir aussi les correctifs et tests qui suivent, le [guide](docs/api/campaigns.md)
 et [ADR-014](docs/adr/ADR-014-campaign-heads.md). Migrations 0019 à 0022 appliquées
 aux bases locales de démo et P3. Nom conservé à l’écran : **Campagnes**.
-Demander au client avant de pousser.
+Push autorisé et effectué jusqu’à `03d74a4`.
 
 Recette : 159 tests Rust réussis (`cargo test --workspace -j 3 -- --test-threads=6`,
 à lancer seul pour limiter la mémoire), Clippy workspace et administration, `cargo deny check`,
@@ -107,7 +136,7 @@ avec une version attendue pour le contrôle optimiste. L’historique est commun
   ni ne le termine.
 - L’annulation doit envoyer les webhooks de chaque page, sinon les caches Shopware et PrestaShop
   gardent l’ancienne page.
-- Migration suivante : `0023`, non destructrice.
+- Les migrations de ce chantier vont de `0019` à `0022`.
 
 **Contrôles** : `cargo fmt`, clippy (workspace et admin), `cargo test --workspace -- --test-threads=6`
 lancé seul, Playwright, puis Shopware et PrestaShop. Demander au client avant de pousser.

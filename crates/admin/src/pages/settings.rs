@@ -403,6 +403,7 @@ fn Webhooks() -> impl IntoView {
 
 #[component]
 fn Members() -> impl IntoView {
+    use epiccms_domain::auth::Scope;
     let st = state();
     let slug = space_slug();
     let space = current_space();
@@ -441,14 +442,54 @@ fn Members() -> impl IntoView {
         });
     };
     let writable = move || can(&space.get(), "members:write");
+    let roles = LocalResource::new(move || {
+        reload.track();
+        let s = slug.get();
+        let allowed = writable();
+        async move {
+            if allowed {
+                api::get::<Vec<CustomRoleDto>>(&format!("spaces/{s}/roles")).await
+            } else {
+                Ok(vec![])
+            }
+        }
+    });
+    let draft = RwSignal::new(None::<CustomRoleDto>);
+    let save = move |ev: leptos::ev::SubmitEvent| {
+        ev.prevent_default();
+        let Some(req) = draft.get_untracked() else {
+            return;
+        };
+        let s = slug.get_untracked();
+        spawn_local(async move {
+            match api::post::<_, CustomRoleDto>(&format!("spaces/{s}/roles"), &req).await {
+                Ok(_) => {
+                    draft.set(None);
+                    reload.update(|v| *v += 1);
+                    st.toast("Rôle enregistré");
+                }
+                Err(e) => st.error(e.message()),
+            }
+        });
+    };
+    let delete_role = move |id: uuid::Uuid| {
+        let s = slug.get_untracked();
+        spawn_local(async move {
+            match api::delete(&format!("spaces/{s}/roles/{id}")).await {
+                Ok(()) => reload.update(|v| *v += 1),
+                Err(e) => st.error(e.message()),
+            }
+        });
+    };
     view! {
         <section class="card"><div class="card-head"><h3>"Membres et rôles"</h3></div>
             <form class="toolbar" on:submit=add>
                 <input class="input grow" type="email" placeholder="email@exemple.com" required prop:value=move || email.get() on:input=move |ev| email.set(event_target_value(&ev))/>
-                <select class="select" style="width:160px" on:change=move |ev| role.set(event_target_value(&ev))>
+                <select class="select" aria-label="Rôle du membre" style="width:160px" prop:value=move || role.get() on:change=move |ev| role.set(event_target_value(&ev))>
                     {["editor", "publisher", "developer", "viewer", "admin", "owner"].into_iter().map(|r| view! { <option value=r selected=r == "editor">{r}</option> }).collect::<Vec<_>>()}
+                    {move || roles.get().and_then(Result::ok).unwrap_or_default().into_iter().map(|r|view!{<option value=r.name.clone()>{r.name.clone()}</option>}).collect_view()}
                 </select>
-                <button class="btn btn-primary" type="submit" disabled=move || !writable()>"Ajouter"</button>
+                <button class="btn btn-primary" type="submit" disabled=move || !writable()>"Ajouter ou modifier"</button>
             </form>
             <p class="help" style="padding:8px 16px">"Un éditeur ne peut pas publier ; un publisher publie ; un développeur gère les schémas sans publier."</p>
             <Suspense fallback=|| view! { <Loading/> }>
@@ -458,13 +499,46 @@ fn Members() -> impl IntoView {
                     <table class="table"><thead><tr><th>"Nom"</th><th>"E-mail"</th><th>"Rôle"</th><th></th></tr></thead><tbody>
                     {list.into_iter().map(|m| { let id = m.user_id; view! {
                         <tr><td>{m.display_name.clone()}</td><td class="small">{m.email.clone()}</td><td><span class="tag">{m.role.clone()}</span></td>
-                            <td><button class="btn btn-sm btn-ghost" disabled=move || !writable() on:click=move |_| remove(id)>"Retirer"</button></td></tr>
+                            <td><button class="btn btn-sm btn-ghost" disabled=move || !writable() on:click=move |_|{email.set(m.email.clone()); role.set(m.role.clone());}>"Modifier"</button>
+                            <button class="btn btn-sm btn-ghost" disabled=move || !writable() on:click=move |_| remove(id)>"Retirer"</button></td></tr>
                     }}).collect::<Vec<_>>()}
                     </tbody></table>
                 }.into_any(),
             })}
             </Suspense>
         </section>
+        <Show when=writable>
+            <section class="card">
+                <div class="card-head"><h3 class="grow">"Rôles sur mesure"</h3>
+                    <button class="btn btn-sm btn-primary" on:click=move |_|draft.set(Some(CustomRoleDto{id:None,name:String::new(),version:0,scopes:vec![Scope::ContentRead,Scope::AssetsRead]}))>"Nouveau rôle"</button>
+                </div>
+                {move ||roles.get().map(|r|match r{
+                    Err(e)=>view!{<p class="banner banner-error">{e.message()}</p>}.into_any(),
+                    Ok(list)=>list.into_iter().map(|r|{
+                        let id=r.id;
+                        view!{<div class="toolbar"><strong class="grow">{r.name.clone()}</strong>
+                            <button class="btn btn-sm" on:click=move |_|draft.set(Some(r.clone()))>"Modifier"</button>
+                            <button class="btn btn-sm btn-ghost" on:click=move |_|if let Some(id)=id{delete_role(id)}>"Supprimer"</button>
+                        </div>}
+                    }).collect_view().into_any()
+                })}
+            </section>
+            <Show when=move ||draft.with(Option::is_some)>
+                <Modal title="Rôle sur mesure" on_close=Callback::new(move |_|draft.set(None))>
+                    <form class="dialog-body col" on:submit=save>
+                        <label>"Nom du rôle"<input class="input" required maxlength="60" prop:value=move ||draft.with(|d|d.as_ref().map(|r|r.name.clone()).unwrap_or_default()) on:input=move |ev|draft.update(|d|if let Some(r)=d{r.name=event_target_value(&ev)})/></label>
+                        <p class="help">"Accès inclus : espace et définition des composants. Les modifications s’appliquent à tous les membres de ce rôle."</p>
+                        {Scope::CUSTOM.into_iter().map(|(scope,label)|view!{
+                            <label class="row"><input type="checkbox" prop:checked=move ||draft.with(|d|d.as_ref().is_some_and(|r|r.scopes.contains(&scope))) on:change=move |ev|draft.update(|d|if let Some(r)=d{
+                                r.scopes.retain(|s|*s!=scope);
+                                if event_target_checked(&ev){r.scopes.push(scope)}
+                            })/>{label}</label>
+                        }).collect_view()}
+                        <button class="btn btn-primary" type="submit">"Enregistrer le rôle"</button>
+                    </form>
+                </Modal>
+            </Show>
+        </Show>
     }
 }
 

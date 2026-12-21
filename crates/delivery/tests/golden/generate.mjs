@@ -58,6 +58,7 @@ const everything = [
   b('form', {}),
   { ...b('text', { heading: 'Style', body: rich('x') }), style: { background: 'soft', spaceTop: 'huge', spaceBottom: 'none', align: 'center', width: 'narrow', hideOn: 'mobile' } },
   { ...b('divider', {}), style: { background: 'url(x)', align: 'right' } },
+  { ...b('text', { heading: 'Responsive' }), style: { desktop: { width: 'wide' }, tablet: { spaceBottom: 'small', visibility: 'hidden' }, mobile: { spaceTop: 'none', textSize: 'large', align: 'left', width: 'url(x)' } } },
   b('hero_split', { title: 'Split', text: rich('x'), cta: page, secondary: url, image: missing, image_side: 'left' }),
   b('page_header', { eyebrow: 'E', title: 'Entête', intro: 'Intro', tone: 'dark' }),
   b('hero_video', { title: 'Vidéo', subtitle: 'Sous', cta: url, video: url, poster: img }),

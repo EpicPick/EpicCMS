@@ -1386,14 +1386,33 @@ const STYLES: &[(&str, &str, &[&str])] = &[
 
 /// Classes of a block's `style`: only the known choices.
 fn style_classes(style: &Value) -> String {
-    STYLES
-        .iter()
-        .filter_map(|(key, name, allowed)| {
-            let v = style.get(*key)?.as_str()?;
-            allowed.contains(&v).then(|| format!("s-{name}-{v}"))
-        })
-        .collect::<Vec<_>>()
-        .join(" ")
+    let mut classes = vec![];
+    let mut add = |obj: &Value, prefix: &str, choices: &[(&str, &str, &[&str])]| {
+        for (key, name, allowed) in choices {
+            if let Some(v) = obj
+                .get(*key)
+                .and_then(Value::as_str)
+                .filter(|v| allowed.contains(v))
+            {
+                classes.push(format!("s-{prefix}{name}-{v}"));
+            }
+        }
+    };
+    add(style, "", STYLES);
+    for (device, prefix) in [("desktop", "d-"), ("tablet", "t-"), ("mobile", "m-")] {
+        if let Some(obj) = style.get(device) {
+            add(obj, prefix, &STYLES[1..5]);
+            add(
+                obj,
+                prefix,
+                &[
+                    ("textSize", "text", &["small", "medium", "large"]),
+                    ("visibility", "visibility", &["visible", "hidden"]),
+                ],
+            );
+        }
+    }
+    classes.join(" ")
 }
 
 // ---------------------------------------------------------------- serialisation

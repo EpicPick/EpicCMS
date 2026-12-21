@@ -225,6 +225,70 @@ pub async fn generation<'e>(db: impl PgExecutor<'e>, id: Uuid) -> Result<i64, sq
 
 // ---------------------------------------------------------------- memberships
 
+pub async fn grants<'e>(
+    db: impl PgExecutor<'e>,
+    space: Uuid,
+    user: Uuid,
+) -> Result<Option<(String, Option<Vec<String>>)>, sqlx::Error> {
+    sqlx::query_as("SELECT coalesce(r.name,m.role),r.scopes FROM memberships m LEFT JOIN custom_roles r ON r.space_id=m.space_id AND r.id=m.custom_role_id WHERE m.space_id=$1 AND m.user_id=$2")
+        .bind(space).bind(user).fetch_optional(db).await
+}
+
+pub async fn lock_members<'e>(db: impl PgExecutor<'e>, space: Uuid) -> Result<(), sqlx::Error> {
+    sqlx::query("SELECT id FROM spaces WHERE id=$1 FOR UPDATE")
+        .bind(space)
+        .fetch_one(db)
+        .await?;
+    Ok(())
+}
+
+pub async fn assign_custom<'e>(
+    db: impl PgExecutor<'e>,
+    space: Uuid,
+    user: Uuid,
+    name: &str,
+) -> Result<bool, sqlx::Error> {
+    Ok(sqlx::query("UPDATE memberships m SET custom_role_id=r.id FROM custom_roles r WHERE m.space_id=$1 AND m.user_id=$2 AND r.space_id=$1 AND r.name=$3")
+        .bind(space).bind(user).bind(name).execute(db).await?.rows_affected()==1)
+}
+
+pub async fn custom_roles<'e>(
+    db: impl PgExecutor<'e>,
+    space: Uuid,
+) -> Result<Vec<(Uuid, String, Vec<String>, i32)>, sqlx::Error> {
+    sqlx::query_as(
+        "SELECT id,name,scopes,version FROM custom_roles WHERE space_id=$1 ORDER BY name",
+    )
+    .bind(space)
+    .fetch_all(db)
+    .await
+}
+
+pub async fn save_role<'e>(
+    db: impl PgExecutor<'e>,
+    space: Uuid,
+    id: Uuid,
+    name: &str,
+    scopes: &[String],
+    version: i32,
+) -> Result<Option<i32>, sqlx::Error> {
+    if version == 0 {
+        return sqlx::query_scalar("INSERT INTO custom_roles(space_id,id,name,scopes) VALUES ($1,$2,$3,$4) RETURNING version")
+            .bind(space).bind(id).bind(name).bind(scopes).fetch_optional(db).await;
+    }
+    sqlx::query_scalar("UPDATE custom_roles SET name=$3, scopes=$4,version=version+1 WHERE space_id=$1 AND id=$2 AND version=$5 RETURNING version")
+        .bind(space).bind(id).bind(name).bind(scopes).bind(version).fetch_optional(db).await
+}
+
+pub async fn delete_role<'e>(
+    db: impl PgExecutor<'e>,
+    space: Uuid,
+    id: Uuid,
+) -> Result<bool, sqlx::Error> {
+    Ok(sqlx::query("DELETE FROM custom_roles WHERE space_id=$1 AND id=$2 AND NOT EXISTS(SELECT 1 FROM memberships WHERE space_id=$1 AND custom_role_id=$2)")
+        .bind(space).bind(id).execute(db).await?.rows_affected()==1)
+}
+
 #[derive(Debug, Clone, FromRow)]
 pub struct MemberRow {
     pub user_id: Uuid,
@@ -242,7 +306,7 @@ pub async fn upsert_membership<'e>(
 ) -> Result<(), sqlx::Error> {
     sqlx::query(
         "INSERT INTO memberships (id, space_id, user_id, role) VALUES ($1, $2, $3, $4)
-         ON CONFLICT (space_id, user_id) DO UPDATE SET role = EXCLUDED.role",
+         ON CONFLICT (space_id, user_id) DO UPDATE SET role = EXCLUDED.role, custom_role_id=NULL",
     )
     .bind(Uuid::now_v7())
     .bind(space_id)
@@ -258,7 +322,7 @@ pub async fn find_role<'e>(
     space_id: Uuid,
     user_id: Uuid,
 ) -> Result<Option<String>, sqlx::Error> {
-    sqlx::query_scalar("SELECT role FROM memberships WHERE space_id = $1 AND user_id = $2")
+    sqlx::query_scalar("SELECT coalesce(r.name,m.role) FROM memberships m LEFT JOIN custom_roles r ON r.space_id=m.space_id AND r.id=m.custom_role_id WHERE m.space_id = $1 AND m.user_id = $2")
         .bind(space_id)
         .bind(user_id)
         .fetch_optional(db)
@@ -270,8 +334,8 @@ pub async fn list_members<'e>(
     space_id: Uuid,
 ) -> Result<Vec<MemberRow>, sqlx::Error> {
     sqlx::query_as(
-        "SELECT u.id AS user_id, u.email, u.display_name, m.role, m.created_at
-         FROM memberships m JOIN users u ON u.id = m.user_id WHERE m.space_id = $1 ORDER BY u.email",
+        "SELECT u.id AS user_id, u.email, u.display_name, coalesce(r.name,m.role) AS role, m.created_at
+         FROM memberships m JOIN users u ON u.id = m.user_id LEFT JOIN custom_roles r ON r.space_id=m.space_id AND r.id=m.custom_role_id WHERE m.space_id = $1 ORDER BY u.email",
     )
     .bind(space_id)
     .fetch_all(db)

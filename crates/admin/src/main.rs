@@ -6,6 +6,7 @@ mod epic;
 mod library;
 mod pages;
 mod projects;
+mod search;
 mod state;
 mod templates;
 mod ui;

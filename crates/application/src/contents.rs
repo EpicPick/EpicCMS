@@ -715,6 +715,7 @@ pub async fn update_meta(
     }
     if let Some(archived) = req.archived {
         if archived {
+            access.require(Scope::ContentDestructive)?;
             let locales = repo::list_locales(&mut *tx, access.id(), id).await?;
             if locales.iter().any(|l| l.published_revision_id.is_some()) {
                 return Err(AppError::conflict(
@@ -918,6 +919,10 @@ async fn save_revision_inner(
         .map(|i| format!("{}: {}", i.path, i.message))
         .collect();
     let diff = diff_documents(&current, &next);
+    // A replacement document or a nested field update can also remove blocks.
+    if !diff.blocks_removed.is_empty() {
+        access.require(Scope::ContentDestructive)?;
+    }
     let hash = json_sha256(&next.to_value());
     let changed = hash != current_rev.content_hash;
     let mut result = SaveRevisionResult {
@@ -1077,6 +1082,10 @@ pub async fn restore(
         .ok_or_else(|| AppError::not_found("revision"))?;
     let old_doc = Document::from_value(old.content).map_err(AppError::Internal)?;
     let cur_doc = Document::from_value(current.content).map_err(AppError::Internal)?;
+    let diff = diff_documents(&cur_doc, &old_doc);
+    if !diff.blocks_removed.is_empty() {
+        access.require(Scope::ContentDestructive)?;
+    }
     let written = write_revision(
         &mut tx,
         app,
@@ -1099,7 +1108,6 @@ pub async fn restore(
     )
     .await?;
     tx.commit().await?;
-    let diff = diff_documents(&cur_doc, &old_doc);
     Ok(SaveRevisionResult {
         dry_run: false,
         content_id: id,

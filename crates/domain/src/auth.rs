@@ -43,6 +43,49 @@ pub enum Scope {
 }
 
 impl Scope {
+    pub const CUSTOM: [(Scope, &'static str); 10] = [
+        (Self::ContentRead, "Lire les contenus"),
+        (Self::ContentWrite, "Modifier les brouillons"),
+        (
+            Self::ContentDestructive,
+            "Supprimer des contenus et des blocs",
+        ),
+        (Self::ContentPublish, "Valider et publier"),
+        (Self::PreviewRead, "Ouvrir les aperçus"),
+        (Self::AssetsRead, "Lire les médias"),
+        (Self::AssetsWrite, "Gérer les médias"),
+        (Self::SchemasWrite, "Modifier les composants"),
+        (Self::AuditRead, "Lire le journal"),
+        (Self::SubmissionsRead, "Lire les réponses aux formulaires"),
+    ];
+
+    pub fn custom(scopes: &[Scope]) -> Result<BTreeSet<Scope>, &'static str> {
+        use Scope::*;
+        let mut set = BTreeSet::from([SpacesRead, SchemasRead]);
+        for &s in scopes {
+            if !Self::CUSTOM.iter().any(|(allowed, _)| *allowed == s)
+                && !matches!(s, SpacesRead | SchemasRead)
+            {
+                return Err("Permission réservée aux rôles intégrés.");
+            }
+            set.insert(s);
+        }
+        for (permission, required) in [
+            (ContentWrite, ContentRead),
+            (ContentDestructive, ContentWrite),
+            (ContentPublish, ContentWrite),
+            (PreviewRead, ContentRead),
+            (AssetsWrite, AssetsRead),
+            (SchemasWrite, ContentRead),
+        ] {
+            if set.contains(&permission) && !set.contains(&required) {
+                return Err(
+                    "Activez la lecture avant l’écriture et la modification avant la publication ou la suppression.",
+                );
+            }
+        }
+        Ok(set)
+    }
     pub const ALL: [Scope; 16] = [
         Scope::SpacesRead,
         Scope::SchemasRead,
@@ -291,6 +334,18 @@ mod tests {
         assert!(!Role::Developer.allows(Scope::ContentPublish));
         assert!(!Role::Viewer.allows(Scope::ContentWrite));
         assert!(Role::Owner.allows(Scope::MembersWrite));
+    }
+
+    #[test]
+    fn custom_permissions_are_explicit() {
+        use Scope::*;
+        assert!(Scope::custom(&[ContentRead, ContentPublish]).is_err());
+        assert!(Scope::custom(&[MembersWrite]).is_err());
+        assert!(
+            !Scope::custom(&[ContentRead, ContentWrite])
+                .unwrap()
+                .contains(&ContentDestructive)
+        );
     }
 
     #[test]

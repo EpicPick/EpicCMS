@@ -64,6 +64,7 @@ impl Actor {
 /// Resolved space + effective scopes of the actor in it.
 #[derive(Debug, Clone)]
 pub struct SpaceAccess {
+    pub custom_role: Option<String>,
     pub space: SpaceRow,
     pub role: Option<Role>,
     pub scopes: BTreeSet<Scope>,
@@ -114,6 +115,7 @@ impl App {
                 return Err(AppError::not_found("space"));
             }
             return Ok(SpaceAccess {
+                custom_role: None,
                 space,
                 role: None,
                 scopes: grant.scopes.clone(),
@@ -121,6 +123,7 @@ impl App {
         }
         if actor.kind == ActorKind::System {
             return Ok(SpaceAccess {
+                custom_role: None,
                 space,
                 role: Some(Role::Owner),
                 scopes: Scope::ALL.into_iter().collect(),
@@ -129,16 +132,39 @@ impl App {
         let user_id = actor
             .user_id
             .ok_or_else(|| AppError::Unauthorized("no user".into()))?;
-        let role = epiccms_persistence::spaces::find_role(&self.db, space.id, user_id)
-            .await?
-            .and_then(|r| r.parse::<Role>().ok());
-        match role {
-            Some(role) => Ok(SpaceAccess {
-                space,
-                role: Some(role),
-                scopes: role.scopes(),
-            }),
+        match epiccms_persistence::spaces::grants(&self.db, space.id, user_id).await? {
+            Some((name, Some(raw))) => {
+                let raw = raw
+                    .iter()
+                    .map(|s| s.parse())
+                    .collect::<Result<Vec<Scope>, _>>()
+                    .map_err(AppError::Internal)?;
+                let scopes = Scope::custom(&raw).map_err(AppError::forbidden)?;
+                let role = if scopes.contains(&Scope::ContentPublish) {
+                    Role::Publisher
+                } else if scopes.contains(&Scope::ContentWrite) {
+                    Role::Editor
+                } else {
+                    Role::Viewer
+                };
+                Ok(SpaceAccess {
+                    custom_role: Some(name),
+                    space,
+                    role: Some(role),
+                    scopes,
+                })
+            }
+            Some((name, None)) => {
+                let role = name.parse::<Role>().map_err(AppError::Internal)?;
+                Ok(SpaceAccess {
+                    custom_role: None,
+                    space,
+                    role: Some(role),
+                    scopes: role.scopes(),
+                })
+            }
             None if actor.is_instance_admin => Ok(SpaceAccess {
+                custom_role: None,
                 space,
                 role: Some(Role::Owner),
                 scopes: Role::Owner.scopes(),
