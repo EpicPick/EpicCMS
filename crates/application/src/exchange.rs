@@ -77,6 +77,8 @@ pub struct ExportedAsset {
     pub mime: Option<String>,
     pub sha256: Option<String>,
     pub alt: Value,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub focus: Option<Value>,
     pub attribution: Option<String>,
     pub included: bool,
 }
@@ -244,6 +246,7 @@ async fn collect(
                 mime: a.mime,
                 sha256: a.sha256,
                 alt: a.alt,
+                focus: a.focus,
                 attribution: a.attribution,
                 included: include_assets,
             });
@@ -689,6 +692,10 @@ pub(crate) async fn import_archive(
                         dto.id,
                         UpdateAssetRequest {
                             alt: serde_json::from_value(a.alt.clone()).ok(),
+                            focus: a
+                                .focus
+                                .as_ref()
+                                .map(|f| serde_json::from_value(f.clone()).ok()),
                             attribution: Some(a.attribution.clone()),
                             folder_id: None,
                             filename: None,

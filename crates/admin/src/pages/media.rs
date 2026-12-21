@@ -144,9 +144,10 @@ fn AssetDetail(id: Uuid, on_changed: Callback<()>, on_deleted: Callback<()>) -> 
             Ok((a, usage)) => {
                 let alts: BTreeMap<String, RwSignal<String>> = space.get().map(|s| s.locales).unwrap_or_default().into_iter().map(|l| { let v = a.alt.get(&l).cloned().unwrap_or_default(); (l, RwSignal::new(v)) }).collect();
                 let attribution = RwSignal::new(a.attribution.clone().unwrap_or_default());
+                let focus = RwSignal::new(a.focus);
                 let alts2 = alts.clone();
                 let save = move |_| {
-                    let req = UpdateAssetRequest { alt: Some(alts2.iter().map(|(k, v)| (k.clone(), v.get_untracked())).collect()), attribution: Some(Some(attribution.get_untracked()).filter(|s| !s.is_empty())), ..Default::default() };
+                    let req = UpdateAssetRequest { alt: Some(alts2.iter().map(|(k, v)| (k.clone(), v.get_untracked())).collect()), focus: Some(focus.get_untracked()), attribution: Some(Some(attribution.get_untracked()).filter(|s| !s.is_empty())), ..Default::default() };
                     let s = slug.get_untracked();
                     spawn_local(async move {
                         match api::patch::<_, AssetDto>(&format!("spaces/{s}/assets/{id}"), &req).await {
@@ -167,7 +168,11 @@ fn AssetDetail(id: Uuid, on_changed: Callback<()>, on_deleted: Callback<()>) -> 
                 let referenced = !usage.is_empty();
                 let is_image = a.mime.as_deref().is_some_and(|m| m.starts_with("image/"));
                 view! {
-                    {is_image.then(|| view! { <div class="media-thumb" style="border-radius:10px 10px 0 0"><img src=a.url.clone() alt=""/></div> })}
+                    {is_image.then(|| view! {
+                        <crate::framing::FocusPicker url=a.url.clone() focus=focus.into() on_change=Callback::new(move |f| focus.set(Some(f))) readonly=!can(&space.get_untracked(), "assets:write")/>
+                        <div class="row card-body" style="padding-bottom:0"><p class="help grow">"Cliquez sur ce qui doit rester visible quand l’image est recadrée."</p>
+                            {move || focus.get().is_some().then(|| view! { <button class="btn btn-sm btn-ghost" on:click=move |_| focus.set(None)>"Centrer"</button> })}</div>
+                    })}
                     <div class="card-body" data-testid="asset-detail">
                         <h3 class="truncate">{a.filename.clone()}</h3>
                         <dl class="kv" style="margin:12px 0">

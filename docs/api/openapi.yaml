@@ -1272,11 +1272,24 @@ paths:
       responses: {"200": {description: OK}, "4XX": {$ref: "#/components/responses/Problem"}}
     patch:
       summary: "PATCH /spaces/{space}/assets/{id}"
+      description: "Alternative texts, attribution, folder, filename and focal point (fractions of the image; null = centre)."
       x-required-scope: "assets:write"
       parameters:
         - {name: space, in: path, required: true, schema: {type: string}}
         - {name: id, in: path, required: true, schema: {type: string}}
-      requestBody: {content: {application/json: {schema: {type: object}}}}
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                focus:
+                  type: [object, "null"]
+                  required: [x, y]
+                  additionalProperties: false
+                  properties:
+                    x: {type: number, minimum: 0, maximum: 1}
+                    y: {type: number, minimum: 0, maximum: 1}
       responses: {"200": {description: OK}, "4XX": {$ref: "#/components/responses/Problem"}}
     delete:
       summary: "DELETE /spaces/{space}/assets/{id}"

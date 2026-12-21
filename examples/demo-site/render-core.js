@@ -67,12 +67,23 @@ export function link(value, refs, cls, fallback = 'En savoir plus') {
   return h('a', { class: cls, href: href(value, refs) }, value.label || fallback);
 }
 
+const RATIOS = ['16:9', '3:2', '4:3', '1:1', '4:5', '3:4'];
+const step = (n) => Math.round(Math.min(1, Math.max(0, n)) * 20) * 5;
+
+/** Classes framing an image: chosen format and point to keep visible (see blocks.css). */
+function framing(value, asset) {
+  const classes = RATIOS.includes(value.ratio) ? [`crop-${value.ratio.replace(':', 'x')}`] : [];
+  const f = value.focus || asset.focus;
+  if (typeof f?.x === 'number' && typeof f?.y === 'number') classes.push('focus', `fx-${step(f.x)}`, `fy-${step(f.y)}`);
+  return classes.map((c) => ` ${c}`).join('');
+}
+
 export function image(value, refs, cls) {
   const id = value?.assetId;
   if (!id) return null;
   const a = refs.assets?.[id];
   if (!a) return h('div', { class: `${cls} img-pending`, 'data-asset-pending': id }, 'Image en cours de traitement…');
-  const img = h('img', { class: cls, src: a.url, alt: value.alt || a.alt || '', width: a.width, height: a.height, loading: 'lazy' });
+  const img = h('img', { class: cls + framing(value, a), src: a.url, alt: value.alt || a.alt || '', width: a.width, height: a.height, loading: 'lazy' });
   const sources = (a.variants || []).filter((v) => v.size < a.size)
     .sort((x, y) => x.size - y.size)
     .map((v) => h('source', { type: v.mime, srcset: v.url, width: v.width, height: v.height }));

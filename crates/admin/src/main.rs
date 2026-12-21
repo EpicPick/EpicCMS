@@ -3,6 +3,7 @@ mod api;
 mod app;
 mod editor;
 mod epic;
+mod framing;
 mod library;
 mod pages;
 mod projects;

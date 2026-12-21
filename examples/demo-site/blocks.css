@@ -164,6 +164,13 @@
   .s-d-text-medium :is(p,li) { font-size: 16px !important; } .s-d-text-medium :is(h1,h2,h3) { font-size: 32px !important; }
   .s-d-text-large :is(p,li) { font-size: 20px !important; } .s-d-text-large :is(h1,h2,h3) { font-size: 44px !important; }
 }
+/* image framing: the format and the focal point come from the editor, in steps of 5 %.
+   They win over the format of the design, except for round portraits and logos. */
+img[class*=" crop-"]:not(.avatar, .logo-img) { width: 100%; height: auto !important; max-height: none !important; object-fit: cover !important; }
+.crop-16x9:not(.avatar, .logo-img) { aspect-ratio: 16 / 9 !important; } .crop-3x2:not(.avatar, .logo-img) { aspect-ratio: 3 / 2 !important; } .crop-4x3:not(.avatar, .logo-img) { aspect-ratio: 4 / 3 !important; } .crop-1x1:not(.avatar, .logo-img) { aspect-ratio: 1 / 1 !important; } .crop-4x5:not(.avatar, .logo-img) { aspect-ratio: 4 / 5 !important; } .crop-3x4:not(.avatar, .logo-img) { aspect-ratio: 3 / 4 !important; }
+.focus { object-position: var(--fx, 50%) var(--fy, 50%); }
+.fx-0 { --fx: 0%; } .fx-5 { --fx: 5%; } .fx-10 { --fx: 10%; } .fx-15 { --fx: 15%; } .fx-20 { --fx: 20%; } .fx-25 { --fx: 25%; } .fx-30 { --fx: 30%; } .fx-35 { --fx: 35%; } .fx-40 { --fx: 40%; } .fx-45 { --fx: 45%; } .fx-50 { --fx: 50%; } .fx-55 { --fx: 55%; } .fx-60 { --fx: 60%; } .fx-65 { --fx: 65%; } .fx-70 { --fx: 70%; } .fx-75 { --fx: 75%; } .fx-80 { --fx: 80%; } .fx-85 { --fx: 85%; } .fx-90 { --fx: 90%; } .fx-95 { --fx: 95%; } .fx-100 { --fx: 100%; }
+.fy-0 { --fy: 0%; } .fy-5 { --fy: 5%; } .fy-10 { --fy: 10%; } .fy-15 { --fy: 15%; } .fy-20 { --fy: 20%; } .fy-25 { --fy: 25%; } .fy-30 { --fy: 30%; } .fy-35 { --fy: 35%; } .fy-40 { --fy: 40%; } .fy-45 { --fy: 45%; } .fy-50 { --fy: 50%; } .fy-55 { --fy: 55%; } .fy-60 { --fy: 60%; } .fy-65 { --fy: 65%; } .fy-70 { --fy: 70%; } .fy-75 { --fy: 75%; } .fy-80 { --fy: 80%; } .fy-85 { --fy: 85%; } .fy-90 { --fy: 90%; } .fy-95 { --fy: 95%; } .fy-100 { --fy: 100%; }
 /* forms */
 .form-block form { display: grid; gap: 16px; max-width: 640px; font-family: system-ui, sans-serif; }
 .form-field { display: grid; gap: 6px; font-weight: 600; font-size: 15px; }

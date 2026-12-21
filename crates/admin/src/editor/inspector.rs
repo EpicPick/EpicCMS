@@ -270,6 +270,7 @@ fn asset_field(
     readonly: bool,
 ) -> AnyView {
     let open = RwSignal::new(false);
+    let framing = RwSignal::new(false);
     let current = move || {
         value
             .get()
@@ -282,11 +283,21 @@ fn asset_field(
                 None => view! { <span class="asset-thumb-sm"></span><span class="grow small muted">"Aucun média"</span> }.into_any(),
             }}
             <button type="button" class="btn btn-sm" disabled=readonly on:click=move |_| open.set(true) data-testid="pick-asset">{move || if current().is_some() { "Changer" } else { "Choisir" }}</button>
+            {move || (current().is_some() && !readonly).then(|| view! { <button type="button" class="btn btn-sm" on:click=move |_| framing.set(true) data-testid="frame-asset">"Cadrer"</button> })}
             {move || current().is_some().then(|| view! { <button type="button" class="btn btn-sm btn-ghost" disabled=readonly on:click=move |_| on_change.run(Value::Null)>"Retirer"</button> })}
         </div>
         {move || open.get().then(|| { let accept = accept.clone(); view! {
-            <AssetPicker model accept on_pick=Callback::new(move |id: Uuid| { on_change.run(json!({"assetId": id})); open.set(false); }) on_close=Callback::new(move |_| open.set(false))/>
+            <AssetPicker model accept on_pick=Callback::new(move |id: Uuid| {
+                let mut next = json!({"assetId": id});
+                // the format belongs to the place in the page, the focal point to the image
+                if let Some(ratio) = value.get_untracked().and_then(|v| v.get("ratio").cloned()) { next["ratio"] = ratio; }
+                on_change.run(next); open.set(false);
+            }) on_close=Callback::new(move |_| open.set(false))/>
         }})}
+        {move || framing.get().then(|| value.get_untracked()).flatten().map(|v| view! {
+            <crate::framing::FramingDialog slug=model.slug() value=v on_close=Callback::new(move |_| framing.set(false))
+                on_save=Callback::new(move |v: Value| { framing.set(false); on_change.run(v); })/>
+        })}
     }
     .into_any()
 }
@@ -299,6 +310,7 @@ fn assets_field(
     readonly: bool,
 ) -> AnyView {
     let open = RwSignal::new(false);
+    let framing = RwSignal::new(None::<usize>);
     let list = move || {
         value
             .get()
@@ -309,6 +321,7 @@ fn assets_field(
         <div class="row-wrap">
             {move || list().into_iter().enumerate().map(|(i, v)| { let id = v.get("assetId").and_then(Value::as_str).unwrap_or("").to_string(); view! {
                 <span class="asset-pick"><img src=asset_thumb(model, &id) alt=""/>
+                    {(!readonly).then(|| view! { <button type="button" class="btn btn-sm" on:click=move |_| framing.set(Some(i))>"Cadrer"</button> })}
                     <button type="button" class="btn btn-sm btn-ghost btn-icon" aria-label="Retirer" disabled=readonly on:click=move |_| {
                         let mut l = list(); l.remove(i); on_change.run(if l.is_empty() { Value::Null } else { Value::Array(l) });
                     }><Icon name="close" class="nav-icon"/></button></span>
@@ -318,6 +331,14 @@ fn assets_field(
         {move || open.get().then(|| { let accept = accept.clone(); view! {
             <AssetPicker model accept on_pick=Callback::new(move |id: Uuid| { let mut l = list(); l.push(json!({"assetId": id})); on_change.run(Value::Array(l)); open.set(false); }) on_close=Callback::new(move |_| open.set(false))/>
         }})}
+        {move || framing.get().and_then(|i| untrack(list).into_iter().nth(i).map(|v| view! {
+            <crate::framing::FramingDialog slug=model.slug() value=v on_close=Callback::new(move |_| framing.set(None))
+                on_save=Callback::new(move |v: Value| {
+                    framing.set(None);
+                    let mut l = untrack(list);
+                    if let Some(x) = l.get_mut(i) { *x = v; on_change.run(Value::Array(l)); }
+                })/>
+        }))}
     }
     .into_any()
 }

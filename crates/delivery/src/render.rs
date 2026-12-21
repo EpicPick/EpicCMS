@@ -315,6 +315,28 @@ fn link(value: &Value, refs: &Value, cls: &str, fallback: &str) -> Option<Node> 
     )
 }
 
+/// Classes framing an image: chosen format and point to keep visible (see blocks.css).
+fn framing(value: &Value, asset: &Value) -> String {
+    let mut out = String::new();
+    if let Some(r) = get(value, "ratio")
+        .as_str()
+        .filter(|r| epiccms_domain::document::ASSET_RATIOS.contains(r))
+    {
+        out.push_str(&format!(" crop-{}", r.replace(':', "x")));
+    }
+    let own = get(value, "focus");
+    let focus = if truthy(own) {
+        own
+    } else {
+        get(asset, "focus")
+    };
+    if let (Some(x), Some(y)) = (get(focus, "x").as_f64(), get(focus, "y").as_f64()) {
+        let step = |n: f64| (n.clamp(0.0, 1.0) * 20.0).round() as u32 * 5;
+        out.push_str(&format!(" focus fx-{} fy-{}", step(x), step(y)));
+    }
+    out
+}
+
 fn image(value: &Value, refs: &Value, cls: &str) -> Option<Node> {
     let id = get(value, "assetId");
     if !truthy(id) {
@@ -338,7 +360,7 @@ fn image(value: &Value, refs: &Value, cls: &str) -> Option<Node> {
     };
     let num = |v: &Value| (!v.is_null()).then(|| js_string(v));
     let img = h("img")
-        .s("class", cls)
+        .s("class", &format!("{cls}{}", framing(value, a)))
         .a("src", Some(js_string(get(a, "url"))))
         .s("alt", &alt)
         .a("width", num(get(a, "width")))

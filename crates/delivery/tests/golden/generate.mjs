@@ -31,6 +31,7 @@ const rich = (text) => ({ type: 'doc', content: [
 ] });
 const img = { assetId: '0190bbbb-0000-7000-8000-000000000001', alt: '' };
 const missing = { assetId: '0190bbbb-0000-7000-8000-00000000dead' };
+const centred = { assetId: '0190bbbb-0000-7000-8000-000000000002' };
 const url = { kind: 'url', url: 'https://exemple.fr/a?b=1&c="2"', label: 'Voir & comparer' };
 const page = { kind: 'content', contentId: '0190cccc-0000-7000-8000-000000000001' };
 const refs = {
@@ -43,7 +44,9 @@ const refs = {
       { mime: 'image/webp', url: 'https://cms.test/a.webp', width: 1200, height: 800, size: 40000 },
       { mime: 'image/avif', url: 'https://cms.test/a.avif', width: 1200, height: 800, size: 30000 },
       { mime: 'image/png', url: 'https://cms.test/a.png', width: 1200, height: 800, size: 120000 },
-    ] } },
+    ] },
+    // the focal point of the media applies unless the content sets its own
+    '0190bbbb-0000-7000-8000-000000000002': { url: 'https://cms.test/b.jpg', width: 900, height: 600, size: 10, focus: { x: 0.125, y: 1 } } },
 };
 const b = (component, fields, items) => ({ component, fields: items ? { ...fields, items } : fields });
 const everything = [
@@ -89,6 +92,9 @@ const everything = [
   b('newsletter', { title: 'News', text: 'T', privacy: 'P', action: url, button_label: 'Go' }),
   b('newsletter', { title: 'News', action: url }),
   b('media', { image: img, caption: 'Légende', layout: 'wide' }),
+  b('media', { image: { ...img, ratio: '16:9', focus: { x: 0.524, y: 0.026 } } }),
+  b('media', { image: { ...centred, ratio: '4:5' } }),
+  b('media', { image: { ...centred, ratio: 'url(x)', focus: { x: 3, y: -1 } } }),
   b('video', { title: 'Film', video: url, caption: 'C' }),
   b('video', { poster: img }),
   b('map', { title: 'Plan', address: '12 rue de l’Été, Lyon & co', directions: 'Métro A' }),

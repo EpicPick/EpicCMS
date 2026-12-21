@@ -21,6 +21,7 @@ pub struct AssetRow {
     pub height: Option<i32>,
     pub variants: Option<Value>,
     pub alt: Value,
+    pub focus: Option<Value>,
     pub attribution: Option<String>,
     pub status: String,
     pub rejection_reason: Option<String>,
@@ -30,7 +31,7 @@ pub struct AssetRow {
 }
 
 const COLS: &str = "id, space_id, folder_id, object_key, filename, declared_mime, mime, size_bytes, max_bytes, sha256, \
-    width, height, variants, alt, attribution, status, rejection_reason, upload_expires_at, created_at, updated_at";
+    width, height, variants, alt, focus, attribution, status, rejection_reason, upload_expires_at, created_at, updated_at";
 
 /// Lease one image without holding a connection while encoding. A crashed
 /// worker's lease expires and the next attempt can reuse the same objects.
@@ -209,17 +210,19 @@ pub async fn mark_rejected<'e>(
     .map(|_| ())
 }
 
+#[allow(clippy::too_many_arguments)]
 pub async fn update_meta<'e>(
     db: impl PgExecutor<'e>,
     space_id: Uuid,
     id: Uuid,
     alt: &Value,
+    focus: Option<&Value>,
     attribution: Option<&str>,
     folder_id: Option<Uuid>,
     filename: &str,
 ) -> Result<AssetRow, sqlx::Error> {
     sqlx::query_as(crate::sql!(
-        "UPDATE assets SET alt = $3, attribution = $4, folder_id = $5, filename = $6, updated_at = now()
+        "UPDATE assets SET alt = $3, attribution = $4, folder_id = $5, filename = $6, focus = $7, updated_at = now()
          WHERE space_id = $1 AND id = $2 RETURNING {COLS}"
     ))
     .bind(space_id)
@@ -228,6 +231,7 @@ pub async fn update_meta<'e>(
     .bind(attribution)
     .bind(folder_id)
     .bind(filename)
+    .bind(focus)
     .fetch_one(db)
     .await
 }

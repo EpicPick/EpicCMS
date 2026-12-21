@@ -10,6 +10,7 @@ pub mod preview;
 
 pub use epiccms_domain::compatibility::SiteBlocks;
 pub use epiccms_domain::diff::DocumentDiff;
+pub use epiccms_domain::document::FocusPoint;
 pub use epiccms_domain::library::Organization;
 pub use epiccms_domain::ops::{NewBlock, Operation};
 pub use epiccms_domain::schema::{
@@ -1455,6 +1456,9 @@ pub struct DeliveryAsset {
     pub width: Option<i32>,
     pub height: Option<i32>,
     pub alt: Option<String>,
+    /// Point to keep visible when the image is cropped (fractions). Absent = centre.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub focus: Option<FocusPoint>,
     pub attribution: Option<String>,
 }
 
@@ -1495,6 +1499,8 @@ pub struct AssetDto {
     pub width: Option<i32>,
     pub height: Option<i32>,
     pub alt: BTreeMap<String, String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub focus: Option<FocusPoint>,
     pub attribution: Option<String>,
     pub folder_id: Option<Uuid>,
     pub status: String,
@@ -1535,6 +1541,9 @@ pub struct UploadTicket {
 #[serde(rename_all = "camelCase")]
 pub struct UpdateAssetRequest {
     pub alt: Option<BTreeMap<String, String>>,
+    /// `null` puts the focal point back to the centre.
+    #[serde(default, with = "double_option")]
+    pub focus: Option<Option<FocusPoint>>,
     #[serde(default, with = "double_option")]
     pub attribution: Option<Option<String>>,
     #[serde(default, with = "double_option")]

@@ -48,8 +48,15 @@ pub fn sanitize_filename(name: &str) -> AppResult<String> {
     Ok(cleaned)
 }
 
+pub(crate) fn focus_of(a: &AssetRow) -> Option<FocusPoint> {
+    a.focus
+        .as_ref()
+        .and_then(|f| serde_json::from_value(f.clone()).ok())
+}
+
 pub fn to_dto(app: &App, space_ref: &str, a: AssetRow) -> AssetDto {
     let alt: BTreeMap<String, String> = serde_json::from_value(a.alt.clone()).unwrap_or_default();
+    let focus = focus_of(&a);
     let url = app.url(&format!(
         "/api/v1/spaces/{space_ref}/assets/{}/content",
         a.id
@@ -68,6 +75,7 @@ pub fn to_dto(app: &App, space_ref: &str, a: AssetRow) -> AssetDto {
         width: a.width,
         height: a.height,
         alt,
+        focus,
         attribution: a.attribution,
         folder_id: a.folder_id,
         status: a.status,
@@ -418,6 +426,17 @@ pub async fn update(
             .filter(|(_, v)| !v.trim().is_empty())
             .collect();
     }
+    let focus = match req.focus {
+        Some(Some(f)) if !f.is_valid() => {
+            return Err(AppError::invalid(
+                "/focus",
+                "invalid_focus",
+                "focus x and y must be between 0 and 1",
+            ));
+        }
+        Some(f) => f.map(|f| json!(f)),
+        None => a.focus.clone(),
+    };
     let attribution = match req.attribution {
         Some(v) => v,
         None => a.attribution.clone(),
@@ -436,6 +455,7 @@ pub async fn update(
         access.id(),
         id,
         &serde_json::to_value(&alt).unwrap_or_default(),
+        focus.as_ref(),
         attribution.as_deref(),
         folder,
         &filename,
@@ -448,7 +468,7 @@ pub async fn update(
         Some(access.id()),
         "asset.updated",
         Some(("asset", id)),
-        json!({"alt": alt, "filename": filename}),
+        json!({"alt": alt, "focus": focus, "filename": filename}),
     )
     .await?;
     tx.commit().await?;

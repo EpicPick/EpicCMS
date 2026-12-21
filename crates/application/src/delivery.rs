@@ -326,6 +326,7 @@ async fn build(
             } else {
                 public_asset_url(app, &access.space.slug, a.id, &a.filename)
             };
+            let focus = crate::assets::focus_of(&a);
             references.assets.insert(
                 a.id,
                 DeliveryAsset {
@@ -338,6 +339,7 @@ async fn build(
                     width: a.width,
                     height: a.height,
                     alt,
+                    focus,
                     attribution: a.attribution,
                 },
             );

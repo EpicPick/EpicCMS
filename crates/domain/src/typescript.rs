@@ -10,7 +10,10 @@ use std::fmt::Write;
 const PRELUDE: &str = r#"export interface EpicAsset {
   assetId: string;
   alt?: string;
-  focus?: unknown;
+  /** Point to keep visible, from 0 to 1. Falls back to the focus of the referenced asset. */
+  focus?: { x: number; y: number };
+  /** Format chosen in the editor. Without it, your design decides. */
+  ratio?: "16:9" | "3:2" | "4:3" | "1:1" | "4:5" | "3:4";
 }
 export interface EpicRelation {
   contentId: string;

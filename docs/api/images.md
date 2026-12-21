@@ -1,4 +1,43 @@
-# Images WebP et AVIF
+# Images
+
+## Cadrage et point d’intérêt
+
+Quand un site recadre une photo, le **point d’intérêt** indique ce qui doit rester visible.
+Le fichier original et ses variantes ne sont jamais modifiés.
+
+- **Médias** : cliquer sur l’image (ou placer le point avec les flèches), puis
+  **Enregistrer**. Le réglage vaut partout où l’image est utilisée.
+- **Dans une page** : **Cadrer** choisit un format (16:9, 3:2, 4:3, 1:1, 4:5, 3:4 ou
+  « Selon le site ») et, au besoin, un autre point d’intérêt pour ce seul emplacement.
+
+Il n’y a pas de découpe libre ni de zoom : le format et le point suffisent à cadrer.
+Les réglages d’une page suivent ses révisions ; celui du média est commun et immédiat.
+Une boutique qui garde ses pages en cache l’affiche à leur prochain rafraîchissement.
+
+### Côté site
+
+`references.assets[id].focus` contient `{"x":0.2,"y":0.75}` : des fractions de la largeur
+et de la hauteur, de 0 à 1. Sans réglage, `focus` est absent et le centre s’applique.
+La valeur du champ peut porter son propre `focus`, prioritaire, et un `ratio` :
+
+```json
+{"assetId":"…","alt":"Établi","ratio":"16:9","focus":{"x":0.2,"y":0.75}}
+```
+
+Le rendu HTML d’EpicCMS, Shopware, PrestaShop et le site de démonstration les appliquent
+(par pas de 5 %). Dans un autre site :
+
+```js
+const focus = value.focus ?? asset.focus ?? { x: 0.5, y: 0.5 };
+img.style.objectFit = 'cover';
+img.style.objectPosition = `${focus.x * 100}% ${focus.y * 100}%`;
+if (value.ratio) img.style.aspectRatio = value.ratio.replace(':', ' / ');
+```
+
+`PATCH /api/v1/spaces/{space}/assets/{id}` accepte `focus` ; `null` revient au centre.
+Migration `0024_asset_focus.sql`. Décision : [ADR-015](../adr/ADR-015-image-framing.md).
+
+## Formats WebP et AVIF
 
 Dans **Médias**, sélectionner un JPEG ou un PNG. La rubrique **Formats optimisés**
 affiche la taille et les dimensions de chaque fichier généré. Cliquer sur un format

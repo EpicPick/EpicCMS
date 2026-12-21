@@ -374,6 +374,24 @@ fn parse_uuid(v: Option<&Value>) -> Option<Uuid> {
         .and_then(|s| Uuid::parse_str(s).ok())
 }
 
+/// Formats an image can be framed in, as `width:height`. A closed list, so that sites can
+/// map each one to a class.
+pub const ASSET_RATIOS: [&str; 6] = ["16:9", "3:2", "4:3", "1:1", "4:5", "3:4"];
+
+/// The part of an image that must stay visible, as fractions of its width and height.
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct FocusPoint {
+    pub x: f64,
+    pub y: f64,
+}
+
+impl FocusPoint {
+    pub fn is_valid(&self) -> bool {
+        (0.0..=1.0).contains(&self.x) && (0.0..=1.0).contains(&self.y)
+    }
+}
+
 fn validate_asset(v: &Value, path: &str, accept: &[String], ctx: &mut Ctx) {
     let Some(o) = v.as_object() else {
         ctx.issue(
@@ -384,7 +402,7 @@ fn validate_asset(v: &Value, path: &str, accept: &[String], ctx: &mut Ctx) {
         return;
     };
     for k in o.keys() {
-        if !matches!(k.as_str(), "assetId" | "alt" | "focus") {
+        if !matches!(k.as_str(), "assetId" | "alt" | "focus" | "ratio") {
             ctx.issue(
                 path,
                 "unknown_property",
@@ -407,6 +425,24 @@ fn validate_asset(v: &Value, path: &str, accept: &[String], ctx: &mut Ctx) {
             format!("{path}/alt"),
             "invalid_type",
             "alt must be a string",
+        );
+    }
+    if let Some(focus) = o.get("focus")
+        && !FocusPoint::deserialize(focus).is_ok_and(|f| f.is_valid())
+    {
+        ctx.issue(
+            format!("{path}/focus"),
+            "invalid_focus",
+            "focus must be {\"x\": 0..1, \"y\": 0..1}",
+        );
+    }
+    if let Some(ratio) = o.get("ratio")
+        && !ratio.as_str().is_some_and(|r| ASSET_RATIOS.contains(&r))
+    {
+        ctx.issue(
+            format!("{path}/ratio"),
+            "invalid_ratio",
+            format!("ratio must be one of: {}", ASSET_RATIOS.join(", ")),
         );
     }
 }
@@ -822,6 +858,34 @@ pub fn default_fields(schema: &ComponentSchema) -> Map<String, Value> {
 pub(crate) mod tests {
     use super::*;
     use serde_json::json;
+
+    #[test]
+    fn image_framing_is_bounded() {
+        let check = |extra: Value| {
+            let mut v = json!({"assetId": Uuid::now_v7()});
+            v.as_object_mut()
+                .unwrap()
+                .extend(extra.as_object().unwrap().clone());
+            let mut ctx = Ctx {
+                lookup: None,
+                issues: vec![],
+                refs: References::default(),
+                block_ids: HashSet::new(),
+            };
+            validate_asset(&v, "/image", &[], &mut ctx);
+            ctx.issues.into_iter().map(|i| i.code).collect::<Vec<_>>()
+        };
+        assert!(check(json!({"focus":{"x":0,"y":1},"ratio":"16:9"})).is_empty());
+        for bad in [
+            json!({"x":1.1,"y":0}),
+            json!({"x":0.5}),
+            json!("50% 50%"),
+            json!({"x":0.5,"y":0.5,"z":1}),
+        ] {
+            assert_eq!(check(json!({"focus":bad})), ["invalid_focus"]);
+        }
+        assert_eq!(check(json!({"ratio":"url(x)"})), ["invalid_ratio"]);
+    }
 
     #[test]
     fn prestashop_ids_are_canonical_positive_integers() {
