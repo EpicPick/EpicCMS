@@ -22,6 +22,7 @@ pub fn icon_path(name: &str) -> &'static str {
         "close" => "M6 6l12 12 M18 6L6 18",
         "copy" => "M8 8h12v12H8z M4 16V4h12",
         "inbox" => "M3 13l3-9h12l3 9v7H3z M3 13h5l1 3h6l1-3h5",
+        "split" => "M4 4h7v16H4z M13 4h7v16h-7z M7 9v0.01 M16 9v6",
         "calendar" => "M4 5h16v15H4z M4 10h16 M8 3v4 M16 3v4",
         "bookmark" => "M6 3h12v18l-6-4-6 4z",
         "undo" => "M4 9h10a6 6 0 0 1 0 12H8 M8 5L4 9l4 4",

@@ -3,6 +3,7 @@
 mod assistant;
 mod checks;
 mod discussion;
+pub mod experiment;
 pub mod history;
 pub mod inspector;
 pub mod model;

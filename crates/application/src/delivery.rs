@@ -218,6 +218,10 @@ async fn build(
         .unwrap_or_else(|_| vec![row.locale.clone()]);
     let mut docs = [Document::from_value(row.content.clone()).map_err(AppError::Internal)?];
     crate::saved::resolve(app, space_id, &mut docs, &source_locales, preview).await?;
+    // the editor keeps both variants; visitors receive what the test says
+    if preview.is_none() {
+        crate::experiments::apply(app, space_id, &mut docs).await?;
+    }
     let [doc] = docs;
     let mut references = References::default();
     let mut visited: HashSet<Uuid> = HashSet::from([row.item_id]);
@@ -250,6 +254,7 @@ async fn build(
                     let mut docs =
                         [Document::from_value(r.content.clone()).map_err(AppError::Internal)?];
                     crate::saved::resolve(app, space_id, &mut docs, &source_locales, None).await?;
+                    crate::experiments::apply(app, space_id, &mut docs).await?;
                     let [d] = docs;
                     let f = d.fields.clone();
                     next.push(d);

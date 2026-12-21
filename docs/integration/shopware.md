@@ -226,3 +226,10 @@ et que la traduction reçoit une nouvelle session.
   versionnés : lancer `bin/build-administration.sh` après l’installation.
 - Le libellé enregistré avec un produit n’est qu’un secours : le nom affiché vient de
   la boutique.
+
+## Tests A/B et formulaires
+
+Les [tests A/B](../api/experiments.md) et les [formulaires](../api/forms.md) placés dans une page
+ou une région fonctionnent sans modifier Shopware. Les deux versions d’un test sont dans la même
+page en cache ; un changement de pourcentage purge seulement les pages concernées, à condition
+que le webhook soit configuré. Détails : [et le cache de mon site ?](../api/experiments.md#et-le-cache-de-mon-site-)

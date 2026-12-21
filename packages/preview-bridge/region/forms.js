@@ -31,6 +31,7 @@ export function enhanceForms(root) {
       const data = await res.json().catch(() => ({}));
       if (res.ok) {
         form.reset();
+        form.dispatchEvent(new CustomEvent('epic-form-sent', { bubbles: true }));
         say(data.message || 'Merci, votre message a bien été envoyé.', 'ok');
       } else {
         const errors = Array.isArray(data.errors) ? data.errors : [];

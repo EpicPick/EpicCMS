@@ -114,6 +114,13 @@ copie, gabarit ou bloc synchronisé ([guide](docs/api/blocks.md)).
 <tr><td width="50%"><img src="docs/recette/captures/53-formulaire.png" alt="Formulaire sur le site"><br><sub>[Formulaire](docs/api/forms.md) sur le site</sub></td><td width="50%"><img src="docs/recette/captures/55-relecture-client.png" alt="Page de relecture ouverte par un client"><br><sub>[Relecture](docs/api/reviews.md) par le client, sans compte</sub></td></tr>
 </table>
 
+### Tester deux versions d’une section
+
+[Tests A/B](docs/api/experiments.md) sur n’importe quel contenu : choisissez le pourcentage de
+visiteurs, gardez la meilleure version. Epic propose les variantes et lit les résultats.
+
+<p><img src="docs/recette/captures/58-tests-ab.png" alt="Résultats d’un test A/B et curseur de répartition des visiteurs"></p>
+
 ### Et aussi
 
 <table>
@@ -165,6 +172,7 @@ npx playwright test -c tests/e2e/playwright.config.ts    # recette navigateur (s
 | Intégrer un site (Delivery, Preview Bridge) | [docs/integration/site.md](docs/integration/site.md) |
 | Configurer un agent MCP | [docs/integration/mcp.md](docs/integration/mcp.md) |
 | API (OpenAPI 3.1) | [docs/api/openapi.yaml](docs/api/openapi.yaml), servie sur `/api/v1/openapi.yaml` |
+| Tests A/B, résultats et cache des sites | [docs/api/experiments.md](docs/api/experiments.md) |
 | Richtext (AST) | [docs/api/richtext.md](docs/api/richtext.md) |
 | Modèles de pages et duplication d’espaces | [docs/api/templates.md](docs/api/templates.md) |
 | Modèle de menaces | [docs/security/threat-model.md](docs/security/threat-model.md) |

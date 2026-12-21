@@ -642,3 +642,11 @@ epic-site-preview iframe { flex:1; min-height:0; border:1px solid var(--ec-borde
 .answer dt { color: var(--ec-text-muted); font-size: var(--ec-fs-sm); }
 .answer dd { margin: 0; white-space: pre-line; overflow-wrap: anywhere; }
 .tag-error { background: var(--ec-danger-soft); color: var(--ec-danger); }
+.split-field input[type="range"] { width: 100%; accent-color: var(--ec-accent); }
+.ab-results { margin: var(--ec-sp-4) 0; display: grid; gap: var(--ec-sp-2); }
+.ab-row { display: grid; grid-template-columns: 18px minmax(0, 1fr) auto; gap: 4px var(--ec-sp-2); align-items: center; }
+.ab-row > .xs { grid-column: 2 / -1; }
+.ab-bar { height: 10px; border-radius: 5px; background: var(--ec-surface-sunken); overflow: hidden; }
+.ab-bar span { display: block; height: 100%; background: var(--ec-accent); border-radius: 5px; }
+.ab-reading { display: flex; gap: var(--ec-sp-2); align-items: flex-start; margin: 0; font-size: var(--ec-fs-sm); background: var(--ec-surface-sunken); border-radius: var(--ec-radius-sm); padding: var(--ec-sp-3); }
+.ab-reading.decided { background: var(--ec-success-soft); color: var(--ec-success); font-weight: 600; }

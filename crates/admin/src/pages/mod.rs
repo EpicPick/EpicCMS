@@ -4,6 +4,7 @@ pub mod campaigns;
 pub mod components;
 pub mod contents;
 pub mod dashboard;
+pub mod experiments;
 pub mod explorer;
 pub mod media;
 pub mod settings;

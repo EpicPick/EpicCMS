@@ -81,6 +81,42 @@ impl Scripted {
                 "check_content",
                 call(&c, "check_content", json!({"content_id":home})).await,
             );
+        } else if let Some(ids) = text.strip_prefix("ab:") {
+            let (page, block) = ids.split_once('/').unwrap();
+            let b = |title: &str| json!({"component":"hero","fields":{"title":title},"style":{"background":"dark"}});
+            record(
+                "propose_experiment",
+                call(
+                    &c,
+                    "propose_experiment",
+                    json!({"content_id":page,"block_id":block,"variant":b("Version B"),
+                "name":"Titre direct","share":20,"hypothesis":"Un titre plus direct"}),
+                )
+                .await,
+            );
+        } else if let Some(id) = text.strip_prefix("ab-decide:") {
+            record(
+                "list_experiments",
+                call(&c, "list_experiments", json!({})).await,
+            );
+            record(
+                "finish(no winner)",
+                call(
+                    &c,
+                    "propose_experiment_change",
+                    json!({"experiment_id":id,"action":"finish","reason":"x"}),
+                )
+                .await,
+            );
+            record(
+                "propose_experiment_change",
+                call(
+                    &c,
+                    "propose_experiment_change",
+                    json!({"experiment_id":id,"share":60,"reason":"Apprendre plus vite"}),
+                )
+                .await,
+            );
         } else if text == "catalogue" {
             record(
                 "search_products",
@@ -1422,4 +1458,82 @@ async fn epic_prepares_a_campaign_with_a_shared_banner(pool: sqlx::PgPool) {
     );
     let scheduled = env.admin.ok(Method::POST, &url, json!({})).await;
     assert_eq!(scheduled["status"], "scheduled");
+}
+
+#[sqlx::test(migrator = "epiccms_persistence::MIGRATOR")]
+async fn epic_proposes_and_adjusts_an_ab_test(pool: sqlx::PgPool) {
+    let script = Arc::new(Scripted::default());
+    let env = start_chat(pool, Arc::new(Shared(script.clone()))).await;
+    script.base.set(env.base.clone()).unwrap();
+    env.space("alpha", None).await;
+    env.consent("alpha").await;
+    let base = "/api/v1/spaces/alpha";
+    env.admin
+        .ok(
+            Method::POST,
+            &format!("{base}/kits/starter/install"),
+            json!({}),
+        )
+        .await;
+    let home = env.page("alpha", "Accueil", "/").await;
+    let id = home["id"].as_str().unwrap();
+    let block = home["document"]["fields"]["body"][0]["id"]
+        .as_str()
+        .unwrap();
+    let ask = async |text: String| {
+        let chat = env
+            .admin
+            .ok(Method::POST, &format!("{base}/assistant/chat"), say(&text))
+            .await;
+        chat["plan"].clone()
+    };
+    let apply = async |plan: &Value| {
+        let url = format!(
+            "{base}/assistant/plans/{}/apply",
+            plan["id"].as_str().unwrap()
+        );
+        let r = env.admin.ok(Method::POST, &url, json!({})).await;
+        assert_eq!(r["failed"], json!(null), "{r}");
+    };
+    let plan = ask(format!("ab:{id}/{block}")).await;
+    assert!(plan.is_object(), "{:?}", script.log.lock().unwrap());
+    // the preview of the proposal shows version B
+    let shown = &plan["preview"]["pages"][0]["fields"]["body"][0];
+    assert_eq!(shown["experiment"]["show"], "b", "{plan}");
+    apply(&plan).await;
+    let tests = env.admin.json(&format!("{base}/experiments")).await;
+    let t = &tests[0];
+    assert_eq!(
+        (&t["status"], &t["share"], &t["name"]),
+        (&json!("draft"), &json!(20), &json!("Titre direct"))
+    );
+    let doc = env.admin.json(&format!("{base}/contents/{id}")).await;
+    let section = &doc["document"]["fields"]["body"][0];
+    assert_eq!(
+        section["fields"]["a"][0]["id"], block,
+        "A keeps its identity"
+    );
+    assert_eq!(section["fields"]["b"][0]["style"]["background"], "dark");
+
+    env.publish("alpha", id, doc["version"].as_i64().unwrap())
+        .await;
+    let test = t["id"].as_str().unwrap();
+    env.admin
+        .ok(
+            Method::PUT,
+            &format!("{base}/experiments/{test}"),
+            json!({"action":"start"}),
+        )
+        .await;
+    let plan = ask(format!("ab-decide:{test}")).await;
+    // staged: the split does not move before the approval
+    let share = async || env.admin.json(&format!("{base}/experiments")).await[0]["share"].clone();
+    assert_eq!(share().await, 20);
+    apply(&plan).await;
+    assert_eq!(share().await, 60);
+    let log = script.log.lock().unwrap();
+    assert!(
+        log.iter()
+            .any(|(n, failed, _)| n == "finish(no winner)" && *failed)
+    );
 }

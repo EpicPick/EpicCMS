@@ -120,3 +120,10 @@ lecture seule mis à jour depuis le dépôt EpicCMS :
 git subtree split --prefix=integrations/prestashop/epiccms -b prestashop-split
 git push https://github.com/EpicPick/epiccms-prestashop.git prestashop-split:main
 ```
+
+## Tests A/B et formulaires
+
+Les [tests A/B](../api/experiments.md) et les [formulaires](../api/forms.md) placés dans une page
+ou une région fonctionnent sans modifier PrestaShop. Les deux versions d’un test sont dans la même
+page en cache ; un changement de pourcentage purge seulement les pages concernées, à condition
+que le webhook soit configuré. Détails : [et le cache de mon site ?](../api/experiments.md#et-le-cache-de-mon-site-)

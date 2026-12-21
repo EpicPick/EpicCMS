@@ -23,6 +23,7 @@ pub mod discussion;
 pub mod editorial;
 pub mod error;
 pub mod exchange;
+pub mod experiments;
 pub mod federation;
 pub mod folders;
 pub mod forms;

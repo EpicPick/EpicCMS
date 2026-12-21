@@ -36,6 +36,7 @@ pub mod live;
 pub mod reuse;
 pub mod review;
 pub mod site;
+pub mod testing;
 
 pub const PLAN_TTL_MINUTES: i64 = 30;
 /// The model may call tools with the session token only while the chat request runs.
@@ -93,6 +94,10 @@ enum Staged {
         blocks: Vec<Value>,
         names: Vec<String>,
         locale: String,
+    },
+    Experiment {
+        id: Uuid,
+        request: Box<SaveExperimentRequest>,
     },
     Campaign {
         name: String,
@@ -198,6 +203,17 @@ impl Staged {
                 locale: Some(locale.clone()),
                 destructive: false,
             },
+            Staged::Experiment { request, .. } => {
+                let (title, details) = testing::describe(request);
+                AssistantPlanAction {
+                    kind: "ab_test".into(),
+                    title,
+                    details,
+                    content_id: request.content_id,
+                    locale: None,
+                    destructive: request.action.as_deref() == Some("finish"),
+                }
+            }
             Staged::Campaign {
                 name,
                 starts_at,
@@ -725,6 +741,7 @@ async fn preview_page(
     {
         return;
     }
+    testing::show_proposed(app, session, &mut docs[0].fields);
     let doc = &docs[0];
     // Theme changes style the staged pages; a global is not itself a page.
     let editing_theme = key == site::THEME_PATH && doc.component == "site_theme";
@@ -1187,6 +1204,7 @@ allowed, explaining that the website must be updated to display it.\n\
 - Reusable blocks: list_saved_blocks shows the team's copies, layouts and synced blocks. For the same banner on several pages use propose_saved_block with mode synced, then place the returned `use` block first or last in each page (add_block with component synced_block, or in propose_page). Prefer an existing synced block to a duplicate. To change one, use propose_changes on its content id.\n\
 - A block may carry `style` (named choices only). Use it sparingly, for rhythm or emphasis.\n\
 - A dated operation (sales, launch, event) is a campaign: propose the pages and blocks first, then propose_campaign with their content ids (or paths of new pages) and dates. Ask for the dates if they are missing. The user schedules it: never say it is scheduled.\n\
+- A/B tests: list_experiments gives each test with its results, `verdict` and `needed`. Only a verdict a or b is a reliable winner: never announce one while it is `collecting`, whatever the rates, and say how long to wait. To test a section use propose_experiment with one clear hypothesis: change one idea at a time (promise, proof, call to action, image or layout), keep the facts true and the tone of the page. Prefer a section near the top with a link or a button, or a form as goal. Choose `share`: 50 learns fastest, 10 to 20 limits the risk of a bold idea. Use propose_experiment_change to start, pause, change the split or finish with a winner. When a test ends, suggest the next one from what was learned.\n\
 - To improve a page, call check_content first and fix what you can without inventing facts.\n\
 - To receive messages from visitors use the form block with form_field children when available.\n\
 - Publication is never done by you: the user publishes from the editor.\n\
@@ -1440,7 +1458,8 @@ pub async fn apply(
     actions.sort_by_key(|a| match a {
         Staged::Component { .. } => 0,
         Staged::SavedBlock { .. } => 1,
-        Staged::Campaign { .. } => 3,
+        Staged::Experiment { .. } => 3,
+        Staged::Campaign { .. } => 4,
         _ => 2,
     });
     let mut created_pages = HashMap::new();
@@ -1540,6 +1559,12 @@ pub async fn apply(
                 let synced = b.mode == SavedMode::Synced;
                 (synced.then_some(id), synced.then_some(locale), None)
             }),
+            Staged::Experiment { id, request } => {
+                let content = request.content_id;
+                crate::experiments::save(app, actor, access, id, *request)
+                    .await
+                    .map(|_| (content, None, None))
+            }
             Staged::Campaign {
                 name,
                 starts_at,

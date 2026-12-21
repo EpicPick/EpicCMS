@@ -76,6 +76,7 @@ pub fn inline(fields: &mut Map<String, Value>, lookup: &dyn Fn(Uuid) -> Option<V
                     match (id, source) {
                         (Some(id), Some(mut block)) => {
                             strip_synced(&mut block);
+                            mark_experiments(&mut block);
                             derive_ids(&mut block, id);
                             block["id"] = json!(id);
                             *item = block;
@@ -100,6 +101,16 @@ fn strip_synced(v: &mut Value) {
             a.iter_mut().for_each(strip_synced);
         }
         Value::Object(o) => o.values_mut().for_each(strip_synced),
+        _ => {}
+    }
+}
+
+/// A test inside a shared block is the same test on every page.
+fn mark_experiments(v: &mut Value) {
+    crate::experiment::mark(v);
+    match v {
+        Value::Array(a) => a.iter_mut().for_each(mark_experiments),
+        Value::Object(o) => o.values_mut().for_each(mark_experiments),
         _ => {}
     }
 }

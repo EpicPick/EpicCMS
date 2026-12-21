@@ -21,6 +21,7 @@ que vous pouvez modifier les contenus. Exemples de demandes :
 - « Prépare une campagne de soldes du 6 janvier au 2 février » : bannière, pages et
   [campagne](campaigns.md). Vous la vérifiez et la programmez vous-même
 - « Contrôle cette page et corrige ce que tu peux »
+- « Propose un test A/B sur le haut de l’accueil » ou « Analyse mes tests » : voir les [tests A/B](experiments.md)
 
 Epic répond par un **plan** : la liste des actions, avec les blocs et les langues
 concernés. **Appliquer** les exécute avec vos droits : tout reste en brouillon, rien

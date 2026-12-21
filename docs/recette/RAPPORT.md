@@ -206,3 +206,17 @@ kill "$api"
 Le peuplement a pris 360 s avec le worker intégré actif. Pour les mesures, le worker est arrêté et aucune écriture n’est effectuée. Les limites relevées sont réservées au test local. Garder les fichiers de jetons sous `var/` privés.
 
 Les dix espaces mesurés contiennent chacun 1 000 pages publiées en trois locales et 20 blocs racine par page. Chaque URL utilise une locale déterminée par l’indice de la page. Pour le profil mixte, 70 % des tirages ciblent les 20 premières pages de chaque espace et 30 % l’ensemble. Le taux de succès du cache est celui de `X-Epic-Cache`, mesuré sur les réponses 200. Le profil chaud réutilise les 200 pages fréquentes après la passe mixte.
+
+## Tests A/B et cache de boutique — 21 décembre 2026
+
+Poste de développement, conteneurs locaux. Médianes de 7 requêtes, Shopware 6.7.2.2 avec
+`APP_ENV=prod` ; « recalculée » : même page avec un paramètre inconnu du cache.
+
+| Page | Recalculée | Cache |
+|---|---|---|
+| Page avec un test en cours | 94 ms | 15 ms |
+| Page catégorie | 179 ms | 15 ms |
+
+Après un changement de répartition : page du test recalculée une fois (163 ms) puis en cache
+(17 ms) ; page catégorie toujours en cache (29 ms). Parcours visiteur et webhook : 10 contrôles
+sur 10 pour Shopware et pour PrestaShop 9.0.2. Non mesurés : CDN externe, sites statiques.

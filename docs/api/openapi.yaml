@@ -632,6 +632,30 @@ paths:
         - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
         - {name: locale, in: query, schema: {type: string}}
       responses: {"200": {description: Problèmes bloquants (error) et conseils (warning)}, "4XX": {$ref: "#/components/responses/Problem"}}
+  /api/v1/spaces/{space}/experiments:
+    get:
+      summary: "Tests A/B et leurs résultats"
+      x-required-scope: "content:read"
+      parameters:
+        - {name: space, in: path, required: true, schema: {type: string}}
+      responses: {"200": {description: OK}, "4XX": {$ref: "#/components/responses/Problem"}}
+  /api/v1/spaces/{space}/experiments/{id}:
+    put:
+      summary: "Régler, lancer, mettre en pause ou terminer un test A/B"
+      x-required-scope: "content:write"
+      description: "content:publish est requis dès que les visiteurs voient un changement."
+      parameters:
+        - {name: space, in: path, required: true, schema: {type: string}}
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}, description: Identifiant du bloc experiment}
+      requestBody: {required: true, content: {application/json: {schema: {type: object, properties: {contentId: {type: string, format: uuid}, name: {type: string}, goal: {type: string, enum: [click, form, cart, order]}, share: {type: integer, minimum: 1, maximum: 99}, note: {type: string}, action: {type: string, enum: [start, pause, finish]}, winner: {type: string, enum: [a, b]}}}}}}
+      responses: {"200": {description: OK}, "4XX": {$ref: "#/components/responses/Problem"}}
+    delete:
+      summary: "Supprimer un test arrêté et ses résultats"
+      x-required-scope: "content:publish"
+      parameters:
+        - {name: space, in: path, required: true, schema: {type: string}}
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}, description: Identifiant du bloc experiment}
+      responses: {"204": {description: Fait}, "4XX": {$ref: "#/components/responses/Problem"}}
   /api/v1/spaces/{space}/template:
     put:
       summary: "Marquer un espace modèle (propriétaire ou administrateur)"
@@ -1438,6 +1462,14 @@ paths:
         - {name: locale, in: query, schema: {type: string}}
       requestBody: {required: true, content: {application/json: {schema: {type: object, description: Clés f_<identifiant du champ>, additionalProperties: {type: string}}}}}
       responses: {"200": {description: OK}, "4XX": {$ref: "#/components/responses/Problem"}}
+  /delivery/v1/{space}/experiments/{id}:
+    post:
+      summary: "Compter une vue ou un résultat d’un test A/B (public, anonyme)"
+      parameters:
+        - {name: space, in: path, required: true, schema: {type: string}}
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}, description: Identifiant du bloc experiment}
+      requestBody: {required: true, content: {text/plain: {schema: {type: string, description: "JSON {variant: a|b, event: view|click|form}"}}}}
+      responses: {"204": {description: Fait}, "4XX": {$ref: "#/components/responses/Problem"}}
   /delivery/v1/{space}/content:
     get:
       summary: "Published content by slug (?slug, locale, fallback=none|chain, resolve=0..2). ETag/304."

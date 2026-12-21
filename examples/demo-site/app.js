@@ -39,8 +39,10 @@ async function publicMode() {
     applyTheme(theme);
     if (!page) return notFound();
     page.forms = { base: `${config.cms}/delivery/v1/${config.space}/forms/${page.id}/`, query: `?locale=${page.locale}` };
+    page.experiments = `${config.cms}/delivery/v1/${config.space}/experiments/`;
     import(`${config.cms}/sdk/forms.js`).then(({ enhanceForms }) => enhanceForms(app)).catch(() => {});
     renderPage(app, page);
+    if (app.querySelector('[data-epic-experiment]')) import(`${config.cms}/sdk/ab.js`).then(({ runExperiments }) => runExperiments(app)).catch(() => {});
     renderHeader(document.querySelector('.site-header'), head);
     renderFooter(footer, foot);
   } catch (e) {

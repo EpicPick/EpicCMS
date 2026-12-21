@@ -45,6 +45,31 @@
 
 ## Reprendre ici
 
+**21 décembre (soir) : tests A/B sur le contenu (T1, T2 ✅).** [Guide](docs/api/experiments.md),
+[ADR-013](docs/adr/ADR-013-content-experiments.md), migration 0018. Points d’entrée :
+`crates/domain/src/experiment.rs` (résolution, statistiques),
+`crates/application/src/experiments.rs`, `agent/testing.rs`,
+`packages/preview-bridge/region/ab.js`, éditeur `experiment.rs`, page admin `experiments.rs`.
+Tests : `crates/api/tests/experiments.rs`, `agent.rs`, `tests/e2e/experiments.spec.ts`.
+Bancs : `var/p3/ab-e2e.mjs sw|ps` 10/10 chacun ; `var/p3/ab-cache.mjs` 5/5 avec Shopware en mode
+production (mettre `APP_ENV=prod` dans `.env.local` du conteneur, vider le cache, puis revenir au
+fichier vide) : page en test servie du cache, seule purgée au changement de répartition.
+**Reste** : T3 (panier, chiffre d’affaires), CDN externe et sites statiques non testés, Firefox et Safari.
+Base existante : `epiccms migrate`, puis réinstaller le kit.
+
+À savoir pour la suite :
+- **Décidé avec le client** : objectifs clic et formulaire seulement ; panier et chiffre d’affaires
+  mis de côté (possible par la page de confirmation de commande du plugin, à demander avant).
+- **Cache** : expliqué dans le [guide](docs/api/experiments.md#et-le-cache-de-mon-site-), mesures
+  dans le [rapport](docs/recette/RAPPORT.md).
+- **Epic, essai réel avec Claude Code** : il propose une variante à 20 %, termine un test au
+  résultat fiable et refuse de conclure sur un test de 50 vues (données simulées).
+- **Suite Rust** : la lancer seule, avec `-- --test-threads=6`. En parallèle des bancs, PostgreSQL
+  sature et des tests échouent en `PoolTimedOut`.
+- Les scripts de `var/` sont locaux et git-ignorés : ils n’existent que sur ce poste.
+- **Idées proposées, non demandées** : photo achetable, contenu selon les règles Shopware, Epic sur
+  tout le catalogue, campagnes liées aux promotions, quiz produit, blocs selon le stock.
+
 **21 décembre (suite) : B5 à B9 ✅** : style par bloc, texte riche dans la page,
 [campagnes](docs/api/campaigns.md), [formulaires](docs/api/forms.md),
 [relecture client et contrôle](docs/api/reviews.md), et Epic qui sait s’en servir.

@@ -13,7 +13,8 @@
    des éléments `data-epic-block-id`, et saisie sur place des éléments `data-epic-field` qui
    affichent exactement un champ texte. Rien à coder de plus. Les blocs synchronisés arrivent
    déjà remplacés par leur contenu.
-6. Exemples : `examples/demo-site` (JS natif, incrémental), `examples/demo-ssr` (Node SSR, rechargement contrôlé),
+6. Pour les [tests A/B](../api/experiments.md#côté-site), appelez `runExperiments` après le rendu.
+7. Exemples : `examples/demo-site` (JS natif, incrémental), `examples/demo-ssr` (Node SSR, rechargement contrôlé),
    et des intégrations [Next.js, Nuxt, Astro et Symfony/Twig](../../examples/README.md).
 
 ## Rendu HTML prêt à insérer (régions)

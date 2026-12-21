@@ -117,6 +117,7 @@ struct Limits {
     mcp: DefaultKeyedRateLimiter<String>,
     login: DefaultKeyedRateLimiter<String>,
     forms: DefaultKeyedRateLimiter<String>,
+    experiments: DefaultKeyedRateLimiter<String>,
 }
 
 fn nz(n: u32) -> NonZeroU32 {
@@ -143,6 +144,7 @@ impl Limits {
                     .allow_burst(nz(cfg.rate_login_per_min)),
             ),
             forms: DefaultKeyedRateLimiter::keyed(Quota::per_minute(nz(10))),
+            experiments: DefaultKeyedRateLimiter::keyed(Quota::per_minute(nz(60))),
         }
     }
 }
@@ -435,7 +437,12 @@ fn problem(status: StatusCode, code: &str, detail: &str) -> Response {
 async fn guard(State(s): State<HttpState>, mut req: Request, next: Next) -> Response {
     let path = req.uri().path().to_string();
     let key = rate_key(&req);
-    let limited = if req.method() == axum::http::Method::POST && path.starts_with("/delivery/") {
+    let limited = if path.starts_with("/delivery/") && path.contains("/experiments/") {
+        s.limits
+            .experiments
+            .check_key(&format!("ab:{}", client_ip(&req)))
+            .is_err()
+    } else if req.method() == axum::http::Method::POST && path.starts_with("/delivery/") {
         s.limits
             .forms
             .check_key(&format!("form:{}", client_ip(&req)))

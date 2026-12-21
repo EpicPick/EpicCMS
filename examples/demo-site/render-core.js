@@ -18,7 +18,7 @@ export const LABELS = {
   feature_item: 'Avantage', team: 'Équipe', team_member: 'Membre', testimonials: 'Témoignages', testimonial: 'Témoignage',
   logos: 'Logos clients', logo_item: 'Logo', gallery: 'Galerie', gallery_item: 'Image', cta_banner: "Appel à l'action",
   pricing: 'Tarifs', pricing_plan: 'Offre', comparison: 'Comparatif', comparison_row: 'Ligne', contact: 'Coordonnées',
-  form: 'Formulaire', form_field: 'Champ de formulaire', newsletter: "Lettre d'information", media: 'Média', video: 'Vidéo', map: "Plan d'accès", embed: 'Contenu externe',
+  experiment: 'Test A/B', form: 'Formulaire', form_field: 'Champ de formulaire', newsletter: "Lettre d'information", media: 'Média', video: 'Vidéo', map: "Plan d'accès", embed: 'Contenu externe',
   faq: 'FAQ', faq_item: 'Question', tabs: 'Onglets', tab_item: 'Onglet', accordion: 'Accordéon', accordion_item: 'Panneau',
   table: 'Tableau', divider: 'Séparateur', breadcrumb: "Fil d'Ariane", toc: 'Sommaire', link_list: 'Liste de liens', link_item: 'Lien',
   products: 'Produits', product_item: 'Produit', category_products: 'Produits d’une catégorie',
@@ -170,6 +170,15 @@ export const renderers = {
     f.phone ? [h('dt', {}, 'Téléphone'), h('dd', {}, h('a', { href: `tel:${String(f.phone).replace(/[^+\d]/g, '')}` }, f.phone))] : null,
     f.address ? [h('dt', {}, 'Adresse'), h('dd', { class: 'pre' }, f.address)] : null,
     f.hours ? [h('dt', {}, 'Horaires'), h('dd', { class: 'pre' }, f.hours)] : null)),
+  // Both variants are in the page; ab.js shows one. In the editor, `test.show` chooses.
+  experiment: (f, refs, ctx) => {
+    const t = ctx?.test || {};
+    const live = Number.isInteger(t.share);
+    const shown = t.show === 'b' ? 'b' : 'a';
+    const part = (which) => h('div', { 'data-epic-variant': which, hidden: which !== shown }, blocks(f[which], refs));
+    return h('div', { class: live ? 'ab ab-live' : 'ab', 'data-epic-experiment': live ? t.id : null, 'data-epic-share': live ? String(t.share) : null,
+      'data-epic-goal': live ? t.goal : null, 'data-epic-events': live && refs.experiments ? refs.experiments : null }, part('a'), part('b'));
+  },
   form_field: (f, refs, ctx) => {
     const name = `f_${ctx?.id || ''}`;
     const required = f.required === true;
@@ -283,7 +292,7 @@ export function blocks(list = [], refs = {}, ctx = {}) {
   return items.map((b, i) => {
     const render = renderers[b.component];
     const node = render
-      ? render(b.fields || {}, refs, { ...ctx, id: b.id, first: i === 0, headings })
+      ? render(b.fields || {}, refs, { ...ctx, id: b.id, first: i === 0, headings, test: b.experiment })
       : h('div', { class: 'unknown' }, `Composant inconnu : ${b.component}`);
     node.attrs = { ...node.attrs, 'data-epic-block-id': b.id, 'data-epic-component': LABELS[b.component] || b.component };
     if (!ctx.group && !node.attrs.id) node.attrs.id = anchor(b.id);

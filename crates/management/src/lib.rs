@@ -124,6 +124,11 @@ pub fn router(state: ApiState) -> Router {
         .route("/client-review/comments", post(client_comment))
         .route("/client-review/decision", post(client_decision))
         .route("/spaces/{space}/contents/{id}/checks", get(content_checks))
+        .route("/spaces/{space}/experiments", get(list_experiments))
+        .route(
+            "/spaces/{space}/experiments/{id}",
+            put(save_experiment).delete(delete_experiment),
+        )
         .route("/spaces/{space}/template", put(mark_template))
         .route("/spaces/{space}/duplicate", post(duplicate_space))
         .route("/spaces/{space}/dashboard", get(dashboard))
@@ -879,6 +884,34 @@ async fn export_form(
         csv,
     )
         .into_response())
+}
+async fn list_experiments(
+    State(s): State<ApiState>,
+    auth: Auth,
+    Path(space): Path<String>,
+) -> R<Json<Vec<ExperimentDto>>> {
+    let access = s.app.access(&auth.actor, &space).await?;
+    Ok(Json(appl::experiments::list(&s.app, &access).await?))
+}
+async fn save_experiment(
+    State(s): State<ApiState>,
+    auth: Auth,
+    Path((space, id)): Path<(String, Uuid)>,
+    Json(req): Json<SaveExperimentRequest>,
+) -> R<Json<ExperimentDto>> {
+    let access = s.app.access(&auth.actor, &space).await?;
+    Ok(Json(
+        appl::experiments::save(&s.app, &auth.actor, &access, id, req).await?,
+    ))
+}
+async fn delete_experiment(
+    State(s): State<ApiState>,
+    auth: Auth,
+    Path((space, id)): Path<(String, Uuid)>,
+) -> R<StatusCode> {
+    let access = s.app.access(&auth.actor, &space).await?;
+    appl::experiments::delete(&s.app, &auth.actor, &access, id).await?;
+    Ok(StatusCode::NO_CONTENT)
 }
 async fn content_checks(
     State(s): State<ApiState>,

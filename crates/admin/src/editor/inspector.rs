@@ -20,6 +20,7 @@ pub fn Inspector(model: Model, #[prop(optional)] on_close: Option<Callback<()>>)
             // A keystroke changes the document, not the inspector's identity.
             // Remounting the browser editor here would discard selection and undo history.
             let (key, version) = untrack(|| model.component_of(sel)).unwrap_or_default();
+            let special = [epiccms_domain::saved::SYNCED, epiccms_domain::experiment::EXPERIMENT].contains(&key.as_str());
             let schema = model.schema_of(&key, version);
             let title = if sel.is_none() { "Page".to_string() } else { model.component_name(&key) };
             view! {
@@ -31,6 +32,8 @@ pub fn Inspector(model: Model, #[prop(optional)] on_close: Option<Callback<()>>)
                     <div class="insp-section">
                         {if key == epiccms_domain::saved::SYNCED && let Some(id) = sel {
                             view! { <super::saved::SyncedPanel model id/> }.into_any()
+                        } else if key == epiccms_domain::experiment::EXPERIMENT && let Some(id) = sel {
+                            view! { <super::experiment::ExperimentPanel model id/> }.into_any()
                         } else { match schema {
                             None => view! { <p class="muted">"Schéma introuvable pour ce bloc."</p> }.into_any(),
                             Some(s) => {
@@ -49,8 +52,11 @@ pub fn Inspector(model: Model, #[prop(optional)] on_close: Option<Callback<()>>)
                             }
                         }}}
                     </div>
-                    {(key != epiccms_domain::saved::SYNCED).then_some(sel).flatten().filter(|id| model.position(*id).is_some_and(|p| p.0.is_none())).map(|id| view! { <super::style::StyleSection model id/> })}
-                    {(model.assistant.with_untracked(|a| a.enabled) && model.can("content:write") && key != epiccms_domain::saved::SYNCED).then(|| view! { <super::assistant::AssistantPanel model block=sel/> })}
+                    {(!special).then_some(sel).flatten().filter(|id| model.in_test(*id) || model.position(*id).is_some_and(|p| p.0.is_none())).map(|id| view! {
+                        <super::style::StyleSection model id/>
+                        {if model.in_test(id) { view! { <div class="insp-section"><super::experiment::VariantSwitch model/></div> }.into_any() } else { view! { <super::experiment::TestSection model id/> }.into_any() }}
+                    })}
+                    {(model.assistant.with_untracked(|a| a.enabled) && model.can("content:write") && !special).then(|| view! { <super::assistant::AssistantPanel model block=sel/> })}
                     {sel.is_none().then(|| view! { <SeoSection model/> <MetaSection model/> })}
                     {(sel.is_none() && model.assistant.with_untracked(|a| a.enabled) && model.can("content:write")
                         && model.locale.get_untracked() != model.space.with_value(|s| s.default_locale.clone())).then(|| view! {

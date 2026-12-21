@@ -16,6 +16,7 @@ const withIds = (list) => (list || []).map((b) => ({
   id: b.id || `0190aaaa-0000-7000-8000-${String(++n).padStart(12, '0')}`,
   component: b.component,
   ...(b.style ? { style: b.style } : {}),
+  ...(b.experiment ? { experiment: b.experiment } : {}),
   fields: Object.fromEntries(Object.entries(b.fields || {}).map(([k, v]) =>
     [k, Array.isArray(v) && v.every((x) => x && x.component) ? withIds(v) : v])),
 }));
@@ -33,6 +34,7 @@ const missing = { assetId: '0190bbbb-0000-7000-8000-00000000dead' };
 const url = { kind: 'url', url: 'https://exemple.fr/a?b=1&c="2"', label: 'Voir & comparer' };
 const page = { kind: 'content', contentId: '0190cccc-0000-7000-8000-000000000001' };
 const refs = {
+  experiments: 'https://cms.test/delivery/v1/shop/experiments/',
   forms: { base: 'https://cms.test/delivery/v1/shop/forms/0190/', query: '?locale=fr-FR' },
   contents: { '0190cccc-0000-7000-8000-000000000001': { path: '/a-propos' } },
   assets: { '0190bbbb-0000-7000-8000-000000000001': {
@@ -47,6 +49,9 @@ const b = (component, fields, items) => ({ component, fields: items ? { ...field
 const everything = [
   b('hero', { eyebrow: 'Atelier', title: 'Le <bois>', description: rich('Desc'), cta: url, image: img, variant: 'light' }),
   b('hero', { title: 'Sans image' }),
+  { ...b('experiment', { a: [b('hero', { title: 'A' })], b: [b('text', { heading: 'B', body: rich('b') })] }), experiment: { id: '0190dddd-0000-7000-8000-000000000001', share: 30, goal: 'click' } },
+  { ...b('experiment', { a: [b('divider', {})], b: [b('divider', {})] }), experiment: { show: 'b' } },
+  b('experiment', {}),
   b('form', { heading: 'Écrivez-nous', text: 'Réponse sous 48 h', consent: 'J’accepte <tout>', success: 'Merci' }, [
     b('form_field', { label: 'Nom', kind: 'text', required: true }), b('form_field', { label: 'E-mail', kind: 'email' }), b('form_field', { label: 'Tél.', kind: 'phone' }),
     b('form_field', { label: 'Message', kind: 'textarea', required: true }), b('form_field', { label: 'Sujet', kind: 'choice', choices: 'Devis\n"Autre" & co\n' }), b('form_field', { label: 'Rappel', kind: 'checkbox' })]),

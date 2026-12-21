@@ -86,6 +86,10 @@ pub fn delivery_router(app: App) -> Router {
             "/{space}/forms/{content}/{block}",
             axum::routing::post(submit_form),
         )
+        .route(
+            "/{space}/experiments/{id}",
+            axum::routing::post(count_experiment),
+        )
         .route("/{space}/contents", get(list))
         .route("/{space}/contents/{id}", get(by_id))
         .route("/{space}/sitemap", get(sitemap))
@@ -190,7 +194,7 @@ struct RenderQuery {
 }
 
 /// Bumped whenever the markup changes, so cached fragments are not reused.
-const RENDER_VERSION: &str = "3";
+const RENDER_VERSION: &str = "4";
 
 /// HTML fragment of a published content (ADR-010).
 async fn render_region(
@@ -287,6 +291,19 @@ async fn render_region(
         HeaderValue::from_static("nosniff"),
     );
     Ok(res)
+}
+
+/// Public and anonymous: a page reports that a variant was seen, or reached the goal.
+async fn count_experiment(
+    State(app): State<App>,
+    Path((space, id)): Path<(String, Uuid)>,
+    body: axum::body::Bytes,
+) -> R<StatusCode> {
+    // sent as text/plain, to avoid a preflight request
+    let event = serde_json::from_slice(&body[..body.len().min(1024)])
+        .map_err(|_| AppError::bad("invalid event"))?;
+    epiccms_application::experiments::count(&app, &space, id, event).await?;
+    Ok(StatusCode::NO_CONTENT)
 }
 
 #[derive(Deserialize, Default)]

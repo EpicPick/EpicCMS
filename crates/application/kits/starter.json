@@ -2820,6 +2820,37 @@
    }
   },
   {
+   "category": "Conversion",
+   "icon": "compare",
+   "tags": [
+    "test A/B",
+    "variante",
+    "expérience"
+   ],
+   "schema": {
+    "key": "experiment",
+    "kind": "nested",
+    "name": "Test A/B",
+    "description": "Deux versions d’une section, partagées entre les visiteurs.",
+    "fields": [
+     {
+      "key": "a",
+      "type": "blocks",
+      "label": "Version A",
+      "minItems": 1,
+      "maxItems": 1
+     },
+     {
+      "key": "b",
+      "type": "blocks",
+      "label": "Version B",
+      "minItems": 1,
+      "maxItems": 1
+     }
+    ]
+   }
+  },
+  {
    "category": "Structure",
    "icon": "link",
    "tags": [

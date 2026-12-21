@@ -133,6 +133,14 @@ Epic est intégré à l’administration. Le [serveur MCP](docs/adr/ADR-001-Epic
 | B8 | [Relecture client et contrôle avant publication](docs/api/reviews.md). Tests d’intégration et Playwright verts | ✅ |
 | B9 | [Epic](docs/api/assistant.md) propose blocs réutilisables, style et campagnes, et contrôle une page ; il ne programme jamais. Test avec le client MCP | ✅ |
 
+## P5 — Mesurer et améliorer
+
+| ID | Travail à réaliser | Statut |
+|---|---|---|
+| T1 | [Tests A/B sur le contenu](docs/api/experiments.md) : variantes dans l’éditeur, répartition réglable en direct, comptage anonyme, gagnant annoncé seulement s’il est fiable ([ADR-013](docs/adr/ADR-013-content-experiments.md)). Tests d’intégration et Playwright verts ; recette sur Shopware 6.7.2.2 (cache en production) et PrestaShop 9.0.2 | ✅ |
+| T2 | Epic propose les variantes, lit les résultats et propose lancement, répartition et gagnant | ✅ |
+| T3 | Objectifs panier et chiffre d’affaires en boutique (le moteur compte déjà les montants) | ⏭️ |
+
 ## P3 — Boutiques (Shopware)
 
 Contenu éditorial dans les boutiques, sans e-commerce dans EpicCMS ([ADR-010](docs/adr/ADR-010-commerce-regions.md)).

@@ -102,6 +102,9 @@ impl Sessions {
             "list_campaigns" => "Consulte les campagnes".into(),
             "check_content" => "Contrôle la page".into(),
             "propose_saved_block" => "Prépare un bloc réutilisable".into(),
+            "list_experiments" => "Lit les résultats des tests A/B".into(),
+            "propose_experiment" => "Prépare un test A/B".into(),
+            "propose_experiment_change" => "Prépare une décision sur un test A/B".into(),
             "propose_campaign" => "Prépare une campagne".into(),
             "review_proposal" => format!(
                 "Regarde {} sur {}",

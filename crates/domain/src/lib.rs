@@ -11,6 +11,7 @@ pub mod auth;
 pub mod compatibility;
 pub mod diff;
 pub mod document;
+pub mod experiment;
 pub mod hash;
 pub mod library;
 pub mod ops;

@@ -39,14 +39,6 @@ fn blocks_fields(model: &Model, id: Option<Uuid>) -> Vec<(String, String, Vec<St
         .collect()
 }
 
-fn allowed_in(model: &Model, parent: Option<Uuid>, field: &str) -> Vec<String> {
-    blocks_fields(model, parent)
-        .into_iter()
-        .find(|(k, _, _)| k == field)
-        .map(|(_, _, a)| a)
-        .unwrap_or_default()
-}
-
 pub fn move_by(model: &Model, id: Uuid, delta: i32) {
     if let Some((parent, field, index, len)) = model.position(id) {
         let target = index as i32 + delta;
@@ -287,7 +279,6 @@ fn AddBlockDialog(model: Model, target: Target) -> impl IntoView {
             .cloned()
             .collect()
     });
-    let allowed = allowed_in(&model, parent, &field);
     let query = RwSignal::new(String::new());
     let folder_filter = RwSignal::new(None::<String>);
     let focused = RwSignal::new(None::<String>);
@@ -296,7 +287,13 @@ fn AddBlockDialog(model: Model, target: Target) -> impl IntoView {
             .filter(|c| {
                 c.kind == ComponentKind::Nested.as_str()
                     && c.key != SYNCED
-                    && (allowed.is_empty() || allowed.contains(&c.key))
+                    && c.key != epiccms_domain::experiment::EXPERIMENT
+                    && model.accepts(
+                        parent,
+                        &field,
+                        &[serde_json::json!({"component": c.key})],
+                        None,
+                    )
             })
             .cloned()
             .collect()

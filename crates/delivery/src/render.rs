@@ -476,6 +476,7 @@ pub const LABELS: &[(&str, &str)] = &[
     ("comparison", "Comparatif"),
     ("comparison_row", "Ligne"),
     ("contact", "Coordonnées"),
+    ("experiment", "Test A/B"),
     ("form", "Formulaire"),
     ("form_field", "Champ de formulaire"),
     ("newsletter", "Lettre d'information"),
@@ -511,6 +512,8 @@ struct Ctx {
     first: bool,
     group: Option<String>,
     headings: Option<Vec<(String, String)>>,
+    /// `experiment` property of an A/B test block.
+    test: Value,
 }
 
 fn items(f: &Value, refs: &Value) -> Vec<Node> {
@@ -901,6 +904,32 @@ fn render(component: &str, f: &Value, refs: &Value, ctx: &Ctx) -> Option<Node> {
                 .c(heading(f, "h2"))
                 .c(field("text", "p", get(f, "text"), &[("class", "lead")]))
                 .c(dl)
+        }
+        "experiment" => {
+            let t = &ctx.test;
+            let share = get(t, "share").as_i64();
+            let live = share.is_some();
+            let shown = if get(t, "show") == "b" { "b" } else { "a" };
+            let part = |which: &str| {
+                h("div")
+                    .s("data-epic-variant", which)
+                    .flag("hidden", which != shown)
+                    .c(blocks(get(f, which), refs, &Ctx::default()))
+            };
+            h("div")
+                .s("class", if live { "ab ab-live" } else { "ab" })
+                .a(
+                    "data-epic-experiment",
+                    live.then(|| js_string(get(t, "id"))),
+                )
+                .a("data-epic-share", share.map(|s| s.to_string()))
+                .a("data-epic-goal", live.then(|| js_string(get(t, "goal"))))
+                .a(
+                    "data-epic-events",
+                    opt(get(refs, "experiments")).filter(|_| live),
+                )
+                .c(part("a"))
+                .c(part("b"))
         }
         "form_field" => {
             let name = format!("f_{}", ctx.id);
@@ -1307,6 +1336,7 @@ fn blocks(list: &Value, refs: &Value, ctx: &Ctx) -> Vec<Node> {
                 first: i == 0,
                 group: ctx.group.clone(),
                 headings: Some(headings.clone()),
+                test: get(b, "experiment").clone(),
             };
             let fields = match get(b, "fields") {
                 v @ Value::Object(_) => v.clone(),
@@ -1679,6 +1709,14 @@ pub fn region(r: &Region) -> String {
     out.push('>');
     let mut refs = refs.clone();
     if let (Some(o), Some(id)) = (refs.as_object_mut(), get(data, "id").as_str()) {
+        o.insert(
+            "experiments".into(),
+            Value::String(format!(
+                "{}/delivery/v1/{}/experiments/",
+                r.cms.trim_end_matches('/'),
+                r.space
+            )),
+        );
         o.insert(
             "forms".into(),
             serde_json::json!({

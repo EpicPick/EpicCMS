@@ -177,6 +177,13 @@ pub fn validate_document(
             "a synchronised block cannot contain another one",
         );
     }
+    if crate::experiment::nested(&doc.fields) {
+        ctx.issue(
+            "/fields/body",
+            "nested_experiment",
+            "an A/B test cannot contain another one",
+        );
+    }
     if let Some(seo) = &doc.seo {
         validate_seo(seo, &mut ctx);
     }
@@ -749,8 +756,10 @@ fn validate_block(item: &Value, path: &str, allow: &[String], depth: usize, ctx:
         );
     }
     // a synchronised block is a section like any other: page types need no new version
-    let synced_section = depth == 1 && block.component == crate::saved::SYNCED;
-    if !allow.is_empty() && !allow.contains(&block.component) && !synced_section {
+    let any_section = depth == 1
+        && [crate::saved::SYNCED, crate::experiment::EXPERIMENT]
+            .contains(&block.component.as_str());
+    if !allow.is_empty() && !allow.contains(&block.component) && !any_section {
         ctx.issue(
             format!("{path}/component"),
             "block_not_allowed",

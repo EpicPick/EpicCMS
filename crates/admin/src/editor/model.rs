@@ -4,6 +4,7 @@
 use crate::api;
 use crate::state::state;
 use epiccms_domain::document::{SchemaLookup, validate_document};
+use epiccms_domain::experiment::{self, EXPERIMENT};
 use epiccms_domain::ops::{
     self, LatestSchemas, NewBlock, Operation, block_positions, find_block, reassign_ids,
 };
@@ -105,6 +106,9 @@ pub struct Model {
     /// Blocks dragged from the library, inserted where the page says they were dropped.
     pub library_drag: StoredValue<Vec<Value>>,
     pub dragging: RwSignal<bool>,
+    pub experiments: RwSignal<Vec<ExperimentDto>>,
+    /// Variant of the A/B tests shown by the preview.
+    pub test_view: RwSignal<char>,
     /// Rich texts written in the page: the inspector must show them again.
     pub rich_edits: RwSignal<u32>,
     pub add_target: RwSignal<Option<Target>>,
@@ -142,6 +146,8 @@ impl Model {
             sources: StoredValue::new(vec![]),
             library_drag: StoredValue::new(vec![]),
             dragging: RwSignal::new(false),
+            experiments: RwSignal::new(vec![]),
+            test_view: RwSignal::new('a'),
             rich_edits: RwSignal::new(0),
             add_target: RwSignal::new(None),
             confirm_delete: RwSignal::new(None),
@@ -221,6 +227,12 @@ impl Model {
         .await?;
         let comps: Vec<ComponentDto> = api::get(&format!("spaces/{slug}/components")).await?;
         let saved = self.fetch_saved(&locale).await;
+        if !experiment::keys(&content.document.fields).is_empty() {
+            let tests = api::get(&format!("spaces/{slug}/experiments"))
+                .await
+                .unwrap_or_default();
+            self.experiments.set(tests);
+        }
         let mut reg = ClientRegistry::default();
         for c in &comps {
             reg.latest.insert(c.key.clone(), c.latest_version);
@@ -617,7 +629,25 @@ impl Model {
                         key = k;
                     }
                 }
-                allow.is_empty() || allow.contains(&key)
+                if key == EXPERIMENT && (parent.is_some() || schema.key == SHARED) {
+                    // tests are sections, and their results must not be mixed
+                    return schema.key == SHARED && parent.is_none();
+                }
+                if schema.key == EXPERIMENT {
+                    // a variant replaces the test in the page: the page must accept it
+                    let page = self
+                        .component_of(None)
+                        .and_then(|(k, v)| self.schema_of(&k, v))
+                        .into_iter()
+                        .flat_map(|s| s.fields)
+                        .find_map(|f| match f.kind {
+                            FieldKind::Blocks { allow, .. } => Some(allow),
+                            _ => None,
+                        })
+                        .unwrap_or_default();
+                    return key != EXPERIMENT && (page.is_empty() || page.contains(&key));
+                }
+                allow.is_empty() || allow.contains(&key) || key == EXPERIMENT
             })
         })
     }
@@ -1060,6 +1090,10 @@ impl Model {
         });
         self.registry
             .with_untracked(|r| saved::placeholders(&mut doc.fields, r));
+        let show = self.test_view.get_untracked().to_string();
+        for id in experiment::keys(&doc.fields) {
+            show_variant_of(&mut doc.fields, id, &show);
+        }
         Some((doc, locked))
     }
 
@@ -1096,7 +1130,47 @@ impl Model {
         }
     }
 
+    /// Shows one variant of the tests of the page.
+    pub fn show_variant(&self, which: char) {
+        if self.test_view.get_untracked() != which {
+            self.test_view.set(which);
+            self.push_preview(false);
+        }
+    }
+
+    /// Variant holding a block, when it belongs to an A/B test.
+    fn variant_of(&self, id: Uuid) -> Option<char> {
+        untrack(|| {
+            let mut current = id;
+            loop {
+                let (parent, field, ..) = self.position(current)?;
+                let parent = parent?;
+                if self.component_of(Some(parent))?.0 == EXPERIMENT {
+                    return field.chars().next();
+                }
+                current = parent;
+            }
+        })
+    }
+
+    /// Whether a block is itself a variant of a test.
+    pub fn in_test(&self, id: Uuid) -> bool {
+        self.position(id)
+            .and_then(|(parent, ..)| untrack(|| self.component_of(Some(parent?))))
+            .is_some_and(|(key, _)| key == EXPERIMENT)
+    }
+
+    pub fn keep_experiment(&self, e: ExperimentDto) {
+        self.experiments.update(|l| {
+            l.retain(|x| x.id != e.id);
+            l.push(e);
+        });
+    }
+
     pub fn select(&self, id: Option<Uuid>, notify: bool) {
+        if let Some(v) = id.and_then(|id| self.variant_of(id)) {
+            self.show_variant(v);
+        }
         self.selected.set(id);
         if notify {
             self.post(MessageType::SelectBlock, json!({"blockId": id}));
@@ -1110,6 +1184,22 @@ impl Model {
             self.edit_started.set_value(0.0);
         }
     }
+}
+
+fn show_variant_of(fields: &mut Map<String, Value>, id: Uuid, show: &str) {
+    fn walk(v: &mut Value, id: Uuid, show: &str) {
+        if v.get("component").and_then(Value::as_str) == Some(EXPERIMENT)
+            && experiment::key_of(v) == Some(id)
+        {
+            v["experiment"] = json!({ "id": id, "show": show });
+        }
+        match v {
+            Value::Array(a) => a.iter_mut().for_each(|x| walk(x, id, show)),
+            Value::Object(o) => o.values_mut().for_each(|x| walk(x, id, show)),
+            _ => {}
+        }
+    }
+    fields.values_mut().for_each(|v| walk(v, id, show));
 }
 
 pub fn style_of(block: &Value) -> Option<BlockStyle> {

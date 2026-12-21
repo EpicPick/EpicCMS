@@ -8,6 +8,7 @@
 // Content is always rendered as text (render-core.js), never as HTML.
 import { blocks, renderers } from './render-core.js';
 import { enhanceForms } from './forms.js';
+import { runExperiments } from './ab.js';
 
 const base = new URL('.', import.meta.url);
 const SVG = new Set(['svg', 'path']);
@@ -45,7 +46,9 @@ function rootOf(region) {
 
 class EpicRegion extends HTMLElement {
   connectedCallback() {
-    enhanceForms(rootOf(this));
+    const root = rootOf(this);
+    enhanceForms(root);
+    runExperiments(root);
   }
 }
 if (!customElements.get('epic-region')) customElements.define('epic-region', EpicRegion);

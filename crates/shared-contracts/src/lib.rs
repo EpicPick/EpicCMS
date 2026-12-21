@@ -1125,6 +1125,92 @@ pub struct CheckDto {
     pub field: Option<String>,
 }
 
+/// Changes to an A/B test; absent values are kept.
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SaveExperimentRequest {
+    /// Content holding the block, required the first time.
+    #[serde(default)]
+    pub content_id: Option<Uuid>,
+    #[serde(default)]
+    pub name: Option<String>,
+    /// click, form, cart or order.
+    #[serde(default)]
+    pub goal: Option<String>,
+    /// Percentage of visitors who see B (1 to 99).
+    #[serde(default)]
+    pub share: Option<i32>,
+    #[serde(default)]
+    pub note: Option<String>,
+    /// start, pause or finish.
+    #[serde(default)]
+    pub action: Option<String>,
+    /// With finish: a or b, shown to everyone at once.
+    #[serde(default)]
+    pub winner: Option<String>,
+}
+
+#[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct VariantResult {
+    pub views: i64,
+    pub goals: i64,
+    pub value: f64,
+    /// Results per visitor.
+    pub rate: f64,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct DailyResult {
+    pub day: String,
+    pub views_a: i64,
+    pub goals_a: i64,
+    pub views_b: i64,
+    pub goals_b: i64,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct ExperimentDto {
+    /// Id of the `experiment` block.
+    pub id: Uuid,
+    pub content_id: Uuid,
+    pub content_name: String,
+    pub path: String,
+    pub locale: String,
+    pub name: String,
+    pub goal: String,
+    pub share: i32,
+    /// draft, running, paused or ended.
+    pub status: String,
+    pub winner: Option<String>,
+    pub note: String,
+    #[serde(with = "time::serde::rfc3339::option", default)]
+    pub started_at: Option<OffsetDateTime>,
+    pub days: i64,
+    pub a: VariantResult,
+    pub b: VariantResult,
+    /// Gain of B over A (0.12 = +12 %).
+    pub lift: Option<f64>,
+    pub confidence: f64,
+    /// collecting, a, b or even.
+    pub verdict: String,
+    /// Visitors per variant to detect a gain of 20 %.
+    pub needed: Option<u64>,
+    pub daily: Vec<DailyResult>,
+}
+
+/// Anonymous count sent by a page.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct ExperimentEvent {
+    pub variant: String,
+    /// view, click, form, cart or order.
+    pub event: String,
+    #[serde(default)]
+    pub value: Option<f64>,
+}
+
 /// Everything planned in a space, for the calendar.
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Default)]
 #[serde(rename_all = "camelCase")]

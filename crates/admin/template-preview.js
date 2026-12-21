@@ -27,7 +27,7 @@ function dom(node, space, routes, images) {
     ? document.createElementNS('http://www.w3.org/2000/svg', node.tag)
     : document.createElement(node.tag);
   const attrs = node.attrs || {};
-  for (const key of ['class', 'viewBox', 'fill', 'stroke', 'stroke-width', 'd', 'open', 'aria-hidden', 'aria-label', 'type', 'rows']) {
+  for (const key of ['class', 'viewBox', 'fill', 'stroke', 'stroke-width', 'd', 'open', 'aria-hidden', 'aria-label', 'type', 'rows', 'hidden']) {
     if (attrs[key] != null && attrs[key] !== false && !/url\s*\(/i.test(attrs[key])) el.setAttribute(key, attrs[key]);
   }
   if (node.tag === 'img' && images?.has(attrs.src)) {

@@ -198,7 +198,7 @@ fn Palette(model: Model) -> impl IntoView {
                     }
                 }).unwrap_or_default();
                 let options: Vec<ComponentDto> = model.components.with(|cs| cs.iter()
-                    .filter(|c| c.kind == ComponentKind::Nested.as_str() && c.key != SYNCED
+                    .filter(|c| c.kind == ComponentKind::Nested.as_str() && c.key != SYNCED && c.key != epiccms_domain::experiment::EXPERIMENT
                         && (sections.is_empty() || sections.contains(&c.key)) && model.supports(&c.key, c.latest_version))
                     .cloned().collect());
                 crate::library::group(&options).into_iter().map(|(folder, list)| view! {
