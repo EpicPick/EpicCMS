@@ -125,42 +125,153 @@ pub async fn draft(
     locale: Option<&str>,
 ) -> AppResult<serde_json::Value> {
     let space = app.cached_space(space_ref).await?;
-    if space.id != grant.space_id || item_id != grant.item_id {
+    if space.id != grant.space_id || (grant.campaign_id.is_none() && item_id != grant.item_id) {
         return Err(AppError::not_found("content"));
     }
     let locale = locale
         .map(str::to_string)
         .unwrap_or_else(|| grant.locale.clone());
-    if locale != grant.locale {
+    if locale != grant.locale && grant.campaign_id.is_none() {
         return Err(AppError::forbidden(
             "the preview session is bound to another locale",
         ));
     }
     epiccms_persistence::select_space(space.id);
-    let mut row = repo::draft_by_id(&app.db, space.id, item_id, &locale)
-        .await?
-        .ok_or_else(|| AppError::not_found("content"))?;
+    let row = match grant.campaign_id {
+        Some(c) => repo::site_rows(&app.db, space.id, c, Some(&[item_id]), None, Some(&locale))
+            .await?
+            .pop(),
+        None => repo::draft_by_id(&app.db, space.id, item_id, &locale).await?,
+    }
+    .ok_or_else(|| AppError::not_found("content"))?;
     let access = SpaceAccess {
         space,
         role: None,
         scopes: [Scope::ContentRead].into_iter().collect(),
     };
     let cands = delivery::candidates(&access, Some(&locale), delivery::Fallback::Chain)?;
-    // during a campaign: its versions of the page and of the synchronised blocks
-    let mut sources = std::collections::HashMap::new();
+    let sources = sources(app, grant, &cands).await?;
+    let draft_hash = row.content_hash.clone();
+    let dto = delivery::build_preview(app, &access, row, &cands, &sources).await?;
+    Ok(
+        json!({ "data": dto, "draft": true, "contentHash": draft_hash, "campaign":grant.campaign_id.is_some() }),
+    )
+}
+
+async fn sources(
+    app: &App,
+    grant: &PreviewGrant,
+    cands: &[String],
+) -> AppResult<delivery::PreviewSources> {
+    let mut sources = delivery::PreviewSources {
+        campaign: grant.campaign_id,
+        ..Default::default()
+    };
     if let Some(c) = grant.campaign_id {
-        let docs = epiccms_persistence::campaigns::documents(&app.db, access.id(), c).await?;
-        for l in &cands {
-            for (item, _, revision, content) in docs.iter().filter(|d| d.1 == *l) {
-                if *item == item_id && *l == locale {
-                    row.content = content.clone();
-                    row.revision_number = *revision;
-                }
-                sources.entry(*item).or_insert_with(|| content.clone());
+        let docs = epiccms_persistence::campaigns::documents(&app.db, grant.space_id, c).await?;
+        for l in cands {
+            for (item, _, _, content) in docs.iter().filter(|d| d.1 == *l) {
+                sources
+                    .blocks
+                    .entry(*item)
+                    .or_insert_with(|| content.clone());
             }
         }
     }
-    let draft_hash = row.content_hash.clone();
-    let dto = delivery::build_preview(app, &access, row, &cands, &sources).await?;
-    Ok(json!({ "data": dto, "draft": true, "contentHash": draft_hash }))
+    Ok(sources)
+}
+
+pub enum SiteRequest {
+    Map,
+    Path(String),
+    List(delivery::ListQuery),
+}
+
+pub async fn site(
+    app: &App,
+    grant: &PreviewGrant,
+    space_ref: &str,
+    locale: Option<&str>,
+    request: SiteRequest,
+) -> AppResult<serde_json::Value> {
+    use epiccms_domain::text::normalize_path;
+    use epiccms_persistence::cursor::{Cursor, page_size};
+    let space = app.cached_space(space_ref).await?;
+    let id = space.id;
+    let c = grant
+        .campaign_id
+        .filter(|_| id == grant.space_id)
+        .ok_or_else(|| AppError::not_found("campaign"))?;
+    epiccms_persistence::select_space(id);
+    let access = SpaceAccess {
+        space,
+        role: None,
+        scopes: [Scope::ContentRead].into_iter().collect(),
+    };
+    let locale = locale.unwrap_or(&grant.locale);
+    let cands = delivery::candidates(&access, Some(locale), delivery::Fallback::Chain)?;
+    let path = |p: &str| normalize_path(p).ok_or_else(|| AppError::bad("invalid path"));
+    match request {
+        SiteRequest::Map => Ok(delivery::map_entries(repo::site_map(&app.db, id, c).await?)),
+        SiteRequest::Path(p) => {
+            let row = repo::site_rows(&app.db, id, c, None, Some(&path(&p)?), Some(locale))
+                .await?
+                .pop()
+                .ok_or_else(|| AppError::not_found("content"))?;
+            let data = delivery::build_preview(
+                app,
+                &access,
+                row,
+                &cands,
+                &sources(app, grant, &cands).await?,
+            )
+            .await?;
+            Ok(json!({"data":data}))
+        }
+        SiteRequest::List(q) => {
+            let limit = page_size(q.limit, 20, 100);
+            let prefix = q
+                .path_prefix
+                .as_deref()
+                .map(path)
+                .transpose()?
+                .map(|p| format!("{}/", p.trim_end_matches('/')));
+            let cursor = q
+                .cursor
+                .as_deref()
+                .map(|s| Cursor::decode(s).ok_or_else(|| AppError::bad("invalid cursor")))
+                .transpose()?;
+            let mut rows = repo::site_list(
+                &app.db,
+                id,
+                c,
+                repo::SiteList {
+                    locale,
+                    kind: q.content_type.as_deref(),
+                    prefix: prefix.as_deref(),
+                    cursor,
+                    limit: limit + 1,
+                },
+            )
+            .await?;
+            let next = if rows.len() > limit as usize {
+                rows.pop();
+                rows.last().map(|r| {
+                    Cursor {
+                        ts: r.updated_at,
+                        id: r.item_id,
+                    }
+                    .encode()
+                })
+            } else {
+                None
+            };
+            let sources = sources(app, grant, &cands).await?;
+            let mut data = Vec::new();
+            for row in rows {
+                data.push(delivery::build_preview(app, &access, row, &cands, &sources).await?);
+            }
+            Ok(json!({"data":data,"nextCursor":next}))
+        }
+    }
 }

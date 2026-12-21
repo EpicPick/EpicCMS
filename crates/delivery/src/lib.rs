@@ -522,6 +522,18 @@ async fn serve_asset(
 pub fn preview_router(app: App) -> Router {
     Router::new()
         .route(
+            "/{space}/content",
+            get(preview_path).options(preview_preflight),
+        )
+        .route(
+            "/{space}/contents",
+            get(preview_list).options(preview_preflight),
+        )
+        .route(
+            "/{space}/sitemap",
+            get(preview_map).options(preview_preflight),
+        )
+        .route(
             "/{space}/contents/{id}",
             get(preview_content).options(preview_preflight),
         )
@@ -583,6 +595,65 @@ async fn preview_preflight() -> StatusCode {
 #[derive(Deserialize, Default)]
 struct PreviewQuery {
     locale: Option<String>,
+    slug: Option<String>,
+}
+
+async fn preview_path(
+    State(app): State<App>,
+    headers: HeaderMap,
+    Path(space): Path<String>,
+    Query(q): Query<PreviewQuery>,
+) -> R<Response> {
+    let grant = grant(&app, &headers).await?;
+    let slug = q.slug.ok_or_else(|| AppError::bad("missing slug"))?;
+    Ok(Json(
+        preview::site(
+            &app,
+            &grant,
+            &space,
+            q.locale.as_deref(),
+            preview::SiteRequest::Path(slug),
+        )
+        .await?,
+    )
+    .into_response())
+}
+async fn preview_list(
+    State(app): State<App>,
+    headers: HeaderMap,
+    Path(space): Path<String>,
+    Query(q): Query<ListQuery>,
+) -> R<Response> {
+    let grant = grant(&app, &headers).await?;
+    let list = delivery::ListQuery {
+        content_type: q.content_type,
+        path_prefix: q.path,
+        cursor: q.cursor,
+        limit: q.limit,
+        ..Default::default()
+    };
+    Ok(Json(
+        preview::site(
+            &app,
+            &grant,
+            &space,
+            q.locale.as_deref(),
+            preview::SiteRequest::List(list),
+        )
+        .await?,
+    )
+    .into_response())
+}
+async fn preview_map(
+    State(app): State<App>,
+    headers: HeaderMap,
+    Path(space): Path<String>,
+) -> R<Response> {
+    let grant = grant(&app, &headers).await?;
+    Ok(
+        Json(preview::site(&app, &grant, &space, None, preview::SiteRequest::Map).await?)
+            .into_response(),
+    )
 }
 
 async fn preview_content(
@@ -591,13 +662,15 @@ async fn preview_content(
     Path((space, id)): Path<(String, Uuid)>,
     Query(q): Query<PreviewQuery>,
 ) -> R<Response> {
-    // The token must come from a header: never accepted in the URL.
+    let grant = grant(&app, &headers).await?;
+    let body = preview::draft(&app, &grant, &space, id, q.locale.as_deref()).await?;
+    Ok(Json(body).into_response())
+}
+async fn grant(app: &App, headers: &HeaderMap) -> R<preview::PreviewGrant> {
     let token = headers
         .get(header::AUTHORIZATION)
         .and_then(|v| v.to_str().ok())
         .and_then(|v| v.strip_prefix("Bearer "))
         .ok_or_else(|| AppError::Unauthorized("a preview token is required".into()))?;
-    let grant = preview::authenticate(&app, token).await?;
-    let body = preview::draft(&app, &grant, &space, id, q.locale.as_deref()).await?;
-    Ok(Json(body).into_response())
+    Ok(preview::authenticate(app, token).await?)
 }

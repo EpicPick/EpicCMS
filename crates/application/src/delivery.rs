@@ -192,12 +192,18 @@ pub async fn build_content(
 
 /// Same for a preview: asset URLs are signed, and `sources` replaces the online version
 /// of synchronised blocks (campaign previews).
+#[derive(Default)]
+pub struct PreviewSources {
+    pub campaign: Option<Uuid>,
+    pub blocks: HashMap<Uuid, serde_json::Value>,
+}
+
 pub async fn build_preview(
     app: &App,
     access: &SpaceAccess,
     row: ResolvedRow,
     candidates: &[String],
-    sources: &HashMap<Uuid, serde_json::Value>,
+    sources: &PreviewSources,
 ) -> AppResult<DeliveryContent> {
     build(app, access, row, candidates, 1, Some(sources)).await
 }
@@ -208,7 +214,7 @@ async fn build(
     row: ResolvedRow,
     candidates: &[String],
     depth: u8,
-    preview: Option<&HashMap<Uuid, serde_json::Value>>,
+    preview: Option<&PreviewSources>,
 ) -> AppResult<DeliveryContent> {
     let signed_assets = preview.is_some();
     let space_id = access.id();
@@ -217,7 +223,9 @@ async fn build(
     let source_locales = self::candidates(access, Some(&row.locale), Fallback::Chain)
         .unwrap_or_else(|_| vec![row.locale.clone()]);
     let mut docs = [Document::from_value(row.content.clone()).map_err(AppError::Internal)?];
-    crate::saved::resolve(app, space_id, &mut docs, &source_locales, preview).await?;
+    let blocks = preview.map(|p| &p.blocks);
+    let campaign = preview.and_then(|p| p.campaign);
+    crate::saved::resolve(app, space_id, &mut docs, &source_locales, blocks).await?;
     // the editor keeps both variants; visitors receive what the test says
     if preview.is_none() {
         crate::experiments::apply(app, space_id, &mut docs).await?;
@@ -242,7 +250,12 @@ async fn build(
         if content_ids.is_empty() {
             break;
         }
-        let rows = repo::published_many(&app.db, space_id, &content_ids, candidates).await?;
+        let rows = match campaign {
+            Some(c) => {
+                repo::site_rows(&app.db, space_id, c, Some(&content_ids), None, None).await?
+            }
+            None => repo::published_many(&app.db, space_id, &content_ids, candidates).await?,
+        };
         let mut next = Vec::new();
         for id in content_ids {
             // best locale according to candidate order
@@ -253,8 +266,11 @@ async fn build(
                 let fields = if level < depth {
                     let mut docs =
                         [Document::from_value(r.content.clone()).map_err(AppError::Internal)?];
-                    crate::saved::resolve(app, space_id, &mut docs, &source_locales, None).await?;
-                    crate::experiments::apply(app, space_id, &mut docs).await?;
+                    crate::saved::resolve(app, space_id, &mut docs, &source_locales, blocks)
+                        .await?;
+                    if preview.is_none() {
+                        crate::experiments::apply(app, space_id, &mut docs).await?;
+                    }
                     let [d] = docs;
                     let f = d.fields.clone();
                     next.push(d);
@@ -314,15 +330,27 @@ async fn build(
             );
         }
     }
-    let alternates = content_repo::list_locales(&app.db, space_id, row.item_id)
-        .await?
-        .into_iter()
-        .filter(|l| l.published_revision_id.is_some() && !l.archived && l.locale != row.locale)
-        .map(|l| Alternate {
-            locale: l.locale,
-            path: l.path,
-        })
-        .collect();
+    let alternates = if let Some(c) = campaign {
+        repo::site_rows(&app.db, space_id, c, Some(&[row.item_id]), None, None)
+            .await?
+            .into_iter()
+            .filter(|l| l.locale != row.locale)
+            .map(|l| Alternate {
+                locale: l.locale,
+                path: l.path,
+            })
+            .collect()
+    } else {
+        content_repo::list_locales(&app.db, space_id, row.item_id)
+            .await?
+            .into_iter()
+            .filter(|l| l.published_revision_id.is_some() && !l.archived && l.locale != row.locale)
+            .map(|l| Alternate {
+                locale: l.locale,
+                path: l.path,
+            })
+            .collect()
+    };
     Ok(DeliveryContent {
         id: row.item_id,
         content_type: row.content_type,
@@ -449,31 +477,34 @@ pub async fn sitemap(app: &App, actor: &Actor, space_ref: &str) -> AppResult<Cac
     let space_id = access.id();
     cached_or(app, space_id, "sitemap".into(), || async {
         let rows = repo::sitemap(&app.db, space_id).await?;
-        let mut by_item: HashMap<Uuid, Vec<Alternate>> = HashMap::new();
-        for r in &rows {
-            by_item.entry(r.item_id).or_default().push(Alternate {
-                locale: r.locale.clone(),
-                path: r.path.clone(),
-            });
-        }
-        let data: Vec<SitemapEntry> = rows
-            .iter()
-            .filter(|r| !r.robots.as_deref().unwrap_or("").contains("noindex"))
-            .map(|r| SitemapEntry {
-                id: r.item_id,
-                locale: r.locale.clone(),
-                path: r.path.clone(),
-                updated_at: r.published_at,
-                alternates: by_item
-                    .get(&r.item_id)
-                    .map(|v| v.iter().filter(|a| a.locale != r.locale).cloned().collect())
-                    .unwrap_or_default(),
-            })
-            .collect();
-        serde_json::to_vec(&serde_json::json!({ "data": data }))
-            .map_err(|e| AppError::Internal(e.to_string()))
+        serde_json::to_vec(&map_entries(rows)).map_err(|e| AppError::Internal(e.to_string()))
     })
     .await
+}
+
+pub(crate) fn map_entries(rows: Vec<repo::SitemapRow>) -> serde_json::Value {
+    let mut by_item: HashMap<Uuid, Vec<Alternate>> = HashMap::new();
+    for r in &rows {
+        by_item.entry(r.item_id).or_default().push(Alternate {
+            locale: r.locale.clone(),
+            path: r.path.clone(),
+        });
+    }
+    let data: Vec<SitemapEntry> = rows
+        .iter()
+        .filter(|r| !r.robots.as_deref().unwrap_or("").contains("noindex"))
+        .map(|r| SitemapEntry {
+            id: r.item_id,
+            locale: r.locale.clone(),
+            path: r.path.clone(),
+            updated_at: r.published_at,
+            alternates: by_item
+                .get(&r.item_id)
+                .map(|v| v.iter().filter(|a| a.locale != r.locale).cloned().collect())
+                .unwrap_or_default(),
+        })
+        .collect();
+    serde_json::json!({ "data": data })
 }
 
 pub async fn redirects(app: &App, actor: &Actor, space_ref: &str) -> AppResult<Cached> {

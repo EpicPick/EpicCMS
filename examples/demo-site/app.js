@@ -56,12 +56,46 @@ async function previewMode() {
   const site = createEpicCMS({space:config.space, components:{...renderers, site_theme: applyTheme}});
   let refs = { contents: {}, assets: {} };
   let page = null;
+  let navigate;
+  window.addEventListener('click', event => {
+    const link = event.target.closest?.('a[href]');
+    if (!navigate || !link) return;
+    const url = new URL(link.href);
+    if (url.origin !== location.origin) return;
+    event.preventDefault();
+    event.stopPropagation();
+    navigate(url.pathname);
+  }, true);
   const bridge = site.preview({
     cmsOrigin: config.cms,
     incremental: true,
     framework: 'vanilla-js',
     async onInit(ctx) {
       const draft = await ctx.fetchDraft();
+      if (draft.campaign) {
+        const get = async path => {
+          const query = new URLSearchParams({ slug: path, locale: ctx.locale });
+          const response = await fetch(`${config.cms}/preview/v1/${config.space}/content?${query}`, {
+            headers: { Authorization: `Bearer ${ctx.token}` }, cache: 'no-store', credentials: 'omit',
+          });
+          return response.ok ? (await response.json()).data : null;
+        };
+        const [head, foot, theme] = await Promise.all(['/globals/header', '/globals/footer', '/globals/theme'].map(get));
+        applyTheme(theme);
+        renderHeader(document.querySelector('.site-header'), head);
+        renderFooter(footer, foot);
+        let sequence = 0;
+        navigate = async path => {
+          const request = ++sequence;
+          const next = await get(path).catch(() => null);
+          if (request !== sequence) return;
+          if (!next) return notFound();
+          page = next;
+          refs = page.references;
+          renderPage(app, page);
+          window.scrollTo(0, 0);
+        };
+      }
       page = draft.data;
       refs = page.references;
       renderPage(app, page);

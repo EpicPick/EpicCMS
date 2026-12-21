@@ -185,6 +185,33 @@ async fn starts_together_then_puts_everything_back(pool: sqlx::PgPool) {
         "Soldes"
     );
 
+    let bearer = session["token"].as_str().unwrap();
+    for path in [
+        "content?slug=/promo",
+        "contents",
+        "sitemap",
+        &format!("contents/{pid}"),
+    ] {
+        let (status, body) = env
+            .delivery(bearer, &format!("/preview/v1/alpha/{path}"))
+            .await;
+        assert_eq!(status, StatusCode::OK, "{path}: {body}");
+        assert!(body.to_string().contains(pid));
+    }
+    let outside = env.page("alpha", "Outside", "/outside").await;
+    let oid = outside["id"].as_str().unwrap();
+    let endpoint = format!("/preview/v1/alpha/contents/{oid}");
+    assert_eq!(
+        env.delivery(bearer, &endpoint).await.0,
+        StatusCode::NOT_FOUND
+    );
+    env.publish("alpha", oid, 2).await;
+    set_title(&env, oid, "Private").await;
+    assert_eq!(
+        env.delivery(bearer, &endpoint).await.1["data"]["content"]["body"][0]["fields"]["title"],
+        "Hero Outside"
+    );
+    assert_eq!(online(&env, &token, "/promo").await, None);
     let c = env.admin.ok(Method::POST, &schedule, json!({})).await;
     assert_eq!(c["status"], "scheduled");
     // the rehearsal published nothing

@@ -20,6 +20,12 @@ bannière partout »). Il ne programme jamais : cette étape reste la vôtre.
 
 ## Pendant et après
 
+Avec le jeton de session de campagne dans `Authorization: Bearer …`, utilisez
+`/preview/v1/{space}/content?slug=/chemin`, `contents/{id}`, `contents` (filtres `type`,
+`locale`, `path`, `limit`, `cursor`) et `sitemap`. Seules les traductions du lot remplacent
+les pages publiques, y compris dans les références. Les réponses sont `no-store`.
+Le site démo intercepte les liens internes dans l’iframe et garde le jeton en mémoire.
+
 - Au début, tout passe en ligne ou rien. En cas d’échec, l’état **Échec** en donne la raison
   et le site ne change pas.
 - **Publier maintenant** lance immédiatement le lot. **Annuler la publication** avance la fin et signale les modifications conservées (`preserved`).

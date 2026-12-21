@@ -1,6 +1,7 @@
 # ROADMAP EpicCMS
 
 - [x] R1 — Campagnes sans date, publication immédiate et annulation groupée.
+- [x] R3 — Navigation dans le site en aperçu de campagne.
 
 Légende : ✅ fait et testé · 🟡 en cours · ⬜ à faire · ⏭️ reporté
 
