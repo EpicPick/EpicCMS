@@ -125,7 +125,7 @@ Epic est intégré à l’administration. Le [serveur MCP](docs/adr/ADR-001-Epic
 |---|---|---|
 | B1 | [Construire dans l’aperçu](docs/api/blocks.md#construire-dans-laperçu) : glisser-déposer depuis la bibliothèque et dans la page, barre d’outils du bloc, annuler et rétablir ([ADR-011](docs/adr/ADR-011-reusable-blocks.md)). Playwright vert | ✅ |
 | B2 | [Mes blocs](docs/api/blocks.md#mes-blocs) : copies et gabarits (structure seule), depuis un bloc ou toute la page. Tests d’intégration et Playwright verts | ✅ |
-| B3 | [Blocs synchronisés](docs/api/blocks.md#blocs-synchronisés) : une source publiée une fois pour toutes ses pages, résolue côté serveur, pages concernées affichées, détachement. Tests d’intégration et Playwright verts ; à vérifier sur les bancs Shopware et PrestaShop | ✅ |
+| B3 | [Blocs synchronisés](docs/api/blocks.md#blocs-synchronisés) : une source publiée une fois pour toutes ses pages, résolue côté serveur, pages concernées affichées, détachement. Tests d’intégration et Playwright verts ; recette sur Shopware 6.7.2.2 et PrestaShop 9.0.2 | ✅ |
 | B4 | Écrire les textes simples dans la page ; le texte riche reste dans l’inspecteur. Playwright vert | ✅ |
 
 ## P3 — Boutiques (Shopware)

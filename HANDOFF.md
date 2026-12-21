@@ -53,8 +53,11 @@ service `crates/application/src/saved.rs`, appelé par `delivery::build_content`
 `crates/admin/src/editor/{palette,saved}.rs` et `model.rs` (`History`, `accepts`, `drop_lists`,
 `outgoing`). Tests : `crates/api/tests/saved_blocks.rs`, `tests/e2e/blocks.spec.ts`.
 `Editor` suit désormais l’adresse : un lien d’un contenu à un autre ouvre bien le second.
-**Non vérifié** : les bancs Shopware et PrestaShop avec un bloc synchronisé et le pont 0.3
-(rendu et webhooks couverts côté CMS seulement), le tactile, Firefox et Safari.
+Bancs Shopware 6.7.2.2 et PrestaShop 9.0.2 (`var/p3/synced-e2e.mjs sw|ps`, à copier dans
+`tests/e2e/` pour l’exécuter ; PrestaShop demande `node var/p3/relay.mjs`) : 11/11 chacun. Une
+publication met à jour une page et une fiche produit, le brouillon reste invisible, puis
+glisser, déplacer et écrire dans l’aperçu de la boutique. Base `epiccms_p3` migrée (0014).
+**Non vérifié** : Shopware 6.6 avec un bloc synchronisé, le tactile, Firefox et Safari.
 Limites : texte riche hors saisie dans la page ; blocs synchronisés au premier niveau seulement.
 Base de démo existante : `epiccms migrate`, puis réinstaller le kit pour que les éditeurs
 puissent créer le premier bloc synchronisé.
