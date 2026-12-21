@@ -16,7 +16,14 @@ export type MessageType =
   | 'render_complete'
   | 'render_error'
   | 'navigate'
-  | 'viewport_changed';
+  | 'viewport_changed'
+  | 'drag_started'
+  | 'drag_targets'
+  | 'drag_move'
+  | 'drag_end'
+  | 'block_dropped'
+  | 'block_command'
+  | 'text_edited';
 
 /** Messages the site accepts from the editor. */
 export const EDITOR_TO_SITE: ReadonlySet<MessageType> = new Set([
@@ -26,6 +33,9 @@ export const EDITOR_TO_SITE: ReadonlySet<MessageType> = new Set([
   'scroll_to_block',
   'content_updated',
   'viewport_changed',
+  'drag_targets',
+  'drag_move',
+  'drag_end',
 ]);
 
 export interface Envelope<P = unknown> {
@@ -61,13 +71,48 @@ export interface EditorInitPayload {
   apiBase: string;
   document: Document;
   selectedBlockId?: string | null;
+  /** Present when the editor accepts changes made in the page itself. */
+  editing?: Editing;
+  locked?: LockedBlocks;
 }
+
+/** A plain text field that can be written in the page. */
+export interface TextField {
+  /** Text shown while the field is empty; never saved. */
+  placeholder: string;
+  multiline: boolean;
+}
+
+export interface Editing {
+  /** Component key -> text fields. */
+  textFields: Record<string, Record<string, TextField>>;
+}
+
+/** Synchronised blocks of the page (id -> name): moved as a whole, edited at the source. */
+export type LockedBlocks = Record<string, string>;
+
+/** A list of blocks that accepts what is being dragged. */
+export interface DropList {
+  parentId: string | null;
+  field: string;
+  blocks: string[];
+}
+
+export interface DragTargetsPayload {
+  /** null when the block comes from the editor's library. */
+  blockId: string | null;
+  label: string;
+  lists: DropList[];
+}
+
+export type BlockCommand = 'insert_after' | 'duplicate' | 'save' | 'delete' | 'undo' | 'redo';
 
 export interface ContentUpdatedPayload {
   document: Document;
   revision: number;
   /** true once the draft has been saved server-side (new revision). */
   saved: boolean;
+  locked?: LockedBlocks;
 }
 
 export function isEnvelope(v: unknown): v is Envelope {

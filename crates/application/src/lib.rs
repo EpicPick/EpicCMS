@@ -29,6 +29,7 @@ pub mod mappers;
 pub mod outbox;
 pub mod preview;
 pub mod projects;
+pub mod saved;
 pub mod schemas;
 pub mod security;
 pub mod spaces;

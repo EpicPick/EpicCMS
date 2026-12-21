@@ -297,6 +297,7 @@ Messages :
 - render_complete / render_error : accusé de rendu et erreurs explicites.
 - navigate : demande de navigation dans une route autorisée.
 - viewport_changed : dimensions simulées, sans lecture cross-origin.
+- drag_started, drag_targets, drag_move, drag_end, block_dropped, block_command, text_edited : édition dans la page, facultative ([ADR-011](ADR-011-reusable-blocks.md)).
 
 Le pont vérifie event.origin, event.source, session, version et schéma du message ; jamais postMessage avec '*' pour données sensibles. Le parent vérifie la fenêtre iframe attendue et l'origine configurée. L'iframe doit être isolée par une politique sandbox minimale compatible avec le client ; config CSP frame-ancestors côté site, frame-src côté CMS, aucun HTML arbitraire injecté dans l'administration. Le jeton de preview n'est pas envoyé dans une URL susceptible d'être journalisée ; bootstrap à durée courte par échange sécurisé, sans stockage durable côté navigateur. Ne pas dépendre de cookies tiers.
 

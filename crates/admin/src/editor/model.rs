@@ -4,7 +4,10 @@
 use crate::api;
 use crate::state::state;
 use epiccms_domain::document::{SchemaLookup, validate_document};
-use epiccms_domain::ops::{self, LatestSchemas, Operation, block_positions, find_block};
+use epiccms_domain::ops::{
+    self, LatestSchemas, NewBlock, Operation, block_positions, find_block, reassign_ids,
+};
+use epiccms_domain::saved::{self, SHARED, SYNCED};
 use epiccms_domain::schema::{ComponentSchema, FieldKind};
 use epiccms_shared_contracts::preview::{Envelope, MessageType};
 use epiccms_shared_contracts::*;
@@ -15,6 +18,20 @@ use std::collections::HashMap;
 use uuid::Uuid;
 
 pub const AUTOSAVE_MS: u32 = 900;
+/// Typing in the same field within this delay is undone in one step.
+const TYPING_MS: f64 = 1500.0;
+const HISTORY: usize = 100;
+
+/// Where blocks are inserted: parent block (None: the page), field, position (None: end).
+pub type Target = (Option<Uuid>, String, Option<usize>);
+
+/// Undo and redo stacks of the current editing session.
+#[derive(Default)]
+struct History {
+    undo: Vec<Document>,
+    redo: Vec<Document>,
+    typing: Option<(Option<Uuid>, String, f64)>,
+}
 
 #[derive(Debug, Clone, PartialEq)]
 pub enum SaveStatus {
@@ -52,6 +69,8 @@ pub struct PreviewLink {
     pub origin: Option<String>,
     pub ready: bool,
     pub incremental: bool,
+    /// The site's bridge supports drag and drop and texts in place.
+    pub editing: bool,
 }
 
 #[derive(Clone, Copy)]
@@ -76,6 +95,19 @@ pub struct Model {
     pub rejected_messages: RwSignal<u32>,
     timer: StoredValue<Option<gloo_timers::callback::Timeout>, LocalStorage>,
     edit_started: StoredValue<f64>,
+    history: StoredValue<History>,
+    /// (undo available, redo available)
+    pub steps: RwSignal<(bool, bool)>,
+    pub saved: RwSignal<Vec<SavedBlockDto>>,
+    /// Sources used by the last saved draft (their page counts change with it).
+    sources: StoredValue<Vec<Uuid>>,
+    /// Blocks dragged from the library, inserted where the page says they were dropped.
+    pub library_drag: StoredValue<Vec<Value>>,
+    pub dragging: RwSignal<bool>,
+    pub add_target: RwSignal<Option<Target>>,
+    pub confirm_delete: RwSignal<Option<Uuid>>,
+    /// Blocks to save for reuse: one block, or every section of the page (None).
+    pub save_target: RwSignal<Option<Option<Uuid>>>,
 }
 
 impl Model {
@@ -101,6 +133,15 @@ impl Model {
             rejected_messages: RwSignal::new(0),
             timer: StoredValue::new_local(None),
             edit_started: StoredValue::new(0.0),
+            history: StoredValue::new(History::default()),
+            steps: RwSignal::new((false, false)),
+            saved: RwSignal::new(vec![]),
+            sources: StoredValue::new(vec![]),
+            library_drag: StoredValue::new(vec![]),
+            dragging: RwSignal::new(false),
+            add_target: RwSignal::new(None),
+            confirm_delete: RwSignal::new(None),
+            save_target: RwSignal::new(None),
         }
     }
 
@@ -175,6 +216,7 @@ impl Model {
         ))
         .await?;
         let comps: Vec<ComponentDto> = api::get(&format!("spaces/{slug}/components")).await?;
+        let saved = self.fetch_saved(&locale).await;
         let mut reg = ClientRegistry::default();
         for c in &comps {
             reg.latest.insert(c.key.clone(), c.latest_version);
@@ -197,6 +239,22 @@ impl Model {
                     })
                 }),
         );
+        fn versions(v: &Value, out: &mut Vec<(String, i32)>) {
+            if let (Some(key), Some(version)) = (
+                v.get("component").and_then(Value::as_str),
+                v.get("schemaVersion").and_then(Value::as_i64),
+            ) {
+                out.push((key.to_string(), version as i32));
+            }
+            match v {
+                Value::Array(a) => a.iter().for_each(|x| versions(x, out)),
+                Value::Object(o) => o.values().for_each(|x| versions(x, out)),
+                _ => {}
+            }
+        }
+        for b in saved.iter().flat_map(|s| &s.blocks) {
+            versions(b, &mut used);
+        }
         for (key, v) in used {
             if reg.all.contains_key(&(key.clone(), v)) {
                 continue;
@@ -218,12 +276,48 @@ impl Model {
         self.workflow.set(workflow);
         self.registry.set(reg);
         self.components.set(comps);
+        self.saved.set(saved);
+        self.sources
+            .set_value(saved::sources(&content.document.fields));
+        self.clear_history();
         self.version.set(content.version);
         self.doc.set(Some(content.document.clone()));
         self.meta.set(Some(content));
         self.status.set(SaveStatus::Saved);
         self.reload_key.update(|k| *k += 1);
         Ok(())
+    }
+
+    async fn fetch_saved(&self, locale: &str) -> Vec<SavedBlockDto> {
+        // optional: without it the editor still works, only the library is shorter
+        api::get(&format!(
+            "spaces/{}/saved-blocks?locale={}",
+            self.slug(),
+            api::enc(locale)
+        ))
+        .await
+        .unwrap_or_default()
+    }
+
+    /// Loads components added since the editor was opened.
+    pub async fn learn_components(self) {
+        let url = format!("spaces/{}/components", self.slug());
+        if let Ok(comps) = api::get::<Vec<ComponentDto>>(&url).await {
+            self.registry.update(|r| {
+                for c in &comps {
+                    r.latest.insert(c.key.clone(), c.latest_version);
+                    r.all
+                        .insert((c.key.clone(), c.latest_version), c.schema.clone());
+                }
+            });
+            self.components.set(comps);
+        }
+    }
+
+    pub async fn refresh_saved(self) {
+        let locale = self.locale.get_untracked();
+        let saved = self.fetch_saved(&locale).await;
+        self.saved.set(saved);
     }
 
     pub fn schema_of(&self, key: &str, version: i32) -> Option<ComponentSchema> {
@@ -271,6 +365,12 @@ impl Model {
 
     /// Short label of a block for the tree (preview field or first text field).
     pub fn block_label(&self, b: &Value) -> String {
+        if let Some(source) = saved::source_of(b) {
+            return self
+                .source(source)
+                .map(|s| s.name)
+                .unwrap_or_else(|| "Bloc introuvable".into());
+        }
         let key = b.get("component").and_then(Value::as_str).unwrap_or("");
         let version = b.get("schemaVersion").and_then(Value::as_i64).unwrap_or(1) as i32;
         let fields = b.get("fields").and_then(Value::as_object);
@@ -358,6 +458,18 @@ impl Model {
         let current = self.doc.get_untracked()?;
         match ops::apply(&current, &ops_list, &reg) {
             Ok((next, outcome)) => {
+                if next == current {
+                    return Some(outcome.created_blocks);
+                }
+                let typing = match ops_list.as_slice() {
+                    [
+                        Operation::SetField {
+                            block_id, field, ..
+                        },
+                    ] => Some((*block_id, field.clone(), js_sys::Date::now())),
+                    _ => None,
+                };
+                self.remember(current, typing);
                 self.edit_started.set_value(js_sys::Date::now());
                 self.doc.set(Some(next));
                 self.mark_dirty();
@@ -367,6 +479,374 @@ impl Model {
                 state().error(e.message);
                 None
             }
+        }
+    }
+
+    fn remember(&self, doc: Document, typing: Option<(Option<Uuid>, String, f64)>) {
+        self.history.update_value(|h| {
+            let same = matches!((&h.typing, &typing), (Some(a), Some(b))
+                if a.0 == b.0 && a.1 == b.1 && b.2 - a.2 < TYPING_MS);
+            if !same || h.undo.is_empty() {
+                h.undo.push(doc);
+                if h.undo.len() > HISTORY {
+                    h.undo.remove(0);
+                }
+            }
+            h.typing = typing;
+            h.redo.clear();
+        });
+        self.steps.set((true, false));
+    }
+
+    fn clear_history(&self) {
+        self.history.set_value(History::default());
+        self.steps.set((false, false));
+    }
+
+    pub fn undo(&self) {
+        self.step(true);
+    }
+
+    pub fn redo(&self) {
+        self.step(false);
+    }
+
+    fn step(&self, back: bool) {
+        let Some(current) = self
+            .doc
+            .get_untracked()
+            .filter(|_| self.can("content:write"))
+        else {
+            return;
+        };
+        let mut target = None;
+        self.history.update_value(|h| {
+            let (from, to) = if back {
+                (&mut h.undo, &mut h.redo)
+            } else {
+                (&mut h.redo, &mut h.undo)
+            };
+            target = from.pop();
+            if target.is_some() {
+                to.push(current);
+            }
+            h.typing = None;
+        });
+        let Some(doc) = target else { return };
+        self.steps.set(
+            self.history
+                .with_value(|h| (!h.undo.is_empty(), !h.redo.is_empty())),
+        );
+        self.doc.set(Some(doc));
+        let selected = self
+            .selected
+            .get_untracked()
+            .filter(|id| untrack(|| self.block(*id)).is_some());
+        self.mark_dirty();
+        self.select(selected, true);
+        // the inspector's rich text editors hold their own copy
+        self.reload_key.update(|k| *k += 1);
+    }
+
+    // ------------------------------------------------------------ reusable blocks
+
+    /// Synchronised source, by content id.
+    pub fn source(&self, id: Uuid) -> Option<SavedBlockDto> {
+        self.saved.with(|l| {
+            l.iter()
+                .find(|s| s.mode == SavedMode::Synced && s.id == id)
+                .cloned()
+        })
+    }
+
+    /// Whether `blocks` may be placed in a blocks field. `moved`: already in the page.
+    pub fn accepts(
+        &self,
+        parent: Option<Uuid>,
+        field: &str,
+        blocks: &[Value],
+        moved: Option<Uuid>,
+    ) -> bool {
+        untrack(|| {
+            let Some(schema) = self
+                .component_of(parent)
+                .and_then(|(key, version)| self.schema_of(&key, version))
+            else {
+                return false;
+            };
+            let Some(FieldKind::Blocks {
+                allow, max_items, ..
+            }) = schema.field(field).map(|f| f.kind.clone())
+            else {
+                return false;
+            };
+            let here = self
+                .fields_of(parent)
+                .get(field)
+                .and_then(Value::as_array)
+                .cloned()
+                .unwrap_or_default();
+            let stays = moved.is_some_and(|id| {
+                here.iter()
+                    .any(|b| b.get("id").and_then(Value::as_str) == Some(&id.to_string()))
+            });
+            if !stays && max_items.is_some_and(|m| here.len() + blocks.len() > m) {
+                return false;
+            }
+            blocks.iter().all(|b| {
+                let mut key = b
+                    .get("component")
+                    .and_then(Value::as_str)
+                    .unwrap_or("")
+                    .to_string();
+                if key == SYNCED {
+                    if parent.is_some() || schema.key == SHARED {
+                        return false;
+                    }
+                    if let Some(k) =
+                        saved::source_of(b)
+                            .and_then(|id| self.source(id))
+                            .and_then(|s| {
+                                Some(s.blocks.first()?.get("component")?.as_str()?.to_string())
+                            })
+                    {
+                        key = k;
+                    }
+                }
+                allow.is_empty() || allow.contains(&key)
+            })
+        })
+    }
+
+    /// Every blocks field of the page accepting `blocks`, for the page's drop lines.
+    fn drop_lists(&self, blocks: &[Value], moved: Option<Uuid>) -> Vec<Value> {
+        fn fields_in(schema: Option<ComponentSchema>) -> Vec<String> {
+            schema
+                .map(|s| s.fields)
+                .unwrap_or_default()
+                .into_iter()
+                .filter(|f| matches!(f.kind, FieldKind::Blocks { .. }))
+                .map(|f| f.key)
+                .collect()
+        }
+        let mut out = vec![];
+        let mut parents = vec![None];
+        while let Some(parent) = parents.pop() {
+            let Some((key, version)) = untrack(|| self.component_of(parent)) else {
+                continue;
+            };
+            let values = untrack(|| self.fields_of(parent));
+            for field in fields_in(self.schema_of(&key, version)) {
+                let ids: Vec<Uuid> = values
+                    .get(&field)
+                    .and_then(Value::as_array)
+                    .into_iter()
+                    .flatten()
+                    .filter_map(|b| Uuid::parse_str(b.get("id")?.as_str()?).ok())
+                    .collect();
+                // a block never goes inside itself
+                parents.extend(
+                    ids.iter()
+                        .filter(|id| Some(**id) != moved)
+                        .map(|id| Some(*id)),
+                );
+                if self.accepts(parent, &field, blocks, moved) {
+                    out.push(json!({"parentId": parent, "field": field, "blocks": ids}));
+                }
+            }
+        }
+        out
+    }
+
+    /// Answers the page, which started to drag one of its blocks.
+    pub fn drag_block(&self, id: Uuid) {
+        if let Some(block) = untrack(|| self.block(id)).filter(|_| self.can("content:write")) {
+            let lists = self.drop_lists(std::slice::from_ref(&block), Some(id));
+            self.post(
+                MessageType::DragTargets,
+                json!({"blockId": id, "label": "", "lists": lists}),
+            );
+        }
+    }
+
+    /// Starts dragging library blocks over the page.
+    pub fn drag_library(&self, label: &str, blocks: Vec<Value>) {
+        let lists = self.drop_lists(&blocks, None);
+        self.library_drag.set_value(blocks);
+        self.post(
+            MessageType::DragTargets,
+            json!({"blockId": null, "label": label, "lists": lists}),
+        );
+    }
+
+    /// The page reports a drop: applied only where the CMS allows it.
+    pub fn dropped(&self, id: Option<Uuid>, parent: Option<Uuid>, field: String, index: usize) {
+        if !self.can("content:write") {
+            return;
+        }
+        match id {
+            Some(id) => self.move_to(id, parent, field, index),
+            None => {
+                let blocks = self.library_drag.get_value();
+                self.library_drag.set_value(vec![]);
+                self.insert(blocks, (parent, field, Some(index)));
+            }
+        }
+    }
+
+    /// Moves a block before the current `index` of a list.
+    pub fn move_to(&self, id: Uuid, parent: Option<Uuid>, field: String, mut index: usize) {
+        let Some(block) = untrack(|| self.block(id)) else {
+            return;
+        };
+        if parent.is_some_and(|p| p == id || find_in(&block, p)) {
+            return;
+        }
+        if !self.accepts(parent, &field, std::slice::from_ref(&block), Some(id)) {
+            let name =
+                self.component_name(block.get("component").and_then(Value::as_str).unwrap_or(""));
+            state().error(format!("Le bloc « {name} » ne peut pas être placé ici."));
+            return;
+        }
+        if let Some((p, f, i, _)) = self.position(id)
+            && p == parent
+            && f == field
+            && i < index
+        {
+            index -= 1;
+        }
+        self.apply(vec![Operation::MoveBlock {
+            block_id: id,
+            parent_id: parent,
+            field,
+            index: Some(index),
+        }]);
+        self.select(Some(id), true);
+    }
+
+    /// Default insertion point: after the selected block, else at the end of the page.
+    pub fn insertion_point(&self) -> Option<Target> {
+        if let Some((parent, field, index, _)) = self
+            .selected
+            .get_untracked()
+            .and_then(|id| self.position(id))
+        {
+            return Some((parent, field, Some(index + 1)));
+        }
+        self.sections_field().map(|f| (None, f, None))
+    }
+
+    /// First blocks field of the page.
+    pub fn sections_field(&self) -> Option<String> {
+        untrack(|| self.component_of(None))
+            .and_then(|(key, version)| self.schema_of(&key, version))?
+            .fields
+            .into_iter()
+            .find(|f| matches!(f.kind, FieldKind::Blocks { .. }))
+            .map(|f| f.key)
+    }
+
+    /// Inserts copies of `blocks` with fresh ids.
+    pub fn insert(&self, blocks: Vec<Value>, (parent, field, index): Target) -> bool {
+        if blocks.is_empty() {
+            return false;
+        }
+        if !self.accepts(parent, &field, &blocks, None) {
+            state().error("Ce bloc ne peut pas être ajouté à cet endroit.".to_string());
+            return false;
+        }
+        let ops = blocks
+            .into_iter()
+            .enumerate()
+            .filter_map(|(i, mut b)| {
+                reassign_ids(&mut b);
+                Some(Operation::AddBlock {
+                    parent_id: parent,
+                    field: field.clone(),
+                    index: index.map(|n| n + i),
+                    block: NewBlock {
+                        component: b.get("component")?.as_str()?.to_string(),
+                        schema_version: b
+                            .get("schemaVersion")
+                            .and_then(Value::as_i64)
+                            .map(|v| v as i32),
+                        fields: b
+                            .get("fields")
+                            .and_then(Value::as_object)
+                            .cloned()
+                            .unwrap_or_default(),
+                        id: None,
+                    },
+                })
+            })
+            .collect();
+        let created = self.apply(ops).unwrap_or_default();
+        if let Some(id) = created.first() {
+            self.select(Some(*id), true);
+        }
+        !created.is_empty()
+    }
+
+    /// Replaces a block by others at the same place, in one undoable step.
+    pub fn replace(
+        &self,
+        id: Uuid,
+        component: &str,
+        version: Option<i32>,
+        mut fields: Map<String, Value>,
+    ) {
+        let Some((parent, field, index, _)) = self.position(id) else {
+            return;
+        };
+        fields.values_mut().for_each(reassign_ids);
+        let created = self.apply(vec![
+            Operation::RemoveBlock { block_id: id },
+            Operation::AddBlock {
+                parent_id: parent,
+                field,
+                index: Some(index),
+                block: NewBlock {
+                    component: component.to_string(),
+                    schema_version: version,
+                    fields,
+                    id: None,
+                },
+            },
+        ]);
+        if let Some(new) = created.and_then(|c| c.first().copied()) {
+            self.select(Some(new), true);
+        }
+    }
+
+    /// Blocks inserted by a library entry.
+    pub fn library_blocks(&self, s: &SavedBlockDto) -> Vec<Value> {
+        if s.mode != SavedMode::Synced {
+            return s.blocks.clone();
+        }
+        let version = self
+            .registry
+            .with_untracked(|r| r.latest.get(SYNCED).copied())
+            .unwrap_or(1);
+        vec![
+            json!({"id": Uuid::now_v7(), "component": SYNCED, "schemaVersion": version,
+            "fields": saved::reference(s.id)}),
+        ]
+    }
+
+    /// A plain text written in the page.
+    pub fn text_edited(&self, id: Uuid, field: &str, value: &str) {
+        let editable = self.can("content:write")
+            && untrack(|| self.component_of(Some(id)))
+                .and_then(|(key, version)| self.schema_of(&key, version))
+                .and_then(|s| s.field(field).map(|f| f.kind.clone()))
+                .is_some_and(|k| matches!(k, FieldKind::Text { .. } | FieldKind::Textarea { .. }));
+        if editable {
+            let value = if value.is_empty() {
+                Value::Null
+            } else {
+                json!(value)
+            };
+            self.set_field(Some(id), field, value);
         }
     }
 
@@ -432,6 +912,11 @@ impl Model {
             {
                 Ok(res) => {
                     me.adopt_version(&res);
+                    let sources = saved::sources(&sent.fields);
+                    if me.sources.with_value(|s| *s != sources) {
+                        me.sources.set_value(sources);
+                        spawn_local(me.refresh_saved());
+                    }
                     let still_same = me.doc.with_untracked(|d| d.as_ref() == Some(&sent));
                     if still_same {
                         me.status.set(SaveStatus::Saved);
@@ -479,6 +964,9 @@ impl Model {
     /// are refreshed.
     pub fn adopt_saved(&self, res: SaveRevisionResult) {
         self.adopt_version(&res);
+        if let Some(before) = self.doc.get_untracked().filter(|d| *d != res.document) {
+            self.remember(before, None);
+        }
         self.doc.set(Some(res.document));
         self.status.set(SaveStatus::Saved);
         self.reload_key.update(|k| *k += 1);
@@ -516,9 +1004,12 @@ impl Model {
     pub fn send_init(&self) {
         let link = self.preview.get_value();
         let Some(session) = link.session else { return };
-        let Some(doc) = self.doc.get_untracked() else {
+        let Some((doc, locked)) = self.outgoing() else {
             return;
         };
+        let editing = self
+            .can("content:write")
+            .then(|| json!({"textFields": self.text_fields()}));
         let api_base = web_sys::window()
             .and_then(|w| w.location().origin().ok())
             .unwrap_or_default();
@@ -527,18 +1018,61 @@ impl Model {
             json!({
                 "token": session.token, "space": session.space, "contentId": self.content_id, "locale": self.locale.get_untracked(),
                 "revision": self.version.get_untracked(), "apiBase": api_base, "document": doc, "selectedBlockId": self.selected.get_untracked(),
+                "editing": editing, "locked": locked,
             }),
         );
+    }
+
+    /// Document as the page must show it: synchronised blocks replaced by their source,
+    /// and field names in the texts still to be written. Returns the replaced blocks too.
+    fn outgoing(&self) -> Option<(Document, Map<String, Value>)> {
+        let mut doc = self.doc.get_untracked()?;
+        let mut locked = Map::new();
+        untrack(|| {
+            for p in block_positions(&doc) {
+                if p.component == SYNCED
+                    && let Some(b) = find_block(&doc.fields, p.id)
+                {
+                    locked.insert(p.id.to_string(), json!(self.block_label(b)));
+                }
+            }
+            saved::inline(&mut doc.fields, &|id| {
+                self.source(id)?.blocks.first().cloned()
+            });
+        });
+        self.registry
+            .with_untracked(|r| saved::placeholders(&mut doc.fields, r));
+        Some((doc, locked))
+    }
+
+    /// Plain texts that can be written in the page, by component.
+    fn text_fields(&self) -> Value {
+        let mut out: HashMap<String, Map<String, Value>> = HashMap::new();
+        self.registry.with_untracked(|r| {
+            for s in r.all.values() {
+                let fields = out.entry(s.key.clone()).or_default();
+                for f in &s.fields {
+                    let multiline = matches!(f.kind, FieldKind::Textarea { .. });
+                    if multiline || matches!(f.kind, FieldKind::Text { .. }) {
+                        fields.insert(
+                            f.key.clone(),
+                            json!({"placeholder": saved::placeholder(f), "multiline": multiline}),
+                        );
+                    }
+                }
+            }
+        });
+        json!(out)
     }
 
     pub fn push_preview(&self, saved: bool) {
         if !self.preview.with_value(|p| p.ready) {
             return;
         }
-        if let Some(doc) = self.doc.get_untracked() {
+        if let Some((doc, locked)) = self.outgoing() {
             self.post(
                 MessageType::ContentUpdated,
-                json!({"document": doc, "revision": self.version.get_untracked(), "saved": saved}),
+                json!({"document": doc, "revision": self.version.get_untracked(), "saved": saved, "locked": locked}),
             );
         }
     }
@@ -557,6 +1091,13 @@ impl Model {
             self.edit_started.set_value(0.0);
         }
     }
+}
+
+fn find_in(block: &Value, id: Uuid) -> bool {
+    block
+        .get("fields")
+        .and_then(Value::as_object)
+        .is_some_and(|f| find_block(f, id).is_some())
 }
 
 /// Serialises a value to a plain JS object (structured-clone friendly).

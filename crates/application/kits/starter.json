@@ -691,33 +691,99 @@
    }
   },
   {
-   "category": "Conversion", "icon": "grid", "tags": ["produits", "nouveautés", "boutique"],
+   "category": "Conversion",
+   "icon": "grid",
+   "tags": [
+    "produits",
+    "nouveautés",
+    "boutique"
+   ],
    "schema": {
-    "key": "new_products", "kind": "nested", "name": "Nouveautés",
+    "key": "new_products",
+    "kind": "nested",
+    "name": "Nouveautés",
     "fields": [
-     {"key":"heading","type":"text","label":"Titre de section","maxLength":120,"default":"Nouveautés"},
-     {"key":"limit","type":"integer","label":"Nombre de produits","min":1,"max":24,"default":8}
-    ], "previewField":"heading"
+     {
+      "key": "heading",
+      "type": "text",
+      "label": "Titre de section",
+      "maxLength": 120,
+      "default": "Nouveautés"
+     },
+     {
+      "key": "limit",
+      "type": "integer",
+      "label": "Nombre de produits",
+      "min": 1,
+      "max": 24,
+      "default": 8
+     }
+    ],
+    "previewField": "heading"
    }
   },
   {
-   "category": "Conversion", "icon": "grid", "tags": ["produits", "promotions", "boutique"],
+   "category": "Conversion",
+   "icon": "grid",
+   "tags": [
+    "produits",
+    "promotions",
+    "boutique"
+   ],
    "schema": {
-    "key": "sale_products", "kind": "nested", "name": "Promotions",
+    "key": "sale_products",
+    "kind": "nested",
+    "name": "Promotions",
     "fields": [
-     {"key":"heading","type":"text","label":"Titre de section","maxLength":120,"default":"Promotions"},
-     {"key":"limit","type":"integer","label":"Nombre de produits","min":1,"max":24,"default":8}
-    ], "previewField":"heading"
+     {
+      "key": "heading",
+      "type": "text",
+      "label": "Titre de section",
+      "maxLength": 120,
+      "default": "Promotions"
+     },
+     {
+      "key": "limit",
+      "type": "integer",
+      "label": "Nombre de produits",
+      "min": 1,
+      "max": 24,
+      "default": 8
+     }
+    ],
+    "previewField": "heading"
    }
   },
   {
-   "category": "Conversion", "icon": "grid", "tags": ["produits", "ventes", "boutique"],
+   "category": "Conversion",
+   "icon": "grid",
+   "tags": [
+    "produits",
+    "ventes",
+    "boutique"
+   ],
    "schema": {
-    "key": "best_sellers", "kind": "nested", "name": "Meilleures ventes",
+    "key": "best_sellers",
+    "kind": "nested",
+    "name": "Meilleures ventes",
     "fields": [
-     {"key":"heading","type":"text","label":"Titre de section","maxLength":120,"default":"Meilleures ventes"},
-     {"key":"limit","type":"integer","label":"Nombre de produits","min":1,"max":24,"default":8}
-    ], "previewField":"heading"
+     {
+      "key": "heading",
+      "type": "text",
+      "label": "Titre de section",
+      "maxLength": 120,
+      "default": "Meilleures ventes"
+     },
+     {
+      "key": "limit",
+      "type": "integer",
+      "label": "Nombre de produits",
+      "min": 1,
+      "max": 24,
+      "default": 8
+     }
+    ],
+    "previewField": "heading"
    }
   },
   {
@@ -2245,7 +2311,10 @@
        "toc",
        "link_list",
        "products",
-       "category_products", "new_products", "sale_products", "best_sellers"
+       "category_products",
+       "new_products",
+       "sale_products",
+       "best_sellers"
       ]
      },
      {
@@ -2351,7 +2420,10 @@
        "toc",
        "link_list",
        "products",
-       "category_products", "new_products", "sale_products", "best_sellers"
+       "category_products",
+       "new_products",
+       "sale_products",
+       "best_sellers"
       ]
      }
     ],
@@ -2598,6 +2670,64 @@
        "italic"
       ],
       "default": "normal"
+     }
+    ]
+   }
+  },
+  {
+   "category": "Types de contenu",
+   "icon": "link",
+   "tags": [
+    "bloc synchronisé",
+    "réutilisable",
+    "partagé"
+   ],
+   "schema": {
+    "key": "shared_block",
+    "kind": "global",
+    "name": "Source de bloc synchronisé",
+    "description": "Un bloc affiché à l’identique sur toutes les pages qui l’utilisent.",
+    "fields": [
+     {
+      "key": "title",
+      "type": "text",
+      "label": "Nom",
+      "required": true,
+      "maxLength": 120
+     },
+     {
+      "key": "body",
+      "type": "blocks",
+      "label": "Bloc",
+      "minItems": 1,
+      "maxItems": 1
+     }
+    ],
+    "previewField": "title"
+   }
+  },
+  {
+   "category": "Structure",
+   "icon": "link",
+   "tags": [
+    "bloc synchronisé",
+    "réutilisable",
+    "partagé"
+   ],
+   "schema": {
+    "key": "synced_block",
+    "kind": "nested",
+    "name": "Bloc synchronisé",
+    "description": "Affiche un bloc partagé, modifié une fois pour toutes les pages.",
+    "fields": [
+     {
+      "key": "source",
+      "type": "relation",
+      "label": "Bloc partagé",
+      "required": true,
+      "to": [
+       "shared_block"
+      ]
      }
     ]
    }

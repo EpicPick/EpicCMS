@@ -27,12 +27,14 @@ import {
   type Document,
   type EditorInitPayload,
   type Envelope,
+  type LockedBlocks,
   type MessageType,
 } from './protocol.js';
+import { createEditing } from './editing.js';
 
 export * from './protocol.js';
 
-export const BRIDGE_VERSION = '0.2.0';
+export const BRIDGE_VERSION = '0.3.0';
 
 /** Nested block renderers, each version explicitly supported. `site_theme` may be
  *  listed too: it tells Epic the site applies the `/globals/theme` global. */
@@ -200,15 +202,38 @@ export function createBridge(options: BridgeOptions): Bridge | null {
   const hover = makeOverlay('hover');
   const selection = makeOverlay('select');
 
+  let locked: LockedBlocks = {};
+  let deferred: ContentUpdatedPayload | null = null;
   const send = (type: MessageType, payload: Record<string, unknown> = {}) => {
     const msg: Envelope = { protocol: PROTOCOL, version: VERSION, sessionId, type, requestId: uuid(), payload };
     window.parent.postMessage(msg, cmsOrigin);
   };
 
+  const editing = createEditing({
+    send,
+    blockElement,
+    findBlock,
+    innerTarget,
+    selected: () => selected,
+    document: () => ctx?.document ?? null,
+    locked: () => locked,
+    refresh: () => redraw(),
+    onFinished: () => {
+      const p = deferred;
+      deferred = null;
+      if (p) void update(p).catch(fail);
+    },
+  });
+
   const labelOf = (el: HTMLElement | null) => el?.getAttribute('data-epic-component') ?? el?.getAttribute('data-epic-label') ?? 'Bloc';
   const redraw = () => {
     const el = blockElement(selected);
-    place(selection, el, labelOf(el));
+    const name = selected ? locked[selected] : undefined;
+    const label = name ? `⟳ ${name}` : labelOf(el);
+    place(selection, el, label);
+    // the toolbar already names the block
+    selection.querySelector('span')!.style.display = editing.enabled ? 'none' : '';
+    editing.redraw(el, label);
   };
   const select = (id: string | null, scroll = false) => {
     selected = id;
@@ -216,6 +241,29 @@ export function createBridge(options: BridgeOptions): Bridge | null {
     if (scroll && el) el.scrollIntoView({ block: 'center', behavior: 'smooth' });
     redraw();
     window.setTimeout(redraw, 350);
+  };
+
+  const fail = (err: unknown) => send('render_error', { message: err instanceof Error ? err.message : String(err), type: 'content_updated' });
+
+  const update = async (p: ContentUpdatedPayload) => {
+    if (!ctx) return;
+    ctx.document = p.document;
+    ctx.revision = p.revision;
+    locked = p.locked ?? {};
+    // redrawing the page would move the caret: wait for the end of the text edit
+    if (editing.writing) {
+      deferred = { ...p, saved: p.saved || !!deferred?.saved };
+      return;
+    }
+    if (options.onContentUpdated) {
+      await options.onContentUpdated(p.document, p, ctx);
+    } else if (p.saved) {
+      sessionStorage.setItem('epic_preview_scroll', String(window.scrollY));
+      window.location.reload();
+      return;
+    }
+    redraw();
+    send('render_complete', { revision: p.revision, saved: p.saved });
   };
 
   const onMessage = async (event: MessageEvent) => {
@@ -240,6 +288,8 @@ export function createBridge(options: BridgeOptions): Bridge | null {
               return res.json();
             },
           };
+          locked = p.locked ?? {};
+          editing.enable(p.editing ?? null);
           await options.onInit?.(ctx);
           select(p.selectedBlockId ?? null);
           send('render_complete', { revision: p.revision, phase: 'init' });
@@ -257,25 +307,19 @@ export function createBridge(options: BridgeOptions): Bridge | null {
           break;
         }
         case 'content_updated': {
-          if (!ctx) return;
           const p = msg.payload as ContentUpdatedPayload;
           if (!p.document || typeof p.revision !== 'number') throw new Error('invalid content_updated payload');
-          ctx.document = p.document;
-          ctx.revision = p.revision;
-          if (options.onContentUpdated) {
-            await options.onContentUpdated(p.document, p, ctx);
-          } else if (p.saved) {
-            sessionStorage.setItem('epic_preview_scroll', String(window.scrollY));
-            window.location.reload();
-            return;
-          }
-          redraw();
-          send('render_complete', { revision: p.revision, saved: p.saved });
+          await update(p);
           break;
         }
         case 'viewport_changed':
           options.onViewportChanged?.(msg.payload as any);
           window.setTimeout(redraw, 200);
+          break;
+        case 'drag_targets':
+        case 'drag_move':
+        case 'drag_end':
+          editing.onDragMessage(msg.type, msg.payload);
           break;
       }
     } catch (err) {
@@ -283,9 +327,19 @@ export function createBridge(options: BridgeOptions): Bridge | null {
     }
   };
 
-  const findBlock = (target: EventTarget | null) => (target instanceof Element ? target.closest<HTMLElement>('[data-epic-block-id]') : null);
+  /** Block under an element. Inside a synchronised block, the block itself. */
+  function findBlock(target: EventTarget | null): HTMLElement | null {
+    const found = target instanceof Element ? target.closest<HTMLElement>('[data-epic-block-id]') : null;
+    for (let el = found; el; el = el.parentElement?.closest<HTMLElement>('[data-epic-block-id]') ?? null)
+      if (locked[el.getAttribute('data-epic-block-id')!]) return el;
+    return found;
+  }
   const onClick = (e: MouseEvent) => {
     const target = innerTarget(e);
+    if (editing.ownsClick(target)) {
+      e.preventDefault();
+      return;
+    }
     const anchor = target instanceof Element ? target.closest('a[href]') : null;
     const block = findBlock(target);
     if (block) {
@@ -294,6 +348,7 @@ export function createBridge(options: BridgeOptions): Bridge | null {
       const id = block.getAttribute('data-epic-block-id');
       select(id);
       send('block_selected', { blockId: id, field: target instanceof Element ? target.closest('[data-epic-field]')?.getAttribute('data-epic-field') ?? null : null });
+      editing.write(target, block, e);
     } else if (anchor && options.interceptNavigation !== false) {
       const href = (anchor as HTMLAnchorElement).href;
       const url = new URL(href, window.location.href);
@@ -302,7 +357,7 @@ export function createBridge(options: BridgeOptions): Bridge | null {
     }
   };
   const onMove = (e: MouseEvent) => {
-    const el = findBlock(innerTarget(e));
+    const el = editing.dragging ? null : findBlock(innerTarget(e));
     place(hover, el && el.getAttribute('data-epic-block-id') !== selected ? el : null);
   };
   const onLeave = () => place(hover, null);
@@ -320,7 +375,7 @@ export function createBridge(options: BridgeOptions): Bridge | null {
   }
   document.documentElement.setAttribute('data-epic-preview', 'true');
   send('bridge_ready', { incremental: !!options.incremental, bridgeVersion: BRIDGE_VERSION, framework: options.framework ?? null, path: window.location.pathname,
-    space: options.space, siteBlocks: options.siteBlocks });
+    space: options.space, siteBlocks: options.siteBlocks, features: ['editing'] });
 
   return {
     sessionId,
@@ -339,6 +394,7 @@ export function createBridge(options: BridgeOptions): Bridge | null {
       document.removeEventListener('mouseleave', onLeave);
       window.removeEventListener('resize', redraw);
       window.removeEventListener('scroll', redraw);
+      editing.destroy();
       hover.remove();
       selection.remove();
     },

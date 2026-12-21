@@ -29,7 +29,9 @@ pub fn Inspector(model: Model, #[prop(optional)] on_close: Option<Callback<()>>)
                 </div>
                 <div class="pane-body" style="padding:0" data-testid="inspector">
                     <div class="insp-section">
-                        {match schema {
+                        {if key == epiccms_domain::saved::SYNCED && let Some(id) = sel {
+                            view! { <super::saved::SyncedPanel model id/> }.into_any()
+                        } else { match schema {
                             None => view! { <p class="muted">"Schéma introuvable pour ce bloc."</p> }.into_any(),
                             Some(s) => {
                                 let fields: Vec<FieldDef> = s.fields.iter().filter(|f| !matches!(f.kind, FieldKind::Blocks { .. })).cloned().collect();
@@ -45,9 +47,9 @@ pub fn Inspector(model: Model, #[prop(optional)] on_close: Option<Callback<()>>)
                                     }}).collect::<Vec<_>>()}
                                 }.into_any()
                             }
-                        }}
+                        }}}
                     </div>
-                    {(model.assistant.with_untracked(|a| a.enabled) && model.can("content:write")).then(|| view! { <super::assistant::AssistantPanel model block=sel/> })}
+                    {(model.assistant.with_untracked(|a| a.enabled) && model.can("content:write") && key != epiccms_domain::saved::SYNCED).then(|| view! { <super::assistant::AssistantPanel model block=sel/> })}
                     {sel.is_none().then(|| view! { <SeoSection model/> <MetaSection model/> })}
                     {(sel.is_none() && model.assistant.with_untracked(|a| a.enabled) && model.can("content:write")
                         && model.locale.get_untracked() != model.space.with_value(|s| s.default_locale.clone())).then(|| view! {
@@ -500,7 +502,11 @@ fn commerce_field(
     readonly: bool,
     category: bool,
 ) -> AnyView {
-    let title = if category { "Choisir une catégorie" } else { "Choisir un produit" };
+    let title = if category {
+        "Choisir une catégorie"
+    } else {
+        "Choisir un produit"
+    };
     let picking = RwSignal::new(false);
     let label = move || {
         value.get().and_then(|v| {
@@ -542,21 +548,54 @@ fn CommercePicker(
     let q = RwSignal::new(String::new());
     let slug = model.slug();
     let results = LocalResource::new(move || {
-        let endpoint = if category {"categories"} else {"products"};
-        let url = format!("spaces/{slug}/commerce/{endpoint}?limit=24&q={}", api::enc(&q.get()));
+        let endpoint = if category { "categories" } else { "products" };
+        let url = format!(
+            "spaces/{slug}/commerce/{endpoint}?limit=24&q={}",
+            api::enc(&q.get())
+        );
         async move {
             if category {
-                api::get::<Vec<CommerceCategoryDto>>(&url).await.map(|list| list.into_iter().map(|c| {
-                    (json!({"provider":c.provider,"id":c.id,"label":c.name}),c.name,c.path,None)
-                }).collect::<Vec<_>>())
+                api::get::<Vec<CommerceCategoryDto>>(&url)
+                    .await
+                    .map(|list| {
+                        list.into_iter()
+                            .map(|c| {
+                                (
+                                    json!({"provider":c.provider,"id":c.id,"label":c.name}),
+                                    c.name,
+                                    c.path,
+                                    None,
+                                )
+                            })
+                            .collect::<Vec<_>>()
+                    })
             } else {
-                api::get::<Vec<CommerceProductDto>>(&url).await.map(|list| list.into_iter().map(|p| {
-                    let details = [p.product_number,p.price.map(|v|format!("Prix : {v:.2}")),
-                        if p.available {p.stock.map(|n|format!("Stock : {n}"))} else {Some("Indisponible".into())},
-                        (p.variants>1).then(||format!("{} déclinaisons",p.variants))]
-                        .into_iter().flatten().collect::<Vec<_>>().join(" · ");
-                    (json!({"provider":p.provider,"id":p.id,"label":p.name}),p.name,details,p.image_url)
-                }).collect())
+                api::get::<Vec<CommerceProductDto>>(&url).await.map(|list| {
+                    list.into_iter()
+                        .map(|p| {
+                            let details = [
+                                p.product_number,
+                                p.price.map(|v| format!("Prix : {v:.2}")),
+                                if p.available {
+                                    p.stock.map(|n| format!("Stock : {n}"))
+                                } else {
+                                    Some("Indisponible".into())
+                                },
+                                (p.variants > 1).then(|| format!("{} déclinaisons", p.variants)),
+                            ]
+                            .into_iter()
+                            .flatten()
+                            .collect::<Vec<_>>()
+                            .join(" · ");
+                            (
+                                json!({"provider":p.provider,"id":p.id,"label":p.name}),
+                                p.name,
+                                details,
+                                p.image_url,
+                            )
+                        })
+                        .collect()
+                })
             }
         }
     });

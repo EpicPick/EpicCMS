@@ -48,6 +48,20 @@ pub enum MessageType {
     Navigate,
     /// editor -> site: simulated viewport changed.
     ViewportChanged,
+    /// site -> editor: a block is being dragged in the page.
+    DragStarted,
+    /// editor -> site: lists accepting the dragged block (also starts a library drag).
+    DragTargets,
+    /// editor -> site: pointer of a library drag, in page coordinates.
+    DragMove,
+    /// editor -> site: end of a library drag, dropped or cancelled.
+    DragEnd,
+    /// site -> editor: where the block was dropped.
+    BlockDropped,
+    /// site -> editor: toolbar button or shortcut (duplicate, save, delete, undo…).
+    BlockCommand,
+    /// site -> editor: a plain text was written in the page.
+    TextEdited,
 }
 
 impl Envelope {
@@ -83,6 +97,9 @@ pub struct BridgeCapabilities {
     pub bridge_version: String,
     #[serde(default)]
     pub framework: Option<String>,
+    /// Optional abilities, e.g. `editing` (drag and drop, texts in place).
+    #[serde(default)]
+    pub features: Vec<String>,
 }
 
 #[cfg(test)]

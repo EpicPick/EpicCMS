@@ -14,9 +14,11 @@ pub fn valid(blocks: &SiteBlocks) -> bool {
 }
 
 pub fn supports(blocks: &SiteBlocks, key: &str, version: i32) -> bool {
-    blocks
-        .get(key)
-        .is_some_and(|versions| versions.contains(&version))
+    // resolved before reaching the site, which only receives the source block
+    key == crate::saved::SYNCED
+        || blocks
+            .get(key)
+            .is_some_and(|versions| versions.contains(&version))
 }
 
 pub fn issues(blocks: &SiteBlocks, root: &str, refs: &References) -> Vec<ValidationIssue> {

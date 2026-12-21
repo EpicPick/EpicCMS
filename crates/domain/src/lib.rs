@@ -15,6 +15,7 @@ pub mod hash;
 pub mod library;
 pub mod ops;
 pub mod richtext;
+pub mod saved;
 pub mod schema;
 pub mod storyblok;
 pub mod templates;

@@ -66,6 +66,14 @@ fn fold(s: &str) -> String {
         .collect()
 }
 
+/// Accent-insensitive search in a single text.
+pub fn text_matches(text: &str, query: &str) -> bool {
+    let hay = fold(text);
+    fold(query.trim())
+        .split_whitespace()
+        .all(|w| hay.contains(w))
+}
+
 /// Accent-insensitive search over name, key, folder, tags and description.
 pub fn matches(c: &ComponentDto, query: &str) -> bool {
     let q = fold(query.trim());

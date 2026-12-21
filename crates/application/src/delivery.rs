@@ -188,8 +188,14 @@ pub async fn build_content(
     depth: u8,
     signed_assets: bool,
 ) -> AppResult<DeliveryContent> {
-    let doc = Document::from_value(row.content.clone()).map_err(AppError::Internal)?;
     let space_id = access.id();
+    // Sources always follow the fallback chain: a page never loses a section because
+    // its shared block has no translation of its own.
+    let source_locales = self::candidates(access, Some(&row.locale), Fallback::Chain)
+        .unwrap_or_else(|_| vec![row.locale.clone()]);
+    let mut docs = [Document::from_value(row.content.clone()).map_err(AppError::Internal)?];
+    crate::saved::resolve(app, space_id, &mut docs, &source_locales, signed_assets).await?;
+    let [doc] = docs;
     let mut references = References::default();
     let mut visited: HashSet<Uuid> = HashSet::from([row.item_id]);
     let mut asset_ids: HashSet<Uuid> = HashSet::new();
@@ -218,7 +224,10 @@ pub async fn build_content(
                 .find_map(|l| rows.iter().find(|r| r.item_id == id && &r.locale == l));
             if let Some(r) = best {
                 let fields = if level < depth {
-                    let d = Document::from_value(r.content.clone()).map_err(AppError::Internal)?;
+                    let mut docs =
+                        [Document::from_value(r.content.clone()).map_err(AppError::Internal)?];
+                    crate::saved::resolve(app, space_id, &mut docs, &source_locales, false).await?;
+                    let [d] = docs;
                     let f = d.fields.clone();
                     next.push(d);
                     Some(f)

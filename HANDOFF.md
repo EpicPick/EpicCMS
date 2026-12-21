@@ -1,4 +1,4 @@
-# Passation — état au 2026-12-20
+# Passation — état au 2026-12-21
 
 ## Ce qui marche (vérifié)
 - **F3 terminé : sites vitrines originaux et animés.** Epic choisit une direction artistique par site
@@ -44,6 +44,20 @@
   20 décembre ; sites rendus par `var/readme-shots.cjs`).
 
 ## Reprendre ici
+
+**21 décembre : construction visuelle et blocs réutilisables (B1 à B4 ✅).**
+[Guide](docs/api/blocks.md), [ADR-011](docs/adr/ADR-011-reusable-blocks.md), migration 0014.
+Points d’entrée : domaine `crates/domain/src/saved.rs` (résolution, gabarits, noms de champs) ;
+service `crates/application/src/saved.rs`, appelé par `delivery::build_content` ; pont
+`packages/preview-bridge/src/editing.ts` (glisser, barre d’outils, saisie) ; admin
+`crates/admin/src/editor/{palette,saved}.rs` et `model.rs` (`History`, `accepts`, `drop_lists`,
+`outgoing`). Tests : `crates/api/tests/saved_blocks.rs`, `tests/e2e/blocks.spec.ts`.
+`Editor` suit désormais l’adresse : un lien d’un contenu à un autre ouvre bien le second.
+**Non vérifié** : les bancs Shopware et PrestaShop avec un bloc synchronisé et le pont 0.3
+(rendu et webhooks couverts côté CMS seulement), le tactile, Firefox et Safari.
+Limites : texte riche hors saisie dans la page ; blocs synchronisés au premier niveau seulement.
+Base de démo existante : `epiccms migrate`, puis réinstaller le kit pour que les éditeurs
+puissent créer le premier bloc synchronisé.
 
 **20 décembre (soir) : module PrestaShop 0.2.0 (U11) ✅, recette locale sur 9.0.2.**
 `integrations/prestashop/epiccms` : `src/Delivery.php` (client Delivery, cache par

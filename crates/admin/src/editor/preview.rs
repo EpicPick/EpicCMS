@@ -20,6 +20,12 @@ enum Stage {
     Failed(String),
 }
 
+fn uuid_at(v: &Value, key: &str) -> Option<uuid::Uuid> {
+    v.get(key)
+        .and_then(Value::as_str)
+        .and_then(|s| uuid::Uuid::parse_str(s).ok())
+}
+
 #[component]
 pub fn PreviewStage(
     model: Model,
@@ -90,6 +96,7 @@ pub fn PreviewStage(
                             origin: Some(origin),
                             ready: false,
                             incremental: false,
+                            editing: false,
                         });
                         src.set(Some(url));
                         stage.set(Stage::Connecting);
@@ -166,6 +173,7 @@ pub fn PreviewStage(
                 model.preview.update_value(|p| {
                     p.ready = true;
                     p.incremental = caps.incremental;
+                    p.editing = caps.features.iter().any(|f| f == "editing");
                 });
                 stage.set(Stage::Ready {
                     incremental: caps.incremental,
@@ -191,7 +199,61 @@ pub fn PreviewStage(
                     }
                 }
             }
-            MessageType::RenderComplete => model.note_render_complete(),
+            MessageType::RenderComplete => {
+                model.note_render_complete();
+                // the page starts from the saved draft: show the texts still to be written
+                if msg.payload.get("phase").and_then(Value::as_str) == Some("init")
+                    && model.preview.with_value(|p| p.incremental)
+                {
+                    model.push_preview(false);
+                }
+            }
+            MessageType::DragStarted => {
+                if let Some(id) = uuid_at(&msg.payload, "blockId") {
+                    model.drag_block(id);
+                }
+            }
+            MessageType::BlockDropped => {
+                let p = &msg.payload;
+                if let (Some(field), Some(index)) = (
+                    p.get("field").and_then(Value::as_str),
+                    p.get("index").and_then(Value::as_u64),
+                ) {
+                    model.dropped(
+                        uuid_at(p, "blockId"),
+                        uuid_at(p, "parentId"),
+                        field.to_string(),
+                        index as usize,
+                    );
+                }
+            }
+            MessageType::TextEdited => {
+                let p = &msg.payload;
+                if let (Some(id), Some(field), Some(value)) = (
+                    uuid_at(p, "blockId"),
+                    p.get("field").and_then(Value::as_str),
+                    p.get("value").and_then(Value::as_str),
+                ) {
+                    model.text_edited(id, field, value);
+                }
+            }
+            MessageType::BlockCommand if model.can("content:write") => {
+                let id =
+                    uuid_at(&msg.payload, "blockId").filter(|id| model.position(*id).is_some());
+                match (msg.payload.get("command").and_then(Value::as_str), id) {
+                    (Some("undo"), _) => model.undo(),
+                    (Some("redo"), _) => model.redo(),
+                    (Some("duplicate"), Some(id)) => super::tree::duplicate(&model, id),
+                    (Some("delete"), Some(id)) => model.confirm_delete.set(Some(id)),
+                    (Some("save"), Some(id)) => model.save_target.set(Some(Some(id))),
+                    (Some("insert_after"), Some(id)) => {
+                        if let Some((parent, field, index, _)) = model.position(id) {
+                            model.add_target.set(Some((parent, field, Some(index + 1))));
+                        }
+                    }
+                    _ => {}
+                }
+            }
             MessageType::RenderError => {
                 let m = msg
                     .payload
@@ -286,7 +348,7 @@ pub fn PreviewStage(
                         <div class="row" style="justify-content:center"><button class="btn" on:click=reload>"Réessayer"</button><button class="btn btn-primary" on:click=move |_| on_form_mode.run(())>"Mode formulaire"</button></div></div> }.into_any(),
                     _ => ().into_any(),
                 }}
-                <div class="device" data-viewport=move || viewport.get() style:display=move || if matches!(stage.get(), Stage::Connecting | Stage::Ready { .. }) { "flex" } else { "none" }>
+                <div class="device" class:library-drag=move || model.dragging.get() data-viewport=move || viewport.get() style:display=move || if matches!(stage.get(), Stage::Connecting | Stage::Ready { .. }) { "flex" } else { "none" }>
                     <iframe node_ref=model.iframe title="Aperçu du site" src=move || src.get()
                         sandbox="allow-scripts allow-same-origin allow-forms allow-popups" referrerpolicy="strict-origin" data-testid="preview-frame"></iframe>
                 </div>

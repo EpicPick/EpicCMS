@@ -403,7 +403,7 @@ impl AssistantMcp {
         match name {
             "list_templates" => Ok(Value::Array(epiccms_application::templates::list(app,&access).await?.into_iter().map(|t| json!({"key":t.key,"name":t.name,"type":t.content_type,"description":t.description,"sections":t.sections})).collect())),
             "list_components" => {
-                let list = schemas::list(app, &access).await?;
+                let list: Vec<_> = schemas::list(app, &access).await?.into_iter().filter(|c| c.key != epiccms_domain::saved::SYNCED).collect();
                 to_value(
                     list.into_iter()
                         .map(|c| json!({"key": c.key,"version":c.latest_version,"siteSupported":access.space.site_blocks.as_ref().filter(|_|c.kind=="nested").map(|site|epiccms_domain::compatibility::supports(site,&c.key,c.latest_version)), "name": c.name, "kind": c.kind, "category": c.category, "tags": c.tags, "description": c.description,

@@ -142,7 +142,7 @@ pub async fn transition(
         let rev = repo::find_revision(&mut *tx, access.id(), loc.draft_revision_id)
             .await?
             .ok_or_else(|| AppError::not_found("revision"))?;
-        contents::validate_publication(app, &mut tx, access.id(), rev.content).await?;
+        contents::validate_publication(app, &mut tx, access.id(), &locale, rev.content).await?;
     }
     repo::set_workflow_state(&mut *tx, access.id(), id, &locale, &req.to).await?;
     crate::discussion::record(

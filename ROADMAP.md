@@ -119,6 +119,15 @@ Epic est intégré à l’administration. Le [serveur MCP](docs/adr/ADR-001-Epic
 | E1 | [Dupliquer un espace](docs/api/templates.md) en remappant les références, sans recopier de secrets, de comptes ou d’accès client | ✅ |
 | E2 | [Créer un projet depuis un modèle d’espace](docs/api/templates.md) : site vitrine, offre commerciale, blog ou espace existant, aperçu des pages et personnalisation avec Epic | ✅ |
 
+## P4 — Construction visuelle
+
+| ID | Travail à réaliser | Statut |
+|---|---|---|
+| B1 | [Construire dans l’aperçu](docs/api/blocks.md#construire-dans-laperçu) : glisser-déposer depuis la bibliothèque et dans la page, barre d’outils du bloc, annuler et rétablir ([ADR-011](docs/adr/ADR-011-reusable-blocks.md)). Playwright vert | ✅ |
+| B2 | [Mes blocs](docs/api/blocks.md#mes-blocs) : copies et gabarits (structure seule), depuis un bloc ou toute la page. Tests d’intégration et Playwright verts | ✅ |
+| B3 | [Blocs synchronisés](docs/api/blocks.md#blocs-synchronisés) : une source publiée une fois pour toutes ses pages, résolue côté serveur, pages concernées affichées, détachement. Tests d’intégration et Playwright verts ; à vérifier sur les bancs Shopware et PrestaShop | ✅ |
+| B4 | Écrire les textes simples dans la page ; le texte riche reste dans l’inspecteur. Playwright vert | ✅ |
+
 ## P3 — Boutiques (Shopware)
 
 Contenu éditorial dans les boutiques, sans e-commerce dans EpicCMS ([ADR-010](docs/adr/ADR-010-commerce-regions.md)).

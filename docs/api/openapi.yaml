@@ -419,6 +419,48 @@ paths:
         - {name: space, in: path, required: true, schema: {type: string}}
         - {name: key, in: path, required: true, schema: {type: string}}
       responses: {"204": {description: Supprimé}, "4XX": {$ref: "#/components/responses/Problem"}}
+  /api/v1/spaces/{space}/saved-blocks:
+    get:
+      summary: "Blocs enregistrés : copies, gabarits et blocs synchronisés"
+      x-required-scope: "content:read"
+      parameters:
+        - {name: space, in: path, required: true, schema: {type: string}}
+        - {name: locale, in: query, schema: {type: string}, description: Langue préférée des blocs synchronisés}
+      responses: {"200": {description: OK}, "4XX": {$ref: "#/components/responses/Problem"}}
+    post:
+      summary: "Enregistrer des blocs (copy, layout ou synced)"
+      x-required-scope: "content:write"
+      parameters:
+        - {name: space, in: path, required: true, schema: {type: string}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name, blocks]
+              properties:
+                name: {type: string, minLength: 1, maxLength: 120}
+                mode: {type: string, enum: [copy, layout, synced], default: copy}
+                blocks: {type: array, minItems: 1, maxItems: 40, items: {type: object}, description: Un seul bloc en mode synced}
+                locale: {type: string, description: Langue du bloc synchronisé}
+      responses: {"200": {description: OK}, "4XX": {$ref: "#/components/responses/Problem"}}
+  /api/v1/spaces/{space}/saved-blocks/{id}:
+    delete:
+      summary: "Supprimer un bloc enregistré (409 si un bloc synchronisé est utilisé)"
+      x-required-scope: "content:write"
+      parameters:
+        - {name: space, in: path, required: true, schema: {type: string}}
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      responses: {"204": {description: Supprimé}, "4XX": {$ref: "#/components/responses/Problem"}}
+  /api/v1/spaces/{space}/saved-blocks/{id}/usages:
+    get:
+      summary: "Pages qui affichent un bloc synchronisé"
+      x-required-scope: "content:read"
+      parameters:
+        - {name: space, in: path, required: true, schema: {type: string}}
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      responses: {"200": {description: OK}, "4XX": {$ref: "#/components/responses/Problem"}}
   /api/v1/spaces/{space}/template:
     put:
       summary: "Marquer un espace modèle (propriétaire ou administrateur)"

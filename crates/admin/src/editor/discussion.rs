@@ -6,7 +6,7 @@ pub fn DiscussionButton(model: Model) -> impl IntoView {
     let open = RwSignal::new(false);
     let close = Callback::new(move |()| open.set(false));
     view! {
-        <button class="btn btn-sm" on:click=move |_|open.set(true)>"Discussion"</button>
+        <button class="btn btn-sm" disabled=move || model.meta.with(Option::is_none) on:click=move |_|open.set(true)>"Discussion"</button>
         {move ||open.get().then(||view!{
             <Modal title="Discussion" on_close=close><Thread model=model/></Modal>
         })}

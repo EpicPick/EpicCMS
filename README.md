@@ -96,6 +96,16 @@ Après publication, PrestaShop continue de calculer les prix et les remises.
 <tr><td width="50%"><img src="docs/recette/captures/41-prestashop-apercu.png" alt="Éditeur EpicCMS avec les nouveautés PrestaShop dans l’aperçu"><br><sub>Sélection de saison dans l’éditeur</sub></td><td width="50%"><img src="docs/recette/captures/43-prestashop-accueil.png" alt="Accueil PrestaShop avec quatre nouveautés et deux vêtements à prix réduit"><br><sub>La même sélection publiée sur l’accueil PrestaShop</sub></td></tr>
 </table>
 
+### Construire dans la page et réutiliser ses blocs
+
+Glissez les blocs dans la page, écrivez les titres sur place, puis gardez une section comme
+copie, gabarit ou bloc synchronisé ([guide](docs/api/blocks.md)).
+
+<table>
+<tr><td width="50%"><img src="docs/recette/captures/44-glisser-depuis-la-bibliotheque.png" alt="Bloc Hero glissé depuis la bibliothèque vers la page"><br><sub>Glisser un bloc depuis la bibliothèque</sub></td><td width="50%"><img src="docs/recette/captures/45-ecrire-dans-la-page.png" alt="Titre écrit directement dans la page"><br><sub>Écrire dans la page</sub></td></tr>
+<tr><td><img src="docs/recette/captures/46-enregistrer-un-bloc.png" alt="Choix entre copie, gabarit et bloc synchronisé"><br><sub>Copie, gabarit ou bloc synchronisé</sub></td><td><img src="docs/recette/captures/48-bloc-synchronise.png" alt="Source d’un bloc synchronisé et pages concernées"><br><sub>Modifier une fois pour toutes les pages</sub></td></tr>
+</table>
+
 ### Et aussi
 
 <table>

@@ -68,6 +68,18 @@ pub fn router(state: ApiState) -> Router {
             get(list_templates).post(create_template),
         )
         .route("/spaces/{space}/templates/{key}", delete(delete_template))
+        .route(
+            "/spaces/{space}/saved-blocks",
+            get(list_saved_blocks).post(create_saved_block),
+        )
+        .route(
+            "/spaces/{space}/saved-blocks/{id}",
+            delete(delete_saved_block),
+        )
+        .route(
+            "/spaces/{space}/saved-blocks/{id}/usages",
+            get(saved_block_usages),
+        )
         .route("/spaces/{space}/template", put(mark_template))
         .route("/spaces/{space}/duplicate", post(duplicate_space))
         .route("/spaces/{space}/dashboard", get(dashboard))
@@ -623,6 +635,49 @@ async fn delete_template(
     let access = s.app.access(&auth.actor, &space).await?;
     appl::templates::delete(&s.app, &auth.actor, &access, &key).await?;
     Ok(StatusCode::NO_CONTENT)
+}
+#[derive(serde::Deserialize)]
+struct SavedBlocksQuery {
+    locale: Option<String>,
+}
+async fn list_saved_blocks(
+    State(s): State<ApiState>,
+    auth: Auth,
+    Path(space): Path<String>,
+    Query(q): Query<SavedBlocksQuery>,
+) -> R<Json<Vec<SavedBlockDto>>> {
+    let access = s.app.access(&auth.actor, &space).await?;
+    Ok(Json(
+        appl::saved::list(&s.app, &access, q.locale.as_deref()).await?,
+    ))
+}
+async fn create_saved_block(
+    State(s): State<ApiState>,
+    auth: Auth,
+    Path(space): Path<String>,
+    Json(req): Json<CreateSavedBlockRequest>,
+) -> R<Json<SavedBlockDto>> {
+    let access = s.app.access(&auth.actor, &space).await?;
+    Ok(Json(
+        appl::saved::create(&s.app, &auth.actor, &access, req).await?,
+    ))
+}
+async fn delete_saved_block(
+    State(s): State<ApiState>,
+    auth: Auth,
+    Path((space, id)): Path<(String, Uuid)>,
+) -> R<StatusCode> {
+    let access = s.app.access(&auth.actor, &space).await?;
+    appl::saved::delete(&s.app, &auth.actor, &access, id).await?;
+    Ok(StatusCode::NO_CONTENT)
+}
+async fn saved_block_usages(
+    State(s): State<ApiState>,
+    auth: Auth,
+    Path((space, id)): Path<(String, Uuid)>,
+) -> R<Json<Vec<SavedBlockUsage>>> {
+    let access = s.app.access(&auth.actor, &space).await?;
+    Ok(Json(appl::saved::usages(&s.app, &access, id).await?))
 }
 #[derive(serde::Deserialize)]
 #[serde(rename_all = "camelCase")]

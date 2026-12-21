@@ -14,6 +14,7 @@ pub mod delivery;
 pub mod folders;
 pub mod identity;
 pub mod outbox;
+pub mod saved;
 pub mod spaces;
 pub mod templates;
 pub mod workflow;

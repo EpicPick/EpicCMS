@@ -62,3 +62,21 @@ test('types writes the generated module and --check detects an outdated file', a
   await run();
   assert.equal(await readFile(join(dir, 'epiccms.ts'), 'utf8'), module);
 });
+
+test('drop lines follow the layout: stacked sections, rows and empty lists', async () => {
+  // the module only touches the DOM when a bridge is created
+  const { slotsOf, closest } = await import('./dist/editing.js');
+  const box = (left, top, right, bottom) => ({ left, top, right, bottom });
+  const page = box(0, 0, 900, 900);
+  const list = { parentId: null, field: 'body', blocks: ['a', 'b'] };
+  const stacked = slotsOf(list, [box(0, 0, 900, 200), box(0, 220, 900, 400)], page);
+  assert.deepEqual(stacked.map(s => [s.index, s.y1]), [[0, 0], [1, 210], [2, 400]]);
+  assert.equal(closest(stacked, 450, 190).index, 1);
+  const grid = slotsOf(list, [box(0, 0, 100, 80), box(120, 0, 220, 80), box(0, 100, 100, 180), box(120, 100, 220, 180)], page);
+  assert.ok(grid.every(s => s.x1 === s.x2), 'cards of a grid get vertical lines');
+  assert.equal(closest(grid, 112, 40).index, 1);
+  assert.equal(closest(grid, 5, 140).index, 2);
+  assert.equal(closest(grid, 218, 140).index, 4);
+  assert.equal(slotsOf(list, [], page)[0].index, 0);
+  assert.equal(slotsOf(list, [null, box(0, 0, 10, 10)], page)[0].index, 1, 'hidden blocks keep their rank');
+});

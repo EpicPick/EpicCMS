@@ -57,7 +57,11 @@ export interface EpicBlock<C extends string, V extends number, F> {
 
 /// Generates a self-contained TypeScript module for the given schemas (one per key).
 pub fn generate(space: &str, schemas: &[ComponentSchema]) -> String {
-    let mut list: Vec<&ComponentSchema> = schemas.iter().collect();
+    let mut list: Vec<&ComponentSchema> = schemas
+        .iter()
+        // resolved by the API: sites receive the source block instead
+        .filter(|s| s.key != crate::saved::SYNCED)
+        .collect();
     list.sort_by(|a, b| a.key.cmp(&b.key));
     let names = type_names(&list);
     let nested: Vec<&ComponentSchema> = list

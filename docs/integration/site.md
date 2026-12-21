@@ -9,7 +9,11 @@
 4. Charger le bridge : `import { createBridge } from '<CMS>/sdk/preview-bridge.js'` ;
    `onInit(ctx)` → `ctx.fetchDraft()` (Preview API, jeton transmis par postMessage, jamais dans l'URL) ;
    `onContentUpdated(doc)` pour le rendu incrémental, ou `incremental:false` + re-rendu après `saved:true`.
-5. Exemples : `examples/demo-site` (JS natif, incrémental), `examples/demo-ssr` (Node SSR, rechargement contrôlé),
+5. Avec le pont 0.3, l’équipe [construit la page dans l’aperçu](../api/blocks.md) : glisser-déposer
+   des éléments `data-epic-block-id`, et saisie sur place des éléments `data-epic-field` qui
+   affichent exactement un champ texte. Rien à coder de plus. Les blocs synchronisés arrivent
+   déjà remplacés par leur contenu.
+6. Exemples : `examples/demo-site` (JS natif, incrémental), `examples/demo-ssr` (Node SSR, rechargement contrôlé),
    et des intégrations [Next.js, Nuxt, Astro et Symfony/Twig](../../examples/README.md).
 
 ## Rendu HTML prêt à insérer (régions)

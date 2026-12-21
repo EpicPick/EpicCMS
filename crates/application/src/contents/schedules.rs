@@ -66,7 +66,7 @@ pub async fn create(
     let rev = repo::find_revision(&mut *tx, space, loc.draft_revision_id)
         .await?
         .ok_or_else(|| AppError::not_found("revision"))?;
-    validate_publication(app, &mut tx, space, rev.content).await?;
+    validate_publication(app, &mut tx, space, &locale, rev.content).await?;
     if req.publish_at <= time::OffsetDateTime::now_utc() {
         return Err(AppError::invalid(
             "/publishAt",

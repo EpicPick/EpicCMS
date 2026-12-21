@@ -148,7 +148,11 @@ pub fn apply(
                     )
                 })?;
                 let version = block.schema_version.unwrap_or(schema.version);
-                let mut fields = default_fields(schema);
+                let mut fields = if version == schema.version {
+                    default_fields(schema)
+                } else {
+                    Map::new()
+                };
                 for (k, v) in &block.fields {
                     fields.insert(k.clone(), v.clone());
                 }

@@ -5,7 +5,9 @@ mod discussion;
 pub mod history;
 pub mod inspector;
 pub mod model;
+mod palette;
 pub mod preview;
+mod saved;
 mod schedule;
 pub mod tree;
 mod workflow;
@@ -16,17 +18,38 @@ use crate::ui::{Icon, Loading, state_badge};
 use epiccms_shared_contracts::*;
 use leptos::prelude::*;
 use leptos::task::spawn_local;
-use leptos_router::hooks::{use_navigate, use_params_map, use_query_map};
+use leptos_router::hooks::{use_navigate, use_query_map};
 use model::{Model, SaveStatus};
 use uuid::Uuid;
 
+/// A link from one content to another keeps this route mounted, with its first params:
+/// follow the address and start a new editor.
 #[component]
 pub fn Editor() -> impl IntoView {
-    let params = use_params_map();
+    let path = leptos_router::hooks::use_location().pathname;
+    // "/s/{space}/edit/{id}"
+    let content = Memo::new(move |_| {
+        path.with(|p| {
+            let parts: Vec<&str> = p.trim_matches('/').split('/').collect();
+            match parts.as_slice() {
+                ["s", space, "edit", id] => Some((space.to_string(), id.to_string())),
+                _ => None,
+            }
+        })
+    });
+    move || {
+        content
+            .get()
+            .map(|(space, id)| view! { <ContentEditor space_slug=space id/> })
+    }
+}
+
+#[component]
+fn ContentEditor(space_slug: String, id: String) -> impl IntoView {
     let query = use_query_map();
     let st = state();
-    let slug = params.with_untracked(|p| p.get("space").unwrap_or_default());
-    let id = params.with_untracked(|p| p.get("id").and_then(|s| Uuid::parse_str(&s).ok()));
+    let slug = space_slug;
+    let id = Uuid::parse_str(&id).ok();
     let Some(space) = st.space(&slug) else {
         return view! { <div class="page"><crate::ui::Empty title="Espace introuvable" text="Cet espace n'existe pas ou vous n'y avez pas accès."/></div> }.into_any();
     };
@@ -91,6 +114,22 @@ pub fn Editor() -> impl IntoView {
         if (ev.ctrl_key() || ev.meta_key()) && ev.key().eq_ignore_ascii_case("s") {
             ev.prevent_default();
             model.save();
+        }
+        // text fields keep the browser's own undo
+        let typing = event_target::<web_sys::Element>(&ev)
+            .closest(
+                "input, textarea, select, [contenteditable], epic-richtext, dialog, [role=dialog]",
+            )
+            .ok()
+            .flatten()
+            .is_some();
+        if (ev.ctrl_key() || ev.meta_key()) && !typing {
+            match (ev.key().to_lowercase().as_str(), ev.shift_key()) {
+                ("z", false) => model.undo(),
+                ("z", true) | ("y", _) => model.redo(),
+                _ => return,
+            }
+            ev.prevent_default();
         }
     });
     on_cleanup(move || {
@@ -215,6 +254,10 @@ pub fn Editor() -> impl IntoView {
                 <span class=move || match model.status.get() { SaveStatus::Saved => "save-state", SaveStatus::Dirty => "save-state dirty", SaveStatus::Saving => "save-state saving", SaveStatus::Error(_) => "save-state error", SaveStatus::Conflict(_) => "save-state conflict" } data-testid="save-state">
                     {move || match model.status.get() { SaveStatus::Saved => "Enregistré".to_string(), SaveStatus::Dirty => "Modifications non enregistrées".into(), SaveStatus::Saving => "Enregistrement…".into(), SaveStatus::Error(_) => "Erreur d'enregistrement".into(), SaveStatus::Conflict(_) => "Conflit de version".into() }}
                 </span>
+                <div class="row undo-redo" style="gap:0">
+                    <button class="btn btn-sm btn-ghost btn-icon" title="Annuler (Ctrl+Z)" aria-label="Annuler" data-testid="undo" disabled=move || !model.steps.get().0 on:click=move |_| model.undo()><Icon name="undo" class="nav-icon"/></button>
+                    <button class="btn btn-sm btn-ghost btn-icon" title="Rétablir (Ctrl+Maj+Z)" aria-label="Rétablir" data-testid="redo" disabled=move || !model.steps.get().1 on:click=move |_| model.redo()><Icon name="redo" class="nav-icon"/></button>
+                </div>
                 <span class="spacer"></span>
                 <crate::templates::SaveTemplate model=model/>
                 <discussion::DiscussionButton model=model/>
@@ -241,6 +284,7 @@ pub fn Editor() -> impl IntoView {
                     <button class="btn btn-primary" on:click=request_review disabled=move || !model.validated() || model.status.get() != SaveStatus::Saved>"Demander la publication"</button>
                 }.into_any() }}
             </div>
+            <saved::SourceBar model=model/>
             <workflow::ReviewBar model=model/>
             {move ||{
                 let problems=model.site_issues();
@@ -296,7 +340,7 @@ pub fn Editor() -> impl IntoView {
                     }.into_any(),
                     _ => view! {
                         <div class="editor-body">
-                            <aside class="pane pane-left" style:width=move || format!("{}px", left_w.get())><tree::BlockTree model/></aside>
+                            <aside class="pane pane-left" style:width=move || format!("{}px", left_w.get())><palette::LeftPane model/></aside>
                             <div class="resizer" role="separator" aria-orientation="vertical" tabindex="0" aria-label="Redimensionner la structure" class:dragging=move || dragging.get().is_some_and(|d| d.0 == "left")
                                 on:mousedown=move |ev| { ev.prevent_default(); dragging.set(Some(("left", ev.client_x() as f64, left_w.get_untracked()))); }
                                 on:keydown=move |ev| { match ev.key().as_str() { "ArrowLeft" => left_w.update(|w| *w = (*w - 16.0).max(220.0)), "ArrowRight" => left_w.update(|w| *w = (*w + 16.0).min(520.0)), _ => {} } }></div>
@@ -313,6 +357,7 @@ pub fn Editor() -> impl IntoView {
                     }.into_any(),
                 }
             }}
+            <tree::BlockDialogs model=model/>
         </div>
     }
     .into_any()

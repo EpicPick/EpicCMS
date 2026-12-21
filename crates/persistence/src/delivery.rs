@@ -131,6 +131,7 @@ pub async fn sitemap<'e>(
         "SELECT cl.item_id, cl.locale, cl.path, cl.published_at, r.content #>> '{seo,robots}' AS robots
          FROM content_locales cl JOIN content_revisions r ON r.id = cl.published_revision_id
          WHERE cl.space_id = $1 AND cl.published_revision_id IS NOT NULL AND NOT cl.archived
+           AND r.content->>'component' <> 'shared_block'
          ORDER BY cl.path, cl.locale LIMIT 50000",
     )
     .bind(space_id)

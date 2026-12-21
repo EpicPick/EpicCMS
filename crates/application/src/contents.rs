@@ -1092,7 +1092,8 @@ async fn publish_locked(
             ));
         }
     }
-    validate_publication(app, tx, access.id(), rev.content).await?;
+    let shared = rev.content["component"] == epiccms_domain::saved::SHARED;
+    validate_publication(app, tx, access.id(), locale, rev.content).await?;
     let schedules = repo::remove_schedule(&mut *tx, access.id(), id, Some(locale)).await?;
     repo::set_published(
         &mut *tx,
@@ -1134,6 +1135,9 @@ async fn publish_locked(
         json!({"contentId": id, "locale": locale, "revision": rev.revision_number, "path": loc.path, "generation": generation}),
     )
     .await?;
+    if shared {
+        crate::saved::notify_pages(tx, access.id(), id, generation).await?;
+    }
     Ok(generation)
 }
 
@@ -1141,17 +1145,31 @@ pub(crate) async fn validate_publication(
     app: &App,
     db: &mut sqlx::PgConnection,
     space: Uuid,
+    locale: &str,
     content: Value,
 ) -> AppResult<()> {
     let doc = Document::from_value(content).map_err(AppError::Internal)?;
     let reg = registry(&mut *db, space).await?;
     let (mut blocking, completeness, refs) = validate_full(app, space, &reg, &doc).await?;
-    if let Some(site) = epiccms_persistence::spaces::site_blocks(db, space).await? {
+    if let Some(site) = epiccms_persistence::spaces::site_blocks(&mut *db, space).await? {
         blocking.extend(epiccms_domain::compatibility::issues(
             &site,
             &doc.component,
             &refs,
         ));
+    }
+    let sources = epiccms_domain::saved::sources(&doc.fields);
+    if !sources.is_empty() {
+        for name in
+            epiccms_persistence::saved::unpublished_sources(&mut *db, space, &sources, locale)
+                .await?
+        {
+            blocking.push(ValidationIssue::new(
+                "/fields",
+                "unpublished_synced_block",
+                format!("Publiez d’abord le bloc synchronisé « {name} »."),
+            ));
+        }
     }
     blocking.extend(completeness);
     if !blocking.is_empty() {
@@ -1209,6 +1227,7 @@ pub async fn unpublish(
         json!({"contentId": id, "locale": locale, "path": loc.path, "generation": generation}),
     )
     .await?;
+    crate::saved::notify_pages(&mut tx, access.id(), id, generation).await?;
     tx.commit().await?;
     app.cache.set_generation(access.id(), generation).await;
     Ok(PublishResult {

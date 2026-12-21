@@ -205,6 +205,8 @@ pub struct DuplicateSpaceResult {
     pub space: SpaceDto,
     pub components: usize,
     pub templates: usize,
+    #[serde(default)]
+    pub saved_blocks: usize,
     pub contents: usize,
     pub assets: usize,
 }
@@ -224,6 +226,64 @@ pub struct TemplateDto {
     pub document: Document,
     #[serde(with = "time::serde::rfc3339")]
     pub updated_at: OffsetDateTime,
+}
+
+/// How a saved block behaves once placed in a page.
+#[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq, Default)]
+#[serde(rename_all = "lowercase")]
+pub enum SavedMode {
+    /// Independent copy, content included.
+    #[default]
+    Copy,
+    /// Structure and settings only, filled in on each page.
+    Layout,
+    /// One source shown on every page that uses it.
+    Synced,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct SavedBlockDto {
+    /// For a synchronised block, the id of its `shared_block` content.
+    pub id: Uuid,
+    pub name: String,
+    pub mode: SavedMode,
+    pub blocks: Vec<Value>,
+    /// Synchronised blocks: language of `blocks`.
+    #[serde(default)]
+    pub locale: Option<String>,
+    #[serde(default)]
+    pub published: bool,
+    /// The draft is ahead of the published version.
+    #[serde(default)]
+    pub changed: bool,
+    /// Number of pages showing a synchronised block.
+    #[serde(default)]
+    pub pages: usize,
+    #[serde(with = "time::serde::rfc3339")]
+    pub updated_at: OffsetDateTime,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, Default)]
+#[serde(rename_all = "camelCase")]
+pub struct CreateSavedBlockRequest {
+    pub name: String,
+    #[serde(default)]
+    pub mode: SavedMode,
+    pub blocks: Vec<Value>,
+    /// Language of a synchronised block (default: the space's).
+    #[serde(default)]
+    pub locale: Option<String>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct SavedBlockUsage {
+    pub content_id: Uuid,
+    pub name: String,
+    pub locale: String,
+    pub path: String,
+    pub published: bool,
 }
 
 /// Saves a template from an existing content (`from`) or from a document.

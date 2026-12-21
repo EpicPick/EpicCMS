@@ -1,22 +1,19 @@
 //! Block tree: selection, search, drag & drop with drop indicators, keyboard alternative
-//! (Alt+↑/↓ move, Ctrl+D duplicate, Suppr delete), add / duplicate / delete with confirmation.
-use super::model::Model;
+//! (Alt+↑/↓ move, Ctrl+D duplicate, Suppr delete), add / duplicate / save / delete.
+use super::model::{Model, Target};
 use crate::ui::{Confirm, Icon, Modal, type_initials};
-use epiccms_domain::ops::{NewBlock, Operation};
+use epiccms_domain::ops::Operation;
+use epiccms_domain::saved::{SYNCED, source_of};
 use epiccms_domain::schema::{ComponentKind, FieldKind};
 use epiccms_shared_contracts::ComponentDto;
 use leptos::prelude::*;
 use serde_json::Value;
 use uuid::Uuid;
 
-type AddTarget = (Option<Uuid>, String, Option<usize>);
-
 #[derive(Clone, Copy)]
 pub struct TreeUi {
     pub dragged: RwSignal<Option<Uuid>>,
     pub drop: RwSignal<Option<(Uuid, bool)>>,
-    pub confirm_delete: RwSignal<Option<Uuid>>,
-    pub add_target: RwSignal<Option<AddTarget>>,
     pub filter: RwSignal<String>,
 }
 
@@ -67,6 +64,14 @@ pub fn move_by(model: &Model, id: Uuid, delta: i32) {
 }
 
 pub fn duplicate(model: &Model, id: Uuid) {
+    // a list may be full (a shared block holds a single block)
+    if let (Some(block), Some((parent, field, ..))) =
+        (untrack(|| model.block(id)), model.position(id))
+        && !model.accepts(parent, &field, &[block], None)
+    {
+        crate::state::state().error("Il n’y a plus de place ici pour un autre bloc.".to_string());
+        return;
+    }
     if let Some(created) = model.apply(vec![Operation::DuplicateBlock { block_id: id }])
         && let Some(new_id) = created.first()
     {
@@ -79,25 +84,13 @@ pub fn BlockTree(model: Model) -> impl IntoView {
     let ui = TreeUi {
         dragged: RwSignal::new(None),
         drop: RwSignal::new(None),
-        confirm_delete: RwSignal::new(None),
-        add_target: RwSignal::new(None),
         filter: RwSignal::new(String::new()),
     };
     let can_write = model.can("content:write");
     let add_default = move |_| {
-        // insert after the selected block, or at the end of the first blocks field of the root
-        let target = match model
-            .selected
-            .get_untracked()
-            .and_then(|id| model.position(id))
-        {
-            Some((parent, field, index, _)) => (parent, field, Some(index + 1)),
-            None => match blocks_fields(&model, None).first() {
-                Some((f, _, _)) => (None, f.clone(), None),
-                None => return,
-            },
-        };
-        ui.add_target.set(Some(target));
+        if let Some(target) = model.insertion_point() {
+            model.add_target.set(Some(target));
+        }
     };
     view! {
         <div class="pane-head"><h3>"Structure"</h3><span class="spacer"></span>
@@ -105,22 +98,35 @@ pub fn BlockTree(model: Model) -> impl IntoView {
         <div class="pane-body">
             <div class="search block-search"><Icon name="search" class="nav-icon"/>
                 <input class="input" placeholder="Rechercher un bloc" aria-label="Rechercher un bloc" prop:value=move || ui.filter.get() on:input=move |ev| ui.filter.set(event_target_value(&ev))/></div>
-            <div class="tree-row" class:active=move || model.selected.get().is_none() on:click=move |_| model.select(None, true) data-testid="root-node">
+            <div class="tree-row block-item" class:active=move || model.selected.get().is_none() on:click=move |_| model.select(None, true) data-testid="root-node">
                 <span class="ftype t-blocks">{move || model.doc.with(|d| d.as_ref().map(|d| type_initials(&d.component)).unwrap_or_default())}</span>
                 <strong>{move || model.meta.with(|m| m.as_ref().map(|m| m.name.clone()).unwrap_or_default())}</strong>
                 <span class="b-meta">"· page"</span>
+                <span class="b-actions">
+                    <button class="btn btn-sm btn-ghost btn-icon" title="Enregistrer les sections de la page" aria-label="Enregistrer les sections de la page" data-testid="save-page-blocks"
+                        disabled=move || !can_write || model.sections_field().is_none_or(|f| model.fields_of(None).get(&f).and_then(Value::as_array).is_none_or(Vec::is_empty))
+                        on:click=move |ev| { ev.stop_propagation(); model.save_target.set(Some(None)); }><Icon name="bookmark" class="nav-icon"/></button>
+                </span>
             </div>
             {move || { model.doc.track(); render_fields(model, ui, None, 0) }}
         </div>
-        <div class="pane-foot xs muted"><kbd>"Alt"</kbd>"+"<kbd>"↑"</kbd>"/"<kbd>"↓"</kbd>" déplacer · "<kbd>"Suppr"</kbd>" supprimer · "<kbd>"Ctrl"</kbd>"+"<kbd>"D"</kbd>" dupliquer"</div>
-        {move || ui.confirm_delete.get().map(|id| {
+        <div class="pane-foot xs muted">"Glissez pour déplacer, ou "<kbd>"Alt"</kbd>"+"<kbd>"↑"</kbd>"/"<kbd>"↓"</kbd>" · "<kbd>"Suppr"</kbd>" supprimer · "<kbd>"Ctrl"</kbd>"+"<kbd>"D"</kbd>" dupliquer"</div>
+    }
+}
+
+/// Dialogs opened from the tree, the library or the page itself.
+#[component]
+pub fn BlockDialogs(model: Model) -> impl IntoView {
+    view! {
+        {move || model.confirm_delete.get().map(|id| {
             let label = model.block(id).map(|b| model.component_name(b.get("component").and_then(Value::as_str).unwrap_or(""))).unwrap_or_default();
             view! { <Confirm title="Supprimer le bloc ?" message=format!("Le bloc « {label} » et son contenu seront retirés du brouillon. Les versions publiées ne sont pas affectées.")
                 confirm_label="Supprimer"
-                on_confirm=Callback::new(move |_| { model.apply(vec![Operation::RemoveBlock { block_id: id }]); ui.confirm_delete.set(None); model.select(None, true); })
-                on_cancel=Callback::new(move |_| ui.confirm_delete.set(None))/> }
+                on_confirm=Callback::new(move |_| { model.apply(vec![Operation::RemoveBlock { block_id: id }]); model.confirm_delete.set(None); model.select(None, true); })
+                on_cancel=Callback::new(move |_| model.confirm_delete.set(None))/> }
         })}
-        {move || ui.add_target.get().map(|(parent, field, index)| view! { <AddBlockDialog model ui parent field index/> })}
+        {move || model.add_target.get().map(|target| view! { <AddBlockDialog model target/> })}
+        {move || model.save_target.get().map(|block| view! { <super::saved::SaveBlocks model block/> })}
     }
 }
 
@@ -138,7 +144,7 @@ fn render_fields(model: Model, ui: TreeUi, parent: Option<Uuid>, depth: usize) -
             view! {
                 <div class="block-field-label" style=format!("padding-left:{}px", 8 + depth * 4)>{label}<span class="spacer"></span>
                     <span>{format!("{count} bloc{}", if count > 1 { "s" } else { "" })}</span>
-                    <button class="btn btn-ghost btn-icon btn-sm" title="Ajouter un bloc ici" aria-label=format!("Ajouter un bloc dans {key2}") disabled=!can_write on:click=move |_| ui.add_target.set(Some((parent, key3.clone(), None)))>"+"</button>
+                    <button class="btn btn-ghost btn-icon btn-sm" title="Ajouter un bloc ici" aria-label=format!("Ajouter un bloc dans {key2}") disabled=!can_write on:click=move |_| model.add_target.set(Some((parent, key3.clone(), None)))>"+"</button>
                 </div>
                 <ul class="blocks" role="tree"
                     on:dragover=move |ev: leptos::ev::DragEvent| { if count == 0 { ev.prevent_default(); } }
@@ -161,40 +167,7 @@ fn drop_into(model: &Model, ui: TreeUi, parent: Option<Uuid>, field: &str, index
     };
     ui.dragged.set(None);
     ui.drop.set(None);
-    let component = model
-        .block(dragged)
-        .and_then(|b| {
-            b.get("component")
-                .and_then(Value::as_str)
-                .map(str::to_string)
-        })
-        .unwrap_or_default();
-    let allowed = allowed_in(model, parent, field);
-    if !allowed.is_empty() && !allowed.contains(&component) {
-        crate::state::state().error(format!(
-            "Le composant « {} » n'est pas autorisé ici.",
-            model.component_name(&component)
-        ));
-        return;
-    }
-    if Some(dragged) == parent {
-        return;
-    }
-    let mut target = index;
-    if let Some((p, f, i, _)) = model.position(dragged)
-        && p == parent
-        && f == field
-        && i < index
-    {
-        target -= 1;
-    }
-    model.apply(vec![Operation::MoveBlock {
-        block_id: dragged,
-        parent_id: parent,
-        field: field.to_string(),
-        index: Some(target),
-    }]);
-    model.select(Some(dragged), true);
+    model.move_to(dragged, parent, field.to_string(), index);
 }
 
 fn render_block(model: Model, ui: TreeUi, b: Value, depth: usize) -> AnyView {
@@ -220,6 +193,7 @@ fn render_block(model: Model, ui: TreeUi, b: Value, depth: usize) -> AnyView {
             f.is_empty() || name.to_lowercase().contains(&f) || label.to_lowercase().contains(&f)
         }
     };
+    let synced = source_of(&b).is_some();
     let can_write = model.can("content:write");
     let on_key = move |ev: leptos::ev::KeyboardEvent| {
         let key = ev.key();
@@ -229,7 +203,7 @@ fn render_block(model: Model, ui: TreeUi, b: Value, depth: usize) -> AnyView {
             focus_block(id);
         } else if (key == "Delete" || key == "Backspace") && can_write {
             ev.prevent_default();
-            ui.confirm_delete.set(Some(id));
+            model.confirm_delete.set(Some(id));
         } else if (ev.ctrl_key() || ev.meta_key()) && key.eq_ignore_ascii_case("d") && can_write {
             ev.prevent_default();
             duplicate(&model, id);
@@ -242,6 +216,7 @@ fn render_block(model: Model, ui: TreeUi, b: Value, depth: usize) -> AnyView {
         <li style:display=move || if filter_hit() { "" } else { "none" }>
             <div class="block-item" tabindex="0" role="treeitem" data-block-id=id.to_string() data-testid="block-item"
                 aria-selected=move || (model.selected.get() == Some(id)).to_string()
+                class:synced=synced
                 class:selected=move || model.selected.get() == Some(id)
                 class:dragging=move || ui.dragged.get() == Some(id)
                 class:drop-before=move || ui.drop.get() == Some((id, true))
@@ -278,10 +253,9 @@ fn render_block(model: Model, ui: TreeUi, b: Value, depth: usize) -> AnyView {
                 <span class="col grow" style="gap:0;min-width:0"><span class="b-name truncate">{name.clone()}</span>
                     {(!label.is_empty()).then(|| view! { <span class="b-meta truncate">{label.clone()}</span> })}</span>
                 <span class="b-actions">
-                    <button class="btn btn-sm btn-ghost btn-icon" title="Monter (Alt+↑)" aria-label="Monter" disabled=!can_write on:click=move |ev| { ev.stop_propagation(); move_by(&model, id, -1); }><Icon name="up" class="nav-icon"/></button>
-                    <button class="btn btn-sm btn-ghost btn-icon" title="Descendre (Alt+↓)" aria-label="Descendre" disabled=!can_write on:click=move |ev| { ev.stop_propagation(); move_by(&model, id, 1); }><Icon name="down" class="nav-icon"/></button>
                     <button class="btn btn-sm btn-ghost btn-icon" title="Dupliquer (Ctrl+D)" aria-label="Dupliquer" disabled=!can_write on:click=move |ev| { ev.stop_propagation(); duplicate(&model, id); }><Icon name="copy" class="nav-icon"/></button>
-                    <button class="btn btn-sm btn-ghost btn-icon" title="Supprimer (Suppr)" aria-label="Supprimer" data-testid="delete-block" disabled=!can_write on:click=move |ev| { ev.stop_propagation(); ui.confirm_delete.set(Some(id)); }><Icon name="trash" class="nav-icon"/></button>
+                    {(!synced).then(|| view! { <button class="btn btn-sm btn-ghost btn-icon" title="Enregistrer ce bloc" aria-label="Enregistrer ce bloc" data-testid="save-block" disabled=!can_write on:click=move |ev| { ev.stop_propagation(); model.save_target.set(Some(Some(id))); }><Icon name="bookmark" class="nav-icon"/></button> })}
+                    <button class="btn btn-sm btn-ghost btn-icon" title="Supprimer (Suppr)" aria-label="Supprimer" data-testid="delete-block" disabled=!can_write on:click=move |ev| { ev.stop_propagation(); model.confirm_delete.set(Some(id)); }><Icon name="trash" class="nav-icon"/></button>
                 </span>
             </div>
             {render_fields(model, ui, Some(id), depth + 1)}
@@ -305,13 +279,14 @@ fn focus_block(id: Uuid) {
 }
 
 #[component]
-fn AddBlockDialog(
-    model: Model,
-    ui: TreeUi,
-    parent: Option<Uuid>,
-    field: String,
-    index: Option<usize>,
-) -> impl IntoView {
+fn AddBlockDialog(model: Model, target: Target) -> impl IntoView {
+    let (parent, field, _) = target.clone();
+    let mine: Vec<_> = model.saved.with_untracked(|l| {
+        l.iter()
+            .filter(|s| model.accepts(parent, &field, &model.library_blocks(s), None))
+            .cloned()
+            .collect()
+    });
     let allowed = allowed_in(&model, parent, &field);
     let query = RwSignal::new(String::new());
     let folder_filter = RwSignal::new(None::<String>);
@@ -320,6 +295,7 @@ fn AddBlockDialog(
         cs.iter()
             .filter(|c| {
                 c.kind == ComponentKind::Nested.as_str()
+                    && c.key != SYNCED
                     && (allowed.is_empty() || allowed.contains(&c.key))
             })
             .cloned()
@@ -339,8 +315,8 @@ fn AddBlockDialog(
             .join("/");
         s.preview_origins.contains(&origin).then_some(origin)
     });
-    let close = Callback::new(move |_| ui.add_target.set(None));
-    let field2 = field.clone();
+    let close = Callback::new(move |_| model.add_target.set(None));
+    let target2 = target.clone();
     let add = move |key: String| {
         if !model.components.with_untracked(|cs| {
             cs.iter()
@@ -348,23 +324,11 @@ fn AddBlockDialog(
         }) {
             return;
         }
-        let op = Operation::AddBlock {
-            parent_id: parent,
-            field: field2.clone(),
-            index,
-            block: NewBlock {
-                component: key,
-                schema_version: None,
-                fields: Default::default(),
-                id: None,
-            },
-        };
-        if let Some(created) = model.apply(vec![op])
-            && let Some(id) = created.first()
-        {
-            model.select(Some(*id), true);
-        }
-        ui.add_target.set(None);
+        model.insert(
+            vec![serde_json::json!({"component": key, "fields": {}})],
+            target2.clone(),
+        );
+        model.add_target.set(None);
     };
     let total = options.len();
     let folder_names: Vec<(String, usize)> =
@@ -385,6 +349,25 @@ fn AddBlockDialog(
                     <div class="search"><Icon name="search" class="nav-icon"/>
                         <input class="input" placeholder="Rechercher : tarifs, équipe, vidéo…" aria-label="Rechercher un bloc" autofocus prop:value=move || query.get() on:input=move |ev| query.set(event_target_value(&ev))/></div>
                     <div class="bp-scroll">
+                        {(!mine.is_empty()).then(|| view! {
+                            <section class="bp-folder" style:display=move || if folder_filter.get().is_none() { "" } else { "none" }>
+                                <h4 class="block-field-label">"Mes blocs"</h4>
+                                <div class="picker" role="listbox" aria-label="Mes blocs">
+                                    {mine.into_iter().map(|s| {
+                                        let target = target.clone();
+                                        let name = s.name.clone();
+                                        view! {
+                                            <button role="option" data-saved=s.name.clone() style:display=move || if crate::library::text_matches(&name, &query.get()) { "" } else { "none" }
+                                                on:mouseenter=move |_| focused.set(None)
+                                                on:click={ let s = s.clone(); move |_| { model.insert(model.library_blocks(&s), target.clone()); model.add_target.set(None); } }>
+                                                <div class="row"><Icon name=super::saved::mode_icon(s.mode) class="nav-icon"/><strong>{s.name.clone()}</strong></div>
+                                                <div class="xs muted" style="margin-top:4px">{super::saved::describe(&model, &s)}</div>
+                                            </button>
+                                        }
+                                    }).collect::<Vec<_>>()}
+                                </div>
+                            </section>
+                        })}
                         {folders.into_iter().map(|(name, list)| {
                             let n1 = name.clone();
                             let visible_list = list.clone();

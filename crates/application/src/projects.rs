@@ -170,6 +170,7 @@ pub async fn duplicate(
     )
     .await?;
     let originals = templates::list(app, source).await?;
+    let saved = crate::saved::list(app, source, None).await?;
     let mut workflow = editorial::get(app, source).await?;
     let created = spaces::create(
         app,
@@ -234,6 +235,23 @@ pub async fn duplicate(
             Err(e) => return Err(e),
         }
     }
+    // synchronised blocks are contents: copied with them, or not at all
+    let mut saved_blocks = 0;
+    for b in saved.into_iter().filter(|b| b.mode != SavedMode::Synced) {
+        let mut blocks = json!(b.blocks);
+        exchange::rewrite_ids(&mut blocks, &report.id_map);
+        let req = CreateSavedBlockRequest {
+            name: b.name.clone(),
+            mode: b.mode,
+            blocks: blocks.as_array().cloned().unwrap_or_default(),
+            locale: None,
+        };
+        match crate::saved::create(app, actor, &dest, req).await {
+            Ok(_) => saved_blocks += 1,
+            Err(AppError::Validation(_)) => skipped.push(b.name),
+            Err(e) => return Err(e),
+        }
+    }
     audit::record(
         &app.db,
         actor,
@@ -247,6 +265,7 @@ pub async fn duplicate(
         space,
         components: report.components_created.len(),
         templates: copied,
+        saved_blocks,
         contents: report.contents_created,
         assets: report.id_map.len().saturating_sub(report.contents_created),
     })

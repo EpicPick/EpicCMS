@@ -168,6 +168,13 @@ pub fn validate_document(
             validate_fields(&schema.fields, &doc.fields, "/fields", 0, &mut ctx);
         }
     }
+    if doc.component == crate::saved::SHARED && !crate::saved::sources(&doc.fields).is_empty() {
+        ctx.issue(
+            "/fields/body",
+            "nested_synced_block",
+            "a synchronised block cannot contain another one",
+        );
+    }
     if let Some(seo) = &doc.seo {
         validate_seo(seo, &mut ctx);
     }
@@ -729,7 +736,9 @@ fn validate_block(item: &Value, path: &str, allow: &[String], depth: usize, ctx:
             format!("block id {} is used twice", block.id),
         );
     }
-    if !allow.is_empty() && !allow.contains(&block.component) {
+    // a synchronised block is a section like any other: page types need no new version
+    let synced_section = depth == 1 && block.component == crate::saved::SYNCED;
+    if !allow.is_empty() && !allow.contains(&block.component) && !synced_section {
         ctx.issue(
             format!("{path}/component"),
             "block_not_allowed",
