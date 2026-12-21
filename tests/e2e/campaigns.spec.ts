@@ -3,6 +3,54 @@ import { login, shot, delivery, waitSaved } from './helpers';
 
 const ts = Date.now().toString(36);
 
+test('Sans date : lien vers une nouvelle page et conflit avant publication', async ({ page, request }) => {
+  await login(page);
+  const { csrfToken } = await (await page.request.get('/api/v1/auth/session')).json();
+  const write = async (path: string, data: object, method = 'POST') => {
+    const response = await page.request.fetch(`/api/v1/spaces/atelier/${path}`, {
+      method, data, headers: { 'x-csrf-token': csrfToken },
+    });
+    expect(response.ok(), `${path}: ${response.status()}`).toBeTruthy();
+    return response.json();
+  };
+  const home = `/lot-${ts}`;
+  const id = await (await api(page)).page('Avant', home);
+  const target = await write('contents', { name: 'Cible', type: 'page', path: `${home}/cible` });
+  await write(`contents/${target.id}/revisions`, { expectedVersion: 1, operations: [
+    { op: 'add_block', field: 'body', block: { component: 'hero', fields: { title: 'Nouvelle page' } } },
+  ] });
+  const label = `Sans date ${ts}`;
+  const campaign = await write('campaigns', { name: label });
+  for (const contentId of [id, target.id])
+    await write(`campaigns/${campaign.id}/items`, { contentId }, 'PUT');
+  const original = await (await page.request.get(`/api/v1/spaces/atelier/contents/${id}`)).json();
+  const block = original.document.fields.body[0];
+  block.fields.title = 'Offre';
+  block.fields.cta = { kind: 'content', contentId: target.id, label: 'Visiter' };
+  await write(`contents/${id}/revisions?campaignId=${campaign.id}`, { expectedVersion: 2, document: original.document });
+  const correction = await write(`contents/${id}/revisions`, { expectedVersion: 2, operations: [
+    { op: 'set_field', block_id: block.id, field: 'title', value: 'Correction' },
+  ] });
+  await write(`contents/${id}/publish`, { revision: correction.version });
+  await page.goto('/s/atelier/campaigns');
+  await page.getByTestId('campaigns').getByRole('button', { name: label }).click();
+  const publish = page.getByRole('button', { name: 'Publier maintenant' });
+  await expect(publish).toBeDisabled();
+  await expect(page.getByTestId('campaign-conflict')).toContainText('Correction');
+  await page.locator(`[data-campaign-item="${home}"]`).getByRole('button', { name: 'Voir' }).click();
+  const preview = page.frameLocator('epic-site-frame iframe');
+  await preview.getByRole('link', { name: 'Visiter' }).click();
+  await expect(preview.locator('.hero h1')).toHaveText('Nouvelle page');
+  expect((await delivery(request, `/atelier/content?slug=${home}/cible`)).status()).toBe(404);
+  await page.keyboard.press('Escape');
+  await page.getByRole('button', { name: 'Confirmer le remplacement' }).click();
+  await publish.click();
+  await page.getByRole('button', { name: 'Annuler la publication' }).click();
+  await page.getByRole('button', { name: 'Arrêter', exact: true }).click();
+  await expect(page.getByTestId('campaign')).toContainText('Terminée');
+  expect((await (await delivery(request, `/atelier/content?slug=${home}`)).json()).data.content.body[0].fields.title).toBe('Correction');
+});
+
 const local = (ms: number) => {
   const d = new Date(Date.now() + ms);
   return new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 16);

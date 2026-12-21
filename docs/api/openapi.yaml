@@ -473,7 +473,7 @@ paths:
       x-required-scope: "content:write"
       parameters:
         - {name: space, in: path, required: true, schema: {type: string}}
-      requestBody: {required: true, content: {application/json: {schema: {type: object, required: [name, startsAt], properties: {name: {type: string, maxLength: 120}, startsAt: {type: string, format: date-time}, endsAt: {type: [string, "null"], format: date-time}}}}}}
+      requestBody: {required: true, content: {application/json: {schema: {type: object, required: [name], properties: {name: {type: string, maxLength: 120}, startsAt: {type: [string, "null"], format: date-time}, endsAt: {type: [string, "null"], format: date-time}}}}}}
       responses: {"200": {description: OK}, "4XX": {$ref: "#/components/responses/Problem"}}
   /api/v1/spaces/{space}/campaigns/{id}:
     patch:
@@ -482,7 +482,7 @@ paths:
       parameters:
         - {name: space, in: path, required: true, schema: {type: string}}
         - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
-      requestBody: {required: true, content: {application/json: {schema: {type: object, required: [name, startsAt], properties: {name: {type: string, maxLength: 120}, startsAt: {type: string, format: date-time}, endsAt: {type: [string, "null"], format: date-time}}}}}}
+      requestBody: {required: true, content: {application/json: {schema: {type: object, required: [name], properties: {name: {type: string, maxLength: 120}, startsAt: {type: [string, "null"], format: date-time}, endsAt: {type: [string, "null"], format: date-time}}}}}}
       responses: {"200": {description: OK}, "4XX": {$ref: "#/components/responses/Problem"}}
     delete:
       summary: "Supprimer une campagne arrêtée"
@@ -510,6 +510,48 @@ paths:
         - {name: content, in: path, required: true, schema: {type: string, format: uuid}}
         - {name: locale, in: query, schema: {type: string}}
       responses: {"200": {description: OK}, "4XX": {$ref: "#/components/responses/Problem"}}
+  /api/v1/spaces/{space}/campaigns/{id}/publish:
+    post:
+      summary: Publier immédiatement la campagne (session humaine)
+      x-required-scope: "content:publish"
+      parameters:
+        - {name: space, in: path, required: true, schema: {type: string}}
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      responses: {"200": {description: Campagne en ligne}, "4XX": {$ref: "#/components/responses/Problem"}}
+  /api/v1/spaces/{space}/campaigns/{id}/confirm:
+    post:
+      summary: Confirmer le remplacement pour deux révisions précises
+      x-required-scope: "content:publish"
+      parameters:
+        - {name: space, in: path, required: true, schema: {type: string}}
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody: {required: true, content: {application/json: {schema: {type: object, required: [contentId, locale, revision, onlineRevision], properties: {contentId: {type: string, format: uuid}, locale: {type: string}, revision: {type: integer}, onlineRevision: {type: [integer, "null"]}}}}}}
+      responses: {"200": {description: OK}, "4XX": {$ref: "#/components/responses/Problem"}}
+  /api/v1/spaces/{space}/campaigns/{id}/reviews:
+    get:
+      summary: Lister les avis par page et par lien de campagne
+      x-required-scope: "content:read"
+      parameters:
+        - {name: space, in: path, required: true, schema: {type: string}}
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      responses: {"200": {description: OK}, "4XX": {$ref: "#/components/responses/Problem"}}
+    post:
+      summary: Créer un lien de relecture de campagne
+      x-required-scope: "content:write"
+      parameters:
+        - {name: space, in: path, required: true, schema: {type: string}}
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody: {required: true, content: {application/json: {schema: {type: object, required: [label, days], properties: {label: {type: string, maxLength: 120}, days: {type: integer, minimum: 1, maximum: 90}}}}}}
+      responses: {"200": {description: Lien affiché une seule fois}, "4XX": {$ref: "#/components/responses/Problem"}}
+  /api/v1/spaces/{space}/campaigns/{id}/reviews/{group}:
+    delete:
+      summary: Révoquer un lien de campagne et ses sessions
+      x-required-scope: "content:write"
+      parameters:
+        - {name: space, in: path, required: true, schema: {type: string}}
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+        - {name: group, in: path, required: true, schema: {type: string, format: uuid}}
+      responses: {"204": {description: Lien révoqué}, "4XX": {$ref: "#/components/responses/Problem"}}
   /api/v1/spaces/{space}/campaigns/{id}/schedule:
     post:
       summary: "Programmer la campagne après une répétition complète"
@@ -607,12 +649,14 @@ paths:
     post:
       summary: "Ouvrir une relecture (client sans compte)"
       parameters:
+        - {name: page, in: query, schema: {type: string, format: uuid}, description: Identifiant fourni dans pages}
         - {name: x-review-token, in: header, required: true, schema: {type: string}, description: Secret du lien}
       responses: {"200": {description: OK}, "4XX": {$ref: "#/components/responses/Problem"}}
   /api/v1/client-review/comments:
     post:
       summary: "Commenter la page ou un bloc"
       parameters:
+        - {name: page, in: query, schema: {type: string, format: uuid}}
         - {name: x-review-token, in: header, required: true, schema: {type: string}, description: Secret du lien}
       requestBody: {required: true, content: {application/json: {schema: {type: object, required: [author, message], properties: {author: {type: string, maxLength: 80}, message: {type: string, maxLength: 2000}, blockId: {type: [string, "null"], format: uuid}}}}}}
       responses: {"200": {description: OK}, "4XX": {$ref: "#/components/responses/Problem"}}
@@ -620,6 +664,7 @@ paths:
     post:
       summary: "Valider la page ou demander des modifications"
       parameters:
+        - {name: page, in: query, schema: {type: string, format: uuid}}
         - {name: x-review-token, in: header, required: true, schema: {type: string}, description: Secret du lien}
       requestBody: {required: true, content: {application/json: {schema: {type: object, required: [author, decision, revision], properties: {author: {type: string}, decision: {type: string, enum: [approved, changes]}, revision: {type: integer}}}}}}
       responses: {"200": {description: OK}, "4XX": {$ref: "#/components/responses/Problem"}}
@@ -768,6 +813,8 @@ paths:
       summary: "GET /spaces/{space}/contents/{id}"
       x-required-scope: "content:read"
       parameters:
+        - {name: campaignId, in: query, schema: {type: string, format: uuid}}
+        - {name: locale, in: query, schema: {type: string}}
         - {name: space, in: path, required: true, schema: {type: string}}
         - {name: id, in: path, required: true, schema: {type: string}}
       responses: {"200": {description: OK}, "4XX": {$ref: "#/components/responses/Problem"}}
@@ -791,6 +838,7 @@ paths:
       summary: "POST /spaces/{space}/contents/{id}/revisions"
       x-required-scope: "content:write"
       parameters:
+        - {name: campaignId, in: query, schema: {type: string, format: uuid}}
         - {name: space, in: path, required: true, schema: {type: string}}
         - {name: id, in: path, required: true, schema: {type: string}}
         - {name: If-Match, in: header, schema: {type: string}}
@@ -900,6 +948,7 @@ paths:
       summary: Advance one step or return the current translation to draft (human session)
       x-required-scope: "content:write"
       parameters:
+        - {name: campaignId, in: query, schema: {type: string, format: uuid}}
         - {name: space, in: path, required: true, schema: {type: string}}
         - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
       requestBody:
@@ -1541,6 +1590,34 @@ paths:
         - {name: id, in: path, required: true, schema: {type: string}}
         - {name: filename, in: path, required: true, schema: {type: string}}
       responses: {"200": {description: OK}, "304": {description: Not modified}, "4XX": {$ref: "#/components/responses/Problem"}}
+  /preview/v1/{space}/content:
+    get:
+      summary: Aperçu de campagne par chemin
+      security: [{bearer: []}]
+      parameters:
+        - {name: space, in: path, required: true, schema: {type: string}}
+        - {name: slug, in: query, required: true, schema: {type: string}}
+        - {name: locale, in: query, schema: {type: string}}
+      responses: {"200": {description: OK}, "4XX": {$ref: "#/components/responses/Problem"}}
+  /preview/v1/{space}/contents:
+    get:
+      summary: Contenus accessibles dans une session de campagne
+      security: [{bearer: []}]
+      parameters:
+        - {name: space, in: path, required: true, schema: {type: string}}
+        - {name: locale, in: query, schema: {type: string}}
+        - {name: type, in: query, schema: {type: string}}
+        - {name: path, in: query, schema: {type: string}}
+        - {name: limit, in: query, schema: {type: integer}}
+        - {name: cursor, in: query, schema: {type: string}}
+      responses: {"200": {description: OK}, "4XX": {$ref: "#/components/responses/Problem"}}
+  /preview/v1/{space}/sitemap:
+    get:
+      summary: Plan du site pendant la campagne
+      security: [{bearer: []}]
+      parameters:
+        - {name: space, in: path, required: true, schema: {type: string}}
+      responses: {"200": {description: OK}, "4XX": {$ref: "#/components/responses/Problem"}}
   /preview/v1/{space}/contents/{id}:
     get:
       summary: "Draft of the preview session content (Bearer preview token, no-store, CORS limited to preview origins)."
