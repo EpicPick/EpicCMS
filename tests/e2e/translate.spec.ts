@@ -47,6 +47,9 @@ test('Traduction : créer avec l’assistant puis compléter sans écraser les t
     { op: 'set_field', field: 'title', value: 'Dupont Workshop' },
     { op: 'set_field', field: 'intro', value: 'Menuiserie sur mesure.' },
   ] });
+  // Playwright's WebKit for Windows may crash when the page is left while it still loads
+  await page.waitForLoadState('networkidle');
+  await page.waitForTimeout(1000);
   await page.goto(`/s/${slug}/edit/${content.id}?locale=en-GB`);
   await page.getByRole('tab', { name: 'Formulaire' }).click();
   await waitSaved(page);

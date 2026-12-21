@@ -45,10 +45,31 @@
 
 ## Reprendre ici
 
+### Vérifications, sans nouvelle fonction — 21 décembre 2026
+
+Le client ne veut **plus de fonctionnalités** : vérifier et corriger seulement. Commité, non poussé.
+
+- **Boutiques** : parcours `var/p3` et Playwright verts sur Shopware et PrestaShop, cadrage et
+  styles par écran compris (`framing-shop.mjs sw|ps`). Lancer d’abord `relay.mjs` (IPv6 vers 8898)
+  et `relay97.mjs` (second canal Shopware), puis `verify-campaign-channel.mjs`.
+- **Vraie multiboutique PrestaShop** : 15/15 sur deux domaines et 15/15 en sous-dossier
+  (`multishop.php`, `multishop-e2e.mjs`, `multishop-dossier.mjs`). Banc restauré ensuite.
+- **Corrigé** : le bouton Epic recouvrait les actions des fenêtres sur téléphone ; « Publier »
+  était coupé sous 1440 px (barre de l’éditeur sur plusieurs lignes, hauteur stable).
+- **Navigateurs** : `npx playwright test -c tests/e2e/playwright.browsers.config.ts --project=firefox`
+  (ou `webkit`, `iphone`, `ipad`). Version finale : Chromium 51 réussis et tactile 2/2. **À rejouer
+  en entier** : Firefox et WebKit, arrêtés avant la fin ; leurs échecs ont été corrigés un par un.
+  WebKit pour Windows plante si l’on quitte la page juste après une traduction (moteur, pas Safari
+  réel). Sur téléphone, l’éditeur reste à l’étroit : l’aperçu n’est pas visible.
+- **Mémoire** : stable vers 40 Mo pendant 18 min de charge (10 rédacteurs, 4 sauvegardes/s chacun),
+  mesure interrompue. Celle du 20 décembre (1 h 57, stable) s’était arrêtée car PostgreSQL avait
+  coupé ses connexions. **À refaire** : un passage de deux heures complet (`tests/bench/soak.ps1`).
+- **Jamais vérifié** : import Storyblok réel, vrai Safari, appareils physiques.
+
 ### Cadrage des images et champs personnalisés — 21 décembre 2026
 
-Demandés par le client ; l’accueil Shopware publiable est **abandonné**. Commités, non poussés :
-demander avant. Migration `0024_asset_focus.sql`, prochaine libre : `0025`.
+Demandés par le client ; l’accueil Shopware publiable est **abandonné**. Poussés
+(`d8792b5`), CI verte. Migration `0024_asset_focus.sql`, prochaine libre : `0025`.
 
 - **Images** ([guide](docs/api/images.md), [ADR-015](docs/adr/ADR-015-image-framing.md)) :
   `assets.focus`, `focus` et `ratio` dans la valeur du champ, classes `crop-*`, `fx-*`, `fy-*`
@@ -62,10 +83,7 @@ demander avant. Migration `0024_asset_focus.sql`, prochaine libre : `0025`.
   JS/Rust. Playwright sur Chromium : 57 réussis, 5 conditionnels ignorés, dont `examples` et
   `ssr` sur la démo et le reste sur une pile isolée (`bash var/fields-stack.sh`, ports 8081 et
   4001, base `epiccms_fields` ; variables `EPICCMS_TEST_URL`, `EPICCMS_TEST_SITE`,
-  `EPICCMS_TEST_CREDENTIALS`). **Non vérifié** : boutiques Shopware et PrestaShop, Firefox,
-  Safari, tactile.
-- **Démo (8080)** : encore sur la version précédente. Reconstruire (`trunk build --release`),
-  puis relancer `var/campaign-server.ps1`, qui applique la migration.
+  `EPICCMS_TEST_CREDENTIALS`). Suite : section ci-dessus.
 
 ### Rôles sur mesure, recherche globale et édition responsive — 21 décembre 2026
 

@@ -56,7 +56,7 @@ test('captures des écrans principaux (clair et sombre)', async ({ page }) => {
   await page.getByRole('button', { name: 'Changer de thème' }).click();
 });
 
-test('médiathèque : téléversement, texte alternatif, suppression bloquée si référencé', async ({ page }) => {
+test('médiathèque : téléversement, texte alternatif, suppression bloquée si référencé', async ({ page, browserName }) => {
   await login(page);
   await page.goto('/s/atelier/media');
   await page.getByTestId('media-card').first().click();
@@ -65,6 +65,8 @@ test('médiathèque : téléversement, texte alternatif, suppression bloquée si
   for (const name of ['AVIF', 'WebP']) {
     const link = formats.getByRole('link', { name: new RegExp(name) });
     await expect(link).toBeVisible({ timeout: 45_000 });
+    // Playwright's WebKit for Windows has no AVIF decoder (Safari has one since version 16)
+    if (name === 'AVIF' && browserName === 'webkit') continue;
     const width = await link.evaluate(async (a: HTMLAnchorElement) => {
       const img = new Image();
       img.src = a.href;

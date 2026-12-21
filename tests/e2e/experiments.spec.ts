@@ -9,6 +9,8 @@ const UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML,
 async function visitor(browser: Browser, n: number, setup?: string) {
   const context = await browser.newContext({ userAgent: UA });
   await context.addInitScript(`Math.random = () => ${n / 100}; ${setup ?? ''}`);
+  // Delivery answers may be reused for 30 s: a routed request always reaches the server
+  await context.route('**/delivery/v1/**', (route) => route.continue());
   const page = await context.newPage();
   const visit = async () => {
     await page.goto(`${SITE}${path}`);
@@ -106,6 +108,7 @@ test('Test A/B : créer une variante, partager les visiteurs, mesurer et garder 
   await page.locator('[data-testid=block-item]', { hasText: 'Test A/B' }).first().click();
   await page.getByRole('button', { name: 'Ne garder que B dans la page' }).click();
   await expect(page.locator('[data-testid=block-item]')).toHaveCount(1);
+  await expect(frame.locator('.cta h2')).toHaveCount(1);
   await expect(frame.locator('.cta h2')).toHaveText('Votre devis en 48 h');
   await waitSaved(page);
 });

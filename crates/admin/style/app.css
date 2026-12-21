@@ -432,7 +432,7 @@ epic-component-preview.has-example .schema-sample { display: none; }
 }
 
 /* ---------------------------------------------------------------- Epic, the assistant */
-.epic-launcher { position: fixed; right: var(--ec-sp-6); bottom: var(--ec-sp-5); z-index: 50; display: flex; align-items: center; gap: var(--ec-sp-2); height: 56px; padding: 0 var(--ec-sp-5) 0 var(--ec-sp-2); border: none; border-radius: 999px; background: var(--ec-ink); color: var(--ec-ink-text); font: inherit; font-size: var(--ec-fs-md); font-weight: 650; box-shadow: var(--ec-shadow-pop); cursor: pointer; transition: transform var(--ec-transition); }
+.epic-launcher { position: fixed; right: var(--ec-sp-6); bottom: var(--ec-sp-5); z-index: 40; display: flex; align-items: center; gap: var(--ec-sp-2); height: 56px; padding: 0 var(--ec-sp-5) 0 var(--ec-sp-2); border: none; border-radius: 999px; background: var(--ec-ink); color: var(--ec-ink-text); font: inherit; font-size: var(--ec-fs-md); font-weight: 650; box-shadow: var(--ec-shadow-pop); cursor: pointer; transition: transform var(--ec-transition); }
 .epic-launcher:hover { transform: translateY(-2px); }
 .epic-launcher:focus-visible { outline: 3px solid var(--ec-focus); outline-offset: 3px; }
 .epic-panel { position: fixed; right: var(--ec-sp-4); bottom: var(--ec-sp-4); z-index: 50; width: min(420px, calc(100vw - 32px)); height: min(720px, calc(100vh - 32px)); display: flex; flex-direction: column; background: var(--ec-surface); border: 1px solid var(--ec-border); border-radius: var(--ec-radius-lg); box-shadow: var(--ec-shadow-pop); overflow: hidden; }
@@ -612,6 +612,12 @@ epic-site-preview iframe { flex:1; min-height:0; border:1px solid var(--ec-borde
 
 .editor-bar .segmented button, .editor-bar .save-state { white-space: nowrap; }
 .editor-title { min-width: 0; overflow: hidden; }
+/* Two set rows, whatever the save state says: a bar changing height would move the page during a drag. */
+@media (width < 1440px) {
+  .editor-bar { height: auto; min-height: 56px; flex-wrap: wrap; gap: var(--ec-sp-2) var(--ec-sp-3); padding-block: var(--ec-sp-2); }
+  .editor-bar .editor-title { flex: 1 1 0; max-width: max-content; }
+  .editor-bar > .spacer { flex: 0 0 100%; }
+}
 .editor-title > * { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
 /* Campaigns */

@@ -258,7 +258,7 @@ test('déplacer une carte dans sa grille', async ({ page }) => {
   await waitSaved(page);
 });
 
-test('texte riche et style réglés dans la page', async ({ page, request }) => {
+test('texte riche et style réglés dans la page', async ({ page, request, browserName }) => {
   await login(page);
   const slug = `${path}-riche`;
   await newPage(page, 'Riche', slug);
@@ -279,6 +279,8 @@ test('texte riche et style réglés dans la page', async ({ page, request }) => 
   await page.keyboard.press('End');
   await page.keyboard.press('Enter');
   await bar.getByRole('button', { name: 'Liste à puces' }).click();
+  // Firefox keeps bold on the line after a bold link
+  if (browserName === 'firefox') await bar.getByRole('button', { name: 'Gras' }).click();
   await page.keyboard.type('chêne');
   await page.keyboard.press('Enter');
   await page.keyboard.type('noyer');

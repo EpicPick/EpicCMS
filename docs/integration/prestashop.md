@@ -73,7 +73,7 @@ vers l’URL indiquée dans la configuration du module :
 Choisir les événements `content.published`, `content.unpublished` et
 `content.archived`. Saisir ensuite son secret dans le module. Une requête non
 signée, ou signée depuis plus de cinq minutes, reçoit 401. En multiboutique,
-déclarer un webhook par domaine.
+déclarer un webhook par boutique, même quand elles partagent un domaine.
 
 Le webhook ne vide que le contenu publié : ses fragments (dans toutes les
 langues, retrouvés par identifiant même après un changement de chemin), ceux de
