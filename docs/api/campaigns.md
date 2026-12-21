@@ -6,6 +6,12 @@ d’architecture : [ADR-012](../adr/ADR-012-campaigns-forms-reviews.md).
 
 ## Préparer
 
+Après ajout, ouvrez la page depuis la campagne ou sélectionnez sa **Version de travail**
+dans l’éditeur. « En ligne » désigne le brouillon ordinaire. Chaque sauvegarde dans le lot
+avance uniquement sa révision. Pour l’API, ajoutez `?campaignId={id}` à `GET contents/{page}`,
+`POST contents/{page}/revisions` et `POST contents/{page}/transitions`. Fournissez la version
+de cette tête dans `expectedVersion` (409 si périmée). Les numéros ne sont pas consécutifs.
+
 1. **Campagnes → Nouvelle campagne** : nom, dates facultatives (migration 0019). Sans fin, le contenu reste en ligne.
 2. Dans l’éditeur, écrivez la version de campagne d’une page, attendez **Enregistré**, puis
    **Programmer → Ajouter à la campagne**. Le brouillon peut revenir à la version en ligne :

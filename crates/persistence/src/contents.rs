@@ -336,12 +336,14 @@ pub async fn list_revisions<'e>(
 
 pub async fn max_revision_number<'e>(
     db: impl PgExecutor<'e>,
+    space: Uuid,
     item_id: Uuid,
     locale: &str,
 ) -> Result<i32, sqlx::Error> {
-    sqlx::query_scalar("SELECT COALESCE(max(revision_number), 0) FROM content_revisions WHERE item_id = $1 AND locale = $2")
+    sqlx::query_scalar("SELECT COALESCE(max(revision_number), 0) FROM content_revisions WHERE space_id=$3 AND item_id = $1 AND locale = $2")
         .bind(item_id)
         .bind(locale)
+        .bind(space)
         .fetch_one(db)
         .await
 }

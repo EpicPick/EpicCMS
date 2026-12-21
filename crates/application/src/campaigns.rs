@@ -91,7 +91,12 @@ async fn load(app: &App, access: &SpaceAccess, id: Uuid) -> AppResult<CampaignDt
         .ok_or_else(|| AppError::not_found("campaign"))
 }
 
-async fn lock(tx: &mut Tx<'_>, space: Uuid, id: Uuid, status: &[&str]) -> AppResult<CampaignRow> {
+pub(crate) async fn lock(
+    tx: &mut Tx<'_>,
+    space: Uuid,
+    id: Uuid,
+    status: &[&str],
+) -> AppResult<CampaignRow> {
     let c = repo::lock(&mut **tx, space, id)
         .await?
         .ok_or_else(|| AppError::not_found("campaign"))?;
@@ -234,6 +239,13 @@ pub async fn put_item(
         .filter(|l| !l.archived)
         .ok_or_else(|| AppError::not_found("content"))?;
     let revision = req.revision.unwrap_or(loc.version);
+    if let Some((_, head, _)) = repo::head(&mut *tx, space, id, content, &locale).await?
+        && head != revision
+    {
+        return Err(AppError::conflict(
+            "Cette page est déjà dans la campagne. Modifiez-la dans l’éditeur.",
+        ));
+    }
     let rev = content_repo::find_revision_by_number(&mut *tx, space, content, &locale, revision)
         .await?
         .ok_or_else(|| AppError::not_found("revision"))?;
@@ -417,6 +429,12 @@ async fn start(
     let space = access.id();
     let mut generation = None;
     for i in repo::items(&mut **tx, space, Some(c.id)).await? {
+        if i.workflow_state != "ready" && crate::editorial::enabled(tx, space).await? {
+            return Err(AppError::conflict(format!(
+                "{} : validation requise.",
+                i.name
+            )));
+        }
         let loc = content_repo::lock_locale(&mut **tx, space, i.item_id, &i.locale)
             .await?
             .ok_or_else(|| AppError::not_found("content"))?;

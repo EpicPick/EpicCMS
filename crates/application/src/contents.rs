@@ -150,6 +150,25 @@ pub async fn write_revision(
     message: Option<&str>,
     emit_event: bool,
 ) -> AppResult<Written> {
+    write_head(
+        tx, app, actor, access, item_id, loc, doc, message, emit_event, None,
+    )
+    .await
+}
+
+#[allow(clippy::too_many_arguments)]
+async fn write_head(
+    tx: &mut Tx<'_>,
+    app: &App,
+    actor: &Actor,
+    access: &SpaceAccess,
+    item_id: Uuid,
+    loc: &LocaleRow,
+    doc: &Document,
+    message: Option<&str>,
+    emit_event: bool,
+    campaign: Option<Uuid>,
+) -> AppResult<Written> {
     let reg = registry(&mut **tx, access.id()).await?;
     let (blocking, _completeness, refs) = validate_full(app, access.id(), &reg, doc).await?;
     if !blocking.is_empty() {
@@ -157,7 +176,7 @@ pub async fn write_revision(
     }
     let value = doc.to_value();
     let hash = json_sha256(&value);
-    let number = loc.version + 1;
+    let number = repo::max_revision_number(&mut **tx, access.id(), item_id, &loc.locale).await? + 1;
     let rev = repo::insert_revision(
         &mut **tx,
         NewRevision {
@@ -191,6 +210,32 @@ pub async fn write_revision(
         }))
         .collect();
     repo::insert_relations(&mut **tx, access.id(), rev.id, item_id, &rels).await?;
+    if let Some(c) = campaign {
+        epiccms_persistence::campaigns::move_head(
+            &mut **tx,
+            access.id(),
+            c,
+            item_id,
+            &loc.locale,
+            number,
+            "draft",
+        )
+        .await?;
+        audit::record(
+            &mut **tx,
+            actor,
+            Some(access.id()),
+            "campaign.revision_created",
+            Some(("campaign", c)),
+            json!({"content":item_id,"locale":loc.locale,"revision":number,"hash":hash}),
+        )
+        .await?;
+        return Ok(Written {
+            revision_id: rev.id,
+            revision_number: number,
+            content_hash: hash,
+        });
+    }
     if !repo::advance_draft(
         &mut **tx,
         access.id(),
@@ -306,6 +351,16 @@ pub async fn get(
     id: Uuid,
     locale: Option<&str>,
 ) -> AppResult<ContentDto> {
+    get_head(app, access, id, locale, None).await
+}
+
+pub async fn get_head(
+    app: &App,
+    access: &SpaceAccess,
+    id: Uuid,
+    locale: Option<&str>,
+    campaign: Option<Uuid>,
+) -> AppResult<ContentDto> {
     access.require(Scope::ContentRead)?;
     let locale = resolve_locale(access, locale)?;
     let item = repo::find_item(&app.db, access.id(), id)
@@ -316,7 +371,17 @@ pub async fn get(
         .iter()
         .find(|l| l.locale == locale)
         .ok_or_else(|| AppError::NotFound(format!("content has no `{locale}` translation")))?;
-    let rev = repo::find_revision(&app.db, access.id(), loc.draft_revision_id)
+    let (revision_id, version, workflow_state) = match campaign {
+        Some(c) => epiccms_persistence::campaigns::head(&app.db, access.id(), c, id, &locale)
+            .await?
+            .ok_or_else(|| AppError::not_found("campaign item"))?,
+        None => (
+            loc.draft_revision_id,
+            loc.version,
+            loc.workflow_state.clone(),
+        ),
+    };
+    let rev = repo::find_revision(&app.db, access.id(), revision_id)
         .await?
         .ok_or_else(|| AppError::not_found("revision"))?;
     let document = Document::from_value(rev.content).map_err(AppError::Internal)?;
@@ -329,12 +394,12 @@ pub async fn get(
         external_id: item.external_id,
         locale: loc.locale.clone(),
         path: loc.path.clone(),
-        version: loc.version,
+        version,
         revision_id: rev.id,
         content_hash: rev.content_hash,
         document,
-        state: mappers::state_of(loc.published_version, loc.version, loc.archived),
-        workflow_state: loc.workflow_state.clone(),
+        state: mappers::state_of(loc.published_version, version, loc.archived),
+        workflow_state,
         published_version: loc.published_version,
         published_at: loc.published_at,
         locales: locales.iter().map(mappers::locale_status).collect(),
@@ -716,7 +781,40 @@ pub async fn save_revision(
     id: Uuid,
     req: SaveRevisionRequest,
 ) -> AppResult<SaveRevisionResult> {
-    save_revision_inner(app, actor, access, id, req, false).await
+    save_revision_inner(app, actor, access, id, req, false, None).await
+}
+
+pub async fn save_head(
+    app: &App,
+    actor: &Actor,
+    access: &SpaceAccess,
+    id: Uuid,
+    req: SaveRevisionRequest,
+    campaign: Option<Uuid>,
+) -> AppResult<SaveRevisionResult> {
+    save_revision_inner(app, actor, access, id, req, false, campaign).await
+}
+
+pub(crate) async fn locked_head(
+    tx: &mut Tx<'_>,
+    space: Uuid,
+    item: Uuid,
+    locale: &str,
+    campaign: Option<Uuid>,
+) -> AppResult<LocaleRow> {
+    if let Some(c) = campaign {
+        crate::campaigns::lock(tx, space, c, &["draft", "failed"]).await?;
+    }
+    let mut loc = repo::lock_locale(&mut **tx, space, item, locale)
+        .await?
+        .ok_or_else(|| AppError::NotFound(format!("content has no `{locale}` translation")))?;
+    if let Some(c) = campaign {
+        (loc.draft_revision_id, loc.version, loc.workflow_state) =
+            epiccms_persistence::campaigns::head(&mut **tx, space, c, item, locale)
+                .await?
+                .ok_or_else(|| AppError::not_found("campaign item"))?;
+    }
+    Ok(loc)
 }
 
 pub(crate) async fn save_storyblok_revision(
@@ -727,7 +825,7 @@ pub(crate) async fn save_storyblok_revision(
     req: SaveRevisionRequest,
 ) -> AppResult<SaveRevisionResult> {
     access.require(Scope::ImportWrite)?;
-    save_revision_inner(app, actor, access, id, req, true).await
+    save_revision_inner(app, actor, access, id, req, true, None).await
 }
 
 async fn save_revision_inner(
@@ -737,6 +835,7 @@ async fn save_revision_inner(
     id: Uuid,
     req: SaveRevisionRequest,
     storyblok: bool,
+    campaign: Option<Uuid>,
 ) -> AppResult<SaveRevisionResult> {
     access.require(Scope::ContentWrite)?;
     if req.operations.iter().any(|o| o.is_destructive()) {
@@ -764,12 +863,13 @@ async fn save_revision_inner(
     }
     let locale = resolve_locale(access, req.locale.as_deref())?;
     let idem_key = req.idempotency_key.clone();
+    let identity = (id, campaign, &req);
     if let Some(prev) = idempotency::lookup::<SaveRevisionResult>(
         app,
         access.id(),
         actor,
         idem_key.as_deref(),
-        &req,
+        &identity,
     )
     .await?
     {
@@ -782,9 +882,7 @@ async fn save_revision_inner(
         return Err(AppError::conflict("archived contents cannot be edited"));
     }
     let mut tx = app.db.begin().await?;
-    let loc = repo::lock_locale(&mut *tx, access.id(), id, &locale)
-        .await?
-        .ok_or_else(|| AppError::NotFound(format!("content has no `{locale}` translation")))?;
+    let loc = locked_head(&mut tx, access.id(), id, &locale, campaign).await?;
     check_expected(req.expected_version, &loc)?;
     let current_rev = repo::find_revision(&mut *tx, access.id(), loc.draft_revision_id)
         .await?
@@ -841,7 +939,7 @@ async fn save_revision_inner(
         return Ok(result);
     }
     if changed {
-        let written = write_revision(
+        let written = write_head(
             &mut tx,
             app,
             actor,
@@ -851,6 +949,7 @@ async fn save_revision_inner(
             &next,
             req.message.as_deref(),
             true,
+            campaign,
         )
         .await?;
         result.version = written.revision_number;
@@ -870,7 +969,15 @@ async fn save_revision_inner(
         .await?;
     }
     tx.commit().await?;
-    idempotency::store(app, access.id(), actor, idem_key.as_deref(), &req, &result).await?;
+    idempotency::store(
+        app,
+        access.id(),
+        actor,
+        idem_key.as_deref(),
+        &identity,
+        &result,
+    )
+    .await?;
     Ok(result)
 }
 

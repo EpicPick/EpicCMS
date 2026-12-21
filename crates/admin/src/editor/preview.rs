@@ -74,7 +74,7 @@ pub fn PreviewStage(
             let req = CreatePreviewSessionRequest {
                 content_id: model.content_id,
                 locale: Some(model.locale.get_untracked()),
-                campaign_id: None,
+                campaign_id: model.campaign,
             };
             let result =
                 api::post::<_, PreviewSessionDto>(&format!("spaces/{slug}/preview-sessions"), &req)

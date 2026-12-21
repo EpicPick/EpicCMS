@@ -1207,6 +1207,8 @@ async fn create_content(
 #[derive(Deserialize, Default)]
 struct LocaleQuery {
     locale: Option<String>,
+    #[serde(rename = "campaignId")]
+    campaign: Option<Uuid>,
 }
 
 fn etag(version: i32) -> HeaderValue {
@@ -1220,7 +1222,7 @@ async fn get_content(
     Query(q): Query<LocaleQuery>,
 ) -> R<Response> {
     let access = s.app.access(&auth.actor, &space).await?;
-    let dto = contents::get(&s.app, &access, id, q.locale.as_deref()).await?;
+    let dto = contents::get_head(&s.app, &access, id, q.locale.as_deref(), q.campaign).await?;
     let mut res = Json(&dto).into_response();
     res.headers_mut().insert(header::ETAG, etag(dto.version));
     res.headers_mut()
@@ -1271,6 +1273,7 @@ async fn save_revision(
     auth: Auth,
     headers: HeaderMap,
     Path((space, id)): Path<(String, Uuid)>,
+    Query(q): Query<LocaleQuery>,
     Json(mut req): Json<SaveRevisionRequest>,
 ) -> R<Response> {
     let access = s.app.access(&auth.actor, &space).await?;
@@ -1284,7 +1287,7 @@ async fn save_revision(
             .and_then(|v| v.to_str().ok())
             .map(str::to_string);
     }
-    let res = contents::save_revision(&s.app, &auth.actor, &access, id, req)
+    let res = contents::save_head(&s.app, &auth.actor, &access, id, req, q.campaign)
         .await
         .map_err(|e| precondition(e, im.is_some()))?;
     let status = if res.revision_id.is_some() {
@@ -1615,11 +1618,12 @@ async fn transition(
     State(s): State<ApiState>,
     auth: Auth,
     Path((space, id)): Path<(String, Uuid)>,
+    Query(q): Query<LocaleQuery>,
     Json(req): Json<TransitionRequest>,
 ) -> R<Json<ContentDto>> {
     let access = s.app.access(&auth.actor, &space).await?;
     Ok(Json(
-        appl::editorial::transition(&s.app, &auth.actor, &access, id, req).await?,
+        appl::editorial::transition(&s.app, &auth.actor, &access, id, req, q.campaign).await?,
     ))
 }
 

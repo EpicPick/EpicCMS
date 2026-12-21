@@ -77,6 +77,8 @@ pub struct PreviewLink {
 
 #[derive(Clone, Copy)]
 pub struct Model {
+    pub campaign: Option<Uuid>,
+    pub campaigns: RwSignal<Vec<CampaignDto>>,
     pub live_blocks: RwSignal<Option<SiteBlocks>>,
     pub space: StoredValue<SpaceDto>,
     pub content_id: Uuid,
@@ -118,11 +120,13 @@ pub struct Model {
 }
 
 impl Model {
-    pub fn new(space: SpaceDto, content_id: Uuid, locale: String) -> Self {
+    pub fn new(space: SpaceDto, content_id: Uuid, locale: String, campaign: Option<Uuid>) -> Self {
         Self {
             live_blocks: RwSignal::new(None),
             space: StoredValue::new(space),
             content_id,
+            campaign,
+            campaigns: RwSignal::new(vec![]),
             locale: RwSignal::new(locale),
             meta: RwSignal::new(None),
             workflow: RwSignal::new(Workflow::default()),
@@ -153,6 +157,12 @@ impl Model {
             confirm_delete: RwSignal::new(None),
             save_target: RwSignal::new(None),
         }
+    }
+
+    pub fn campaign_query(self, sep: char) -> String {
+        self.campaign
+            .map(|c| format!("{sep}campaignId={c}"))
+            .unwrap_or_default()
     }
 
     pub fn slug(&self) -> String {
@@ -218,11 +228,29 @@ impl Model {
             .await
             .unwrap_or_default();
         // Set before the content: a missing translation can still be proposed.
-        self.assistant.set(assistant);
+        self.assistant.set(if self.campaign.is_some() {
+            Default::default()
+        } else {
+            assistant
+        });
+        if let Ok(data) = api::get::<CampaignsDto>(&format!("spaces/{slug}/campaigns")).await {
+            self.campaigns.set(
+                data.campaigns
+                    .into_iter()
+                    .filter(|c| {
+                        matches!(c.status.as_str(), "draft" | "failed")
+                            && c.items
+                                .iter()
+                                .any(|i| i.content_id == self.content_id && i.locale == locale)
+                    })
+                    .collect(),
+            );
+        }
         let content: ContentDto = api::get(&format!(
-            "spaces/{slug}/contents/{}?locale={}",
+            "spaces/{slug}/contents/{}?locale={}{}",
             self.content_id,
-            api::enc(&locale)
+            api::enc(&locale),
+            self.campaign_query('&')
         ))
         .await?;
         let comps: Vec<ComponentDto> = api::get(&format!("spaces/{slug}/components")).await?;
@@ -953,7 +981,11 @@ impl Model {
                 ..Default::default()
             };
             match api::post::<_, SaveRevisionResult>(
-                &format!("spaces/{slug}/contents/{}/revisions", me.content_id),
+                &format!(
+                    "spaces/{slug}/contents/{}/revisions{}",
+                    me.content_id,
+                    me.campaign_query('?')
+                ),
                 &req,
             )
             .await

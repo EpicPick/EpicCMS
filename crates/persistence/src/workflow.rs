@@ -28,6 +28,10 @@ pub async fn replace_editorial(
         .bind(space).bind(steps).fetch_one(&mut **tx).await?;
     sqlx::query("UPDATE content_locales SET workflow_state='draft' WHERE space_id=$1 AND workflow_state<>'draft'")
         .bind(space).execute(&mut **tx).await?;
+    sqlx::query("UPDATE campaign_items SET workflow_state='draft' WHERE space_id=$1")
+        .bind(space)
+        .execute(&mut **tx)
+        .await?;
     Ok(version)
 }
 

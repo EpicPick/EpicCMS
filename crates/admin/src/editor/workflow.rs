@@ -26,7 +26,7 @@ pub fn ReviewBar(model: Model) -> impl IntoView {
                         view!{
                             <button class="btn btn-sm" disabled=move || busy.get() || model.status.get()!=SaveStatus::Saved on:click=move |_|{
                                 let req=req.clone();
-                                let path=format!("spaces/{}/contents/{}/transitions",model.slug(),model.content_id);
+                                let path=format!("spaces/{}/contents/{}/transitions{}",model.slug(),model.content_id,model.campaign_query('?'));
                                 busy.set(true);
                                 spawn_local(async move{
                                     let result=api::post::<_,ContentDto>(&path,&req).await;

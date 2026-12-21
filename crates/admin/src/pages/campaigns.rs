@@ -353,7 +353,7 @@ fn Detail(
                     {campaign.items.iter().cloned().map(|i| {
                         let (l1, l2) = (i.locale.clone(), i.locale.clone());
                         view! {
-                            <tr data-campaign-item=i.path.clone()><td><a href=format!("/s/{}/edit/{}?locale={}", slug.get_untracked(), i.content_id, i.locale)>{i.name.clone()}</a><br/><span class="xs muted mono">{i.path.clone()}</span></td>
+                            <tr data-campaign-item=i.path.clone()><td><a href=format!("/s/{}/edit/{}?locale={}{}", slug.get_untracked(), i.content_id, i.locale,if editable{format!("&campaignId={id}")}else{String::new()})>{i.name.clone()}</a><br/><span class="xs muted mono">{i.path.clone()}</span></td>
                                 <td>{i.locale.clone()}</td><td>{format!("rév. {}", i.revision)}{i.preserved.then_some(" · modification manuelle conservée")}{(i.current_revision != i.revision).then(|| view! { <span class="xs muted">{format!(" · brouillon rév. {}", i.current_revision)}</span> })}</td>
                                 <td class="row" style="justify-content:flex-end"><button class="btn btn-sm" on:click=move |_| show(i.content_id, l1.clone())>"Voir"</button>
                                     {editable.then(|| view! { <button class="btn btn-sm btn-ghost btn-icon" aria-label=format!("Retirer {}", i.name) on:click=move |_| remove(i.content_id, l2.clone())><Icon name="close" class="nav-icon"/></button> })}</td></tr>

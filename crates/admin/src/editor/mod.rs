@@ -63,7 +63,10 @@ fn ContentEditor(space_slug: String, id: String) -> impl IntoView {
     let locale = query
         .with_untracked(|q| q.get("locale"))
         .unwrap_or_else(|| space.default_locale.clone());
-    let model = Model::new(space.clone(), id, locale);
+    let campaign = query
+        .with_untracked(|q| q.get("campaignId"))
+        .and_then(|v| Uuid::parse_str(&v).ok());
+    let model = Model::new(space.clone(), id, locale, campaign);
     let load_error = RwSignal::new(None::<api::ApiError>);
     let loaded = RwSignal::new(false);
     let reload = move || {
@@ -266,22 +269,34 @@ fn ContentEditor(space_slug: String, id: String) -> impl IntoView {
                 <crate::templates::SaveTemplate model=model/>
                 <checks::ChecksButton model=model/>
                 <discussion::DiscussionButton model=model/>
-                <review::ReviewButton model=model/>
+                {campaign.is_none().then(||view!{<review::ReviewButton model=model/>})}
+                {move || (!model.campaigns.with(Vec::is_empty) || campaign.is_some()).then(||view!{
+                    <select class="input" style="width:auto;max-width:12rem" aria-label="Version de travail"
+                        disabled=move || !loaded.get() || model.status.get()!=SaveStatus::Saved
+                        on:change=move |ev|{
+                            let selected=event_target_value(&ev);
+                            let suffix=if selected.is_empty(){String::new()}else{format!("&campaignId={selected}")};
+                            let _=window().location().set_href(&format!("/s/{}/edit/{id}?locale={}{}",model.slug(),model.locale.get_untracked(),suffix));
+                        }>
+                        <option value="" selected=campaign.is_none()>"En ligne"</option>
+                        {model.campaigns.get().into_iter().map(|c|view!{<option value=c.id.to_string() selected=campaign.eq(&Some(c.id))>{c.name}</option>}).collect::<Vec<_>>()}
+                    </select>
+                })}
                 <div class="segmented" role="group" aria-label="Locale">
                     {model.space.with_value(|s| s.locales.clone()).into_iter().map(|l| { let l2 = l.clone(); let l3 = l.clone(); let sw = switch_locale.clone(); view! {
-                        <button aria-pressed=move || (model.locale.get() == l2).to_string() on:click=move |_| sw(l3.clone())>{l.clone()}</button>
+                        <button disabled=campaign.is_some() aria-pressed=move || (model.locale.get() == l2).to_string() on:click=move |_| sw(l3.clone())>{l.clone()}</button>
                     }}).collect::<Vec<_>>()}
                 </div>
                 <div class="segmented" role="tablist" aria-label="Mode">
-                    {[("visual", "Visuel"), ("form", "Formulaire"), ("history", "Historique")].into_iter().map(|(k, l)| view! {
+                    {[("visual", "Visuel"), ("form", "Formulaire"), ("history", "Historique")].into_iter().filter(|(k,_)|campaign.is_none() || *k!="history").map(|(k, l)| view! {
                         <button role="tab" aria-selected=move || (mode.get() == k).to_string() aria-pressed=move || (mode.get() == k).to_string() on:click=move |_| mode.set(k.to_string()) data-mode=k>{l}</button>
                     }).collect::<Vec<_>>()}
                 </div>
                 {move || (!inspector_open.get() && mode.get() == "visual").then(|| view! { <button class="btn btn-sm" on:click=move |_| inspector_open.set(true)><Icon name="panel" class="nav-icon"/>"Inspecteur"</button> })}
-                {move || model.meta.with(|m| m.as_ref().is_some_and(|m| m.published_version.is_some())).then(|| view! {
+                {move || model.meta.with(|m| campaign.is_none() && m.as_ref().is_some_and(|m| m.published_version.is_some())).then(|| view! {
                     <button class="btn btn-sm btn-ghost" disabled=!can_publish on:click=unpublish>"Dépublier"</button>
                 })}
-                {if can_publish { view! {
+                {if campaign.is_some(){view!{<a class="btn btn-sm" href=format!("/s/{}/campaigns",model.slug())>"Campagnes"</a>}.into_any()}else if can_publish { view! {
                     <schedule::Schedule model=model/>
                     <button class="btn btn-success" data-testid="publish" on:click=publish
                         disabled=move || !model.validated() || model.status.get() != SaveStatus::Saved || model.meta.with(|m| m.as_ref().is_some_and(|m| m.published_version == Some(model.version.get())))>

@@ -53,10 +53,18 @@ test('Campagne : préparer, voir, programmer, mettre en ligne et revenir', async
   await expect(page.getByTestId('preview-frame').contentFrame().locator('.hero h1')).toHaveText('Accueil habituel');
 
   // the real site, as it will be
+  await page.reload();
+  await page.getByLabel('Version de travail').selectOption({ label: `Soldes ${ts}` });
+  await expect(page.getByTestId('publish')).toHaveCount(0);
+  await page.locator('[data-testid=block-item]').first().click();
+  await page.locator('[data-field=title] input').fill('Soldes en parallèle');
+  await waitSaved(page);
+  await page.getByLabel('Version de travail').selectOption('');
+  await expect(page.getByTestId('preview-frame').contentFrame().locator('.hero h1')).toHaveText('Accueil habituel');
   await page.goto('/s/atelier/campaigns');
   await page.getByTestId('campaigns').getByRole('button', { name: `Soldes ${ts}` }).click();
   await page.locator(`[data-campaign-item="${home}"]`).getByRole('button', { name: 'Voir' }).click();
-  await expect(page.frameLocator('epic-site-frame iframe').locator('.hero h1')).toHaveText('Accueil des soldes', { timeout: 20_000 });
+  await expect(page.frameLocator('epic-site-frame iframe').locator('.hero h1')).toHaveText('Soldes en parallèle', { timeout: 20_000 });
   await shot(page, '49-campagne-apercu');
   await page.keyboard.press('Escape');
   await expect(page.getByTestId('campaign-preview')).toHaveCount(0);
@@ -65,7 +73,7 @@ test('Campagne : préparer, voir, programmer, mettre en ligne et revenir', async
   // its start is already past: the worker puts it online at once
   await page.getByTestId('schedule-campaign').click();
   await expect(page.locator('.toast').last()).toContainText('Campagne programmée');
-  await expect.poll(online, { timeout: 20_000 }).toBe('Accueil des soldes');
+  await expect.poll(online, { timeout: 20_000 }).toBe('Soldes en parallèle');
   await page.reload();
   await page.getByTestId('campaigns').getByRole('button', { name: `Soldes ${ts}` }).click();
   await expect(page.getByTestId('campaign')).toContainText('En ligne');

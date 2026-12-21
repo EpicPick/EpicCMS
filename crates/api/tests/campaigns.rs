@@ -70,6 +70,45 @@ fn at(hours: i64) -> String {
         .unwrap()
 }
 
+#[sqlx::test(migrator = "epiccms_persistence::MIGRATOR")]
+async fn independent_heads(pool: sqlx::PgPool) {
+    let env = start(pool).await;
+    env.space("alpha", None).await;
+    let p = env.page("alpha", "Page", "/page").await;
+    let id = p["id"].as_str().unwrap();
+    env.publish("alpha", id, 2).await;
+    let c = env
+        .admin
+        .ok(Method::POST, C, json!({"name":"Branch"}))
+        .await;
+    let cid = c["id"].as_str().unwrap();
+    env.admin
+        .ok(
+            Method::PUT,
+            &format!("{C}/{cid}/items"),
+            json!({"contentId":id}),
+        )
+        .await;
+    let url = format!("{P}/{id}?campaignId={cid}");
+    let mut doc = env.admin.json(&url).await["document"].clone();
+    doc["fields"]["body"][0]["fields"]["title"] = json!("Branch");
+    let req = json!({"document":doc,"expectedVersion":2});
+    let save = format!("{P}/{id}/revisions?campaignId={cid}");
+    assert_eq!(
+        env.admin.ok(Method::POST, &save, req.clone()).await["version"],
+        3
+    );
+    assert_eq!(
+        env.admin.post(&save, req).await.status(),
+        StatusCode::CONFLICT
+    );
+    let ordinary = env.admin.json(&format!("{P}/{id}")).await;
+    assert_eq!(ordinary["version"], 2);
+    assert_eq!(ordinary["publishedVersion"], 2);
+    assert_eq!(set_title(&env, id, "Normal").await, 4);
+    assert_eq!(env.admin.json(&url).await["document"], doc);
+}
+
 async fn set_title(env: &Env, id: &str, title: &str) -> i64 {
     let page = env.admin.json(&format!("{P}/{id}")).await;
     let hero = page["document"]["fields"]["body"][0]["id"].clone();

@@ -24,6 +24,7 @@ pub struct ItemRow {
     pub revision: i32,
     pub previous_revision: Option<i32>,
     pub preserved: bool,
+    pub workflow_state: String,
     pub name: String,
     pub content_type: String,
     pub path: String,
@@ -96,7 +97,7 @@ pub async fn items<'e>(
 ) -> Result<Vec<ItemRow>, sqlx::Error> {
     sqlx::query_as(
         "SELECT ci.campaign_id, ci.item_id, ci.locale, ci.revision, ci.previous_revision,
-                ci.preserved, i.name, d.key AS content_type, cl.path, cl.version
+                ci.preserved, ci.workflow_state, i.name, d.key AS content_type, cl.path, cl.version
          FROM campaign_items ci
          JOIN content_items i ON i.id = ci.item_id AND i.space_id = ci.space_id
          JOIN component_definitions d ON d.id = i.content_type_id
@@ -121,7 +122,7 @@ pub async fn put_item<'e>(
     sqlx::query(
         "INSERT INTO campaign_items (campaign_id, space_id, item_id, locale, revision)
          VALUES ($2, $1, $3, $4, $5)
-         ON CONFLICT (campaign_id, item_id, locale) DO UPDATE SET revision = $5",
+          ON CONFLICT (campaign_id, item_id, locale) DO UPDATE SET revision = $5,workflow_state='ready'",
     )
     .bind(space)
     .bind(campaign)
@@ -151,6 +152,43 @@ pub async fn remove_item<'e>(
     .execute(db)
     .await
     .map(|r| r.rows_affected() > 0)
+}
+
+pub async fn head<'e>(
+    db: impl PgExecutor<'e>,
+    space: Uuid,
+    campaign: Uuid,
+    item: Uuid,
+    locale: &str,
+) -> Result<Option<(Uuid, i32, String)>, sqlx::Error> {
+    sqlx::query_as("SELECT r.id,ci.revision,ci.workflow_state FROM campaign_items ci
+        JOIN content_revisions r ON r.space_id=ci.space_id AND r.item_id=ci.item_id AND r.locale=ci.locale AND r.revision_number=ci.revision
+        WHERE ci.space_id=$1 AND ci.campaign_id=$2 AND ci.item_id=$3 AND ci.locale=$4")
+        .bind(space).bind(campaign).bind(item).bind(locale).fetch_optional(db).await
+}
+
+pub async fn move_head<'e>(
+    db: impl PgExecutor<'e>,
+    space: Uuid,
+    campaign: Uuid,
+    item: Uuid,
+    locale: &str,
+    number: i32,
+    state: &str,
+) -> Result<(), sqlx::Error> {
+    sqlx::query(
+        "UPDATE campaign_items SET revision=$5,workflow_state=$6
+        WHERE space_id=$1 AND campaign_id=$2 AND item_id=$3 AND locale=$4",
+    )
+    .bind(space)
+    .bind(campaign)
+    .bind(item)
+    .bind(locale)
+    .bind(number)
+    .bind(state)
+    .execute(db)
+    .await?;
+    Ok(())
 }
 
 pub async fn set_previous<'e>(

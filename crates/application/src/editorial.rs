@@ -109,14 +109,13 @@ pub async fn transition(
     access: &SpaceAccess,
     id: Uuid,
     req: TransitionRequest,
+    campaign: Option<Uuid>,
 ) -> AppResult<ContentDto> {
     access.require(Scope::ContentWrite)?;
     let role = member(actor, access)?;
     let locale = contents::resolve_locale(access, Some(&req.locale))?;
     let mut tx = app.db.begin().await?;
-    let loc = repo::lock_locale(&mut *tx, access.id(), id, &locale)
-        .await?
-        .ok_or_else(|| AppError::not_found("translation"))?;
+    let loc = contents::locked_head(&mut tx, access.id(), id, &locale, campaign).await?;
     let flow = load(&mut *tx, access.id(), false).await?;
     if loc.archived
         || flow.steps.is_empty()
@@ -144,7 +143,20 @@ pub async fn transition(
             .ok_or_else(|| AppError::not_found("revision"))?;
         contents::validate_publication(app, &mut tx, access.id(), &locale, rev.content).await?;
     }
-    repo::set_workflow_state(&mut *tx, access.id(), id, &locale, &req.to).await?;
+    if let Some(c) = campaign {
+        epiccms_persistence::campaigns::move_head(
+            &mut *tx,
+            access.id(),
+            c,
+            id,
+            &locale,
+            loc.version,
+            &req.to,
+        )
+        .await?;
+    } else {
+        repo::set_workflow_state(&mut *tx, access.id(), id, &locale, &req.to).await?;
+    }
     crate::discussion::record(
         &mut tx,
         actor,
@@ -157,5 +169,5 @@ pub async fn transition(
     .await?;
     audit::record(&mut *tx,actor,Some(access.id()),"workflow.transitioned",Some(("content",id)),json!({"locale":locale,"revision":loc.version,"from":req.from,"to":req.to,"workflowVersion":flow.version})).await?;
     tx.commit().await?;
-    contents::get(app, access, id, Some(&locale)).await
+    contents::get_head(app, access, id, Some(&locale), campaign).await
 }
