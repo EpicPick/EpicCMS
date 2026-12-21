@@ -180,6 +180,8 @@ fn ty(out: &mut String, kind: &FieldKind, names: &BTreeMap<String, String>, dept
         | FieldKind::Color {} => out.push_str("string"),
         FieldKind::Integer { .. } | FieldKind::Decimal { .. } => out.push_str("number"),
         FieldKind::Boolean {} => out.push_str("boolean"),
+        // only the page editing it knows its shape
+        FieldKind::Custom { .. } => out.push_str("unknown"),
         FieldKind::Richtext { .. } => out.push_str("EpicRichtext"),
         FieldKind::Select { options } => out.push_str(&literals(options)),
         FieldKind::Multiselect { options, .. } => {

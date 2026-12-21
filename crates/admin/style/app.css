@@ -356,6 +356,7 @@ epic-template-preview.template-thumb { pointer-events:none; height:56px; overflo
 .insp-section { padding: var(--ec-sp-4); border-bottom: 1px solid var(--ec-border); }
 .insp-section:last-child { border-bottom: none; }
 .insp-title { display: flex; align-items: center; gap: var(--ec-sp-2); margin-bottom: var(--ec-sp-3); }
+.custom-field { display: block; width: 100%; border: 1px solid var(--ec-border); border-radius: var(--ec-radius-sm); background: #fff; }
 .focus-pick { position: relative; line-height: 0; cursor: crosshair; touch-action: none; overflow: hidden; border-radius: var(--ec-radius-sm); background: var(--ec-surface-sunken); }
 .focus-pick img { width: 100%; height: auto; user-select: none; }
 .focus-pick.readonly { cursor: default; }

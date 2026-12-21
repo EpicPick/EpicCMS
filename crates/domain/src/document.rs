@@ -708,6 +708,16 @@ fn validate_value(def: &FieldDef, v: &Value, path: &str, depth: usize, ctx: &mut
             None => ctx.issue(path, "invalid_type", "expected an object"),
             Some(o) => validate_fields(fields, o, path, depth + 1, ctx),
         },
+        FieldKind::Custom { .. } => {
+            if v.to_string().len() > limits::MAX_CUSTOM_BYTES {
+                ctx.issue(
+                    path,
+                    "too_large",
+                    format!("value is limited to {} bytes", limits::MAX_CUSTOM_BYTES),
+                );
+            }
+            custom_refs(v, path, ctx);
+        }
         FieldKind::Blocks {
             allow,
             min_items,
@@ -722,6 +732,38 @@ fn validate_value(def: &FieldDef, v: &Value, path: &str, depth: usize, ctx: &mut
                 validate_block(item, &format!("{path}/{i}"), allow, depth + 1, ctx);
             }
         }
+    }
+}
+
+/// Media and contents named inside a custom value (`assetId`, `contentId`) are references
+/// like any other: checked in the space, resolved for the site, protected from deletion.
+fn custom_refs(v: &Value, path: &str, ctx: &mut Ctx) {
+    match v {
+        Value::Object(o) => {
+            if let Some(asset_id) = parse_uuid(o.get("assetId")) {
+                ctx.refs.assets.push(AssetRef {
+                    path: path.to_string(),
+                    asset_id,
+                    accept: vec![],
+                });
+            }
+            if let Some(content_id) = parse_uuid(o.get("contentId")) {
+                ctx.refs.contents.push(ContentRef {
+                    path: path.to_string(),
+                    content_id,
+                    allowed_types: vec![],
+                });
+            }
+            for (k, x) in o {
+                custom_refs(x, &format!("{path}/{k}"), ctx);
+            }
+        }
+        Value::Array(a) => {
+            for (i, x) in a.iter().enumerate() {
+                custom_refs(x, &format!("{path}/{i}"), ctx);
+            }
+        }
+        _ => {}
     }
 }
 
@@ -858,6 +900,27 @@ pub fn default_fields(schema: &ComponentSchema) -> Map<String, Value> {
 pub(crate) mod tests {
     use super::*;
     use serde_json::json;
+
+    #[test]
+    fn custom_values_are_bounded_and_their_references_known() {
+        let def: FieldDef =
+            serde_json::from_value(json!({"key":"map","type":"custom","url":"/f.html"})).unwrap();
+        let mut ctx = Ctx {
+            lookup: None,
+            issues: vec![],
+            refs: References::default(),
+            block_ids: HashSet::new(),
+        };
+        let id = Uuid::now_v7();
+        let value = json!({"pins":[{"assetId":id},{"assetId":"not-an-id","contentId":id}]});
+        validate_value(&def, &value, "/map", 0, &mut ctx);
+        assert!(ctx.issues.is_empty());
+        assert_eq!(ctx.refs.assets[0].path, "/map/pins/0");
+        assert_eq!((ctx.refs.assets.len(), ctx.refs.contents.len()), (1, 1));
+        let big = json!("x".repeat(limits::MAX_CUSTOM_BYTES));
+        validate_value(&def, &big, "/map", 0, &mut ctx);
+        assert_eq!(ctx.issues[0].code, "too_large");
+    }
 
     #[test]
     fn image_framing_is_bounded() {

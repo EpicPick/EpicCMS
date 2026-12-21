@@ -1,5 +1,5 @@
 import { test, expect, type Page } from '@playwright/test';
-import { login, shot, waitSaved } from './helpers';
+import { SITE, login, shot, waitSaved } from './helpers';
 
 const ts = Date.now().toString(36);
 
@@ -29,7 +29,7 @@ test('Formulaire : un visiteur écrit, l’équipe lit la réponse', async ({ pa
   await p.publish(2);
 
   const visitor = await browser.newPage();
-  await visitor.goto(`http://localhost:4000${path}`);
+  await visitor.goto(`${SITE}${path}`);
   await visitor.getByLabel('Votre nom').fill('Zoé Martin');
   await visitor.getByLabel('E-mail').fill('zoe@exemple.fr');
   await visitor.getByLabel('Sujet').selectOption('Devis');

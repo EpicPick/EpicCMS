@@ -16,7 +16,8 @@ CMS headless visuel, auto-hébergé et « AI-native », écrit en Rust.
 - **[Collaboration éditoriale](docs/api/workflow.md)** : attribution, commentaires, corrections, notifications et décisions par langue et révision.
 - **[Sécurité optionnelle](docs/runbooks/federation.md)** : connexion OIDC, OAuth 2.1 pour MCP et politiques PostgreSQL RLS.
 - **[Import Storyblok](docs/api/storyblok.md)** : Management API ou JSON/ZIP, correspondances, synchronisation des brouillons avec protection des modifications locales et [adaptateur de rendu](examples/storyblok-migration/adapter.mjs).
-- **[Images WebP et AVIF](docs/api/images.md)** : conversion automatique des JPEG et PNG statiques, avec conservation du fichier original.
+- **[Images](docs/api/images.md)** : cadrage par point d’intérêt et format, conversion WebP et AVIF des JPEG et PNG statiques, avec conservation du fichier original.
+- **[Champs personnalisés](docs/api/custom-fields.md)** : une page de votre site édite la valeur dans l’inspecteur.
 - **Révisions immuables**, publication immédiate ou [programmée](docs/api/publication.md) d'une révision exacte, restauration, multilingue avec
   repli explicite, SEO, redirections, sitemap.
 - **Serveur MCP natif** (Streamable HTTP) adossé aux mêmes services que l'API REST : 26 outils,

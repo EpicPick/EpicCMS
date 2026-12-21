@@ -5,6 +5,10 @@ import { resolve } from 'node:path';
 export const creds = JSON.parse(readFileSync(process.env.EPICCMS_TEST_CREDENTIALS ?? resolve(__dirname, '../../var/demo-credentials.json'), 'utf8'));
 export const SHOTS = process.env.EPICCMS_TEST_SHOTS ?? resolve(__dirname, '../../docs/recette/captures');
 
+/** Addresses of the CMS and of its demo site (another stack: set both variables). */
+export const CMS = process.env.EPICCMS_TEST_URL ?? 'http://localhost:8080';
+export const SITE = process.env.EPICCMS_TEST_SITE ?? 'http://localhost:4000';
+
 export async function login(page: Page, who: 'admin' | 'editor' | 'publisher' = 'admin') {
   await page.goto('/login');
   await page.fill('#email', creds.users[who].email);
@@ -19,7 +23,7 @@ export async function shot(page: Page, name: string) {
 }
 
 export async function delivery(request: APIRequestContext, path: string, token = creds.tokens.atelierDelivery) {
-  return request.get(`http://localhost:8080/delivery/v1${path}`, { headers: { Authorization: `Bearer ${token}` } });
+  return request.get(`${CMS}/delivery/v1${path}`, { headers: { Authorization: `Bearer ${token}` } });
 }
 
 export async function waitSaved(page: Page) {

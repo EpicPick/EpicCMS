@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { login, creds } from './helpers';
+import { SITE, login, creds } from './helpers';
 
 test('messages forgés rejetés des deux côtés du protocole', async ({ page }) => {
   await login(page);
@@ -11,7 +11,7 @@ test('messages forgés rejetés des deux côtés du protocole', async ({ page })
   await expect.poll(async () => Number(await page.getByTestId('stage').getAttribute('data-rejected-messages'))).toBeGreaterThan(before);
   await expect(page.locator('[data-testid=block-item].selected')).toHaveCount(0);
   // forged inside the site: origin is the site, not the CMS -> rejected by the bridge
-  const frame = page.frames().find((f) => f.url().includes(':4000'))!;
+  const frame = page.frames().find((f) => f.url().startsWith(SITE))!;
   const rejected = await frame.evaluate(async () => {
     const bridge = (window as any).__epicBridge;
     window.postMessage({ protocol: 'epiccms.preview', version: 1, sessionId: bridge.sessionId, type: 'select_block', payload: { blockId: 'x' } }, '*');
@@ -26,7 +26,7 @@ test('en-têtes de sécurité de l’administration', async ({ request }) => {
   const csp = r.headers()['content-security-policy'];
   expect(csp).toContain("frame-ancestors 'none'");
   expect(csp?.split(';').find(d => d.trim().startsWith('frame-src '))?.trim().split(/\s+/))
-    .toContain('http://localhost:4000');
+    .toContain(SITE);
   expect(csp).not.toContain("script-src 'self' 'unsafe-inline'");
   expect(r.headers()['x-frame-options']).toBe('DENY');
 });

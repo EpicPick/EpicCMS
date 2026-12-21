@@ -43,6 +43,7 @@ fn type_short(t: &str) -> &'static str {
         "relations" => "RELS",
         "blocks" => "BLK",
         "object" => "OBJ",
+        "custom" => "EXT",
         _ => "?",
     }
 }
@@ -53,6 +54,7 @@ fn new_field(key: &str, ty: &str) -> FieldDef {
             serde_json::json!({"type": ty, "options": ["option-a", "option-b"]})
         }
         "object" => serde_json::json!({"type": ty, "fields": []}),
+        "custom" => serde_json::json!({"type": ty, "url": format!("/epic-fields/{key}.html")}),
         _ => serde_json::json!({"type": ty}),
     };
     let mut v = kind_json;
@@ -414,6 +416,22 @@ fn field_props(
             <div class="field"><label class="label">"Types de contenus cibles"</label><input class="input mono" placeholder="page, article" prop:value=to.join(", ")
                 on:input=move |ev| { let v: Vec<String> = event_target_value(&ev).split(',').map(|s| s.trim().to_string()).filter(|s| !s.is_empty()).collect(); upd(Box::new(move |x| match &mut x.kind { FieldKind::Relation { to } | FieldKind::Relations { to, .. } => *to = v.clone(), _ => {} })); }/></div>
         }.into_any(),
+        FieldKind::Custom { url, settings } => {
+            let invalid = RwSignal::new(false);
+            view! {
+                <div class="field"><label class="label" for="custom-url">"Page d’édition"</label><input id="custom-url" class="input mono" prop:value=url
+                    on:input=move |ev| { let v = event_target_value(&ev).trim().to_string(); upd(Box::new(move |x| if let FieldKind::Custom { url, .. } = &mut x.kind { *url = v.clone(); })); }/>
+                    <span class="help">"Chemin sur votre site ou URL complète. Son origine doit figurer dans les origines d’aperçu de l’espace."</span></div>
+                <div class="field"><label class="label" for="custom-settings">"Réglages (JSON, facultatif)"</label><textarea id="custom-settings" class="textarea mono" placeholder="{\"max\": 5}" prop:value=settings.map(|s| s.to_string()).unwrap_or_default() aria-invalid=move || invalid.get().to_string()
+                    on:input=move |ev| {
+                        let text = event_target_value(&ev);
+                        let parsed = if text.trim().is_empty() { Ok(None) } else { serde_json::from_str::<Value>(&text).map(Some) };
+                        invalid.set(parsed.is_err());
+                        if let Ok(v) = parsed { upd(Box::new(move |x| if let FieldKind::Custom { settings, .. } = &mut x.kind { *settings = v.clone(); })); }
+                    }></textarea>
+                    {move || invalid.get().then(|| view! { <span class="error-text" role="alert">"JSON incomplet : la dernière version correcte est conservée."</span> })}</div>
+            }.into_any()
+        }
         _ => ().into_any(),
     };
     view! {

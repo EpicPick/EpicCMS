@@ -146,6 +146,8 @@ Epic est intégré à l’administration. Le [serveur MCP](docs/adr/ADR-001-Epic
 | [Rôles sur mesure](docs/api/editorial-tools.md) | Permissions par espace et affectation aux membres |
 | [Recherche globale](docs/api/editorial-tools.md) | Contenus, blocs, médias et composants accessibles par Ctrl/⌘ K |
 | [Édition responsive](docs/api/blocks.md) | Styles communs et variantes bureau, tablette et mobile |
+| [Cadrage des images](docs/api/images.md) | Point d’intérêt du média ou de l’emplacement et format, sans nouveau fichier ([ADR-015](docs/adr/ADR-015-image-framing.md)) |
+| [Champs personnalisés](docs/api/custom-fields.md) | Valeur JSON éditée par une page du site dans l’inspecteur ([ADR-016](docs/adr/ADR-016-custom-fields.md)) |
 
 ## P6 — Versions groupées
 

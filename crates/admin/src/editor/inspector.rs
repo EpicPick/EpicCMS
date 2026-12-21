@@ -222,6 +222,9 @@ pub fn field_editor(
                 </div>
             }.into_any()
         }
+        FieldKind::Custom { url, settings } => view! {
+            <super::custom::CustomField model value on_change url settings key=def.key.clone() label=label.clone() readonly/>
+        }.into_any(),
         FieldKind::Blocks { .. } => view! { <span class="help">"Géré dans la structure."</span> }.into_any(),
     };
     view! {

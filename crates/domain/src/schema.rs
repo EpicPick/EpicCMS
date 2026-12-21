@@ -173,6 +173,25 @@ pub enum FieldKind {
     Object {
         fields: Vec<FieldDef>,
     },
+    /// Any JSON value, edited by a page of the site shown in the inspector (ADR-016).
+    Custom {
+        /// Absolute http(s) URL, or a path on the origin of the space's preview URL.
+        url: String,
+        /// Free settings handed to that page.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        settings: Option<Value>,
+    },
+}
+
+/// Address of a custom field editor. Its origin must also be allowed by the space.
+pub fn valid_editor_url(url: &str) -> bool {
+    let clean = url.len() <= 500
+        && !url
+            .chars()
+            .any(|c| c.is_whitespace() || c.is_control() || matches!(c, '\\' | '@' | '#'));
+    let absolute = ["https://", "http://"].iter().any(|s| url.starts_with(s))
+        && crate::text::url_origin(url).is_some();
+    clean && (absolute || (url.starts_with('/') && !url.starts_with("//")))
 }
 
 impl FieldKind {
@@ -198,11 +217,12 @@ impl FieldKind {
             FieldKind::Relations { .. } => "relations",
             FieldKind::Blocks { .. } => "blocks",
             FieldKind::Object { .. } => "object",
+            FieldKind::Custom { .. } => "custom",
         }
     }
 
     /// All field type names supported by the MVP.
-    pub const TYPE_NAMES: [&'static str; 20] = [
+    pub const TYPE_NAMES: [&'static str; 21] = [
         "text",
         "textarea",
         "richtext",
@@ -223,6 +243,7 @@ impl FieldKind {
         "relations",
         "blocks",
         "object",
+        "custom",
     ];
 }
 
@@ -399,6 +420,25 @@ fn validate_fields(
             FieldKind::Object { fields } => {
                 validate_fields(fields, &format!("{path}/fields"), depth + 1, issues);
             }
+            FieldKind::Custom { url, settings } => {
+                if !valid_editor_url(url) {
+                    issues.push(ValidationIssue::new(
+                        format!("{path}/url"),
+                        "invalid_url",
+                        "url must be an http(s) URL or a path starting with /",
+                    ));
+                }
+                if settings
+                    .as_ref()
+                    .is_some_and(|s| s.to_string().len() > limits::MAX_CUSTOM_BYTES)
+                {
+                    issues.push(ValidationIssue::new(
+                        format!("{path}/settings"),
+                        "too_large",
+                        format!("settings are limited to {} bytes", limits::MAX_CUSTOM_BYTES),
+                    ));
+                }
+            }
             _ => {}
         }
         if let Some(default) = &f.default {
@@ -536,6 +576,30 @@ fn compare_fields(old: &[FieldDef], new: &[FieldDef], prefix: &str, out: &mut Ve
 mod tests {
     use super::*;
     use serde_json::json;
+
+    #[test]
+    fn custom_field_editors_are_pages() {
+        for ok in [
+            "/epic-fields/stars.html",
+            "https://site.fr/f?x=1",
+            "http://localhost:4000/f",
+        ] {
+            assert!(valid_editor_url(ok), "{ok}");
+        }
+        for bad in [
+            "",
+            "//evil.test/f",
+            "/\\evil.test",
+            "javascript:alert(1)",
+            "data:text/html,x",
+            "https://",
+            "https://user@evil.test/",
+            "stars.html",
+            "/a b",
+        ] {
+            assert!(!valid_editor_url(bad), "{bad}");
+        }
+    }
 
     pub(crate) fn hero_v1() -> ComponentSchema {
         serde_json::from_value(json!({

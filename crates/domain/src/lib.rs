@@ -41,4 +41,6 @@ pub mod limits {
     pub const MAX_DOCUMENT_BYTES: usize = 1024 * 1024;
     /// Maximum length of any text value, in characters.
     pub const MAX_TEXT_CHARS: usize = 100_000;
+    /// Maximum serialized size of a custom field value, in bytes.
+    pub const MAX_CUSTOM_BYTES: usize = 32 * 1024;
 }

@@ -45,11 +45,32 @@
 
 ## Reprendre ici
 
+### Cadrage des images et champs personnalisés — 21 décembre 2026
+
+Demandés par le client ; l’accueil Shopware publiable est **abandonné**. Commités, non poussés :
+demander avant. Migration `0024_asset_focus.sql`, prochaine libre : `0025`.
+
+- **Images** ([guide](docs/api/images.md), [ADR-015](docs/adr/ADR-015-image-framing.md)) :
+  `assets.focus`, `focus` et `ratio` dans la valeur du champ, classes `crop-*`, `fx-*`, `fy-*`
+  (`render-core.js`, `render.rs`, `blocks.css`). Admin : `crates/admin/src/framing.rs`.
+- **Champs personnalisés** ([guide](docs/api/custom-fields.md),
+  [ADR-016](docs/adr/ADR-016-custom-fields.md)) : type `custom`, protocole `epiccms.field` v1.
+  `crates/admin/src/editor/custom.rs`, `packages/preview-bridge/src/field.ts`, exemple
+  `examples/demo-site/epic-fields/`. « Champ personnalisé » a été compris comme les plugins de
+  champ de Storyblok (type `custom`) : à confirmer avec le client.
+- **Recette** : 167 tests Rust, Clippy (workspace et WASM), `cargo deny check`, références
+  JS/Rust. Playwright sur Chromium : 57 réussis, 5 conditionnels ignorés, dont `examples` et
+  `ssr` sur la démo et le reste sur une pile isolée (`bash var/fields-stack.sh`, ports 8081 et
+  4001, base `epiccms_fields` ; variables `EPICCMS_TEST_URL`, `EPICCMS_TEST_SITE`,
+  `EPICCMS_TEST_CREDENTIALS`). **Non vérifié** : boutiques Shopware et PrestaShop, Firefox,
+  Safari, tactile.
+- **Démo (8080)** : encore sur la version précédente. Reconstruire (`trunk build --release`),
+  puis relancer `var/campaign-server.ps1`, qui applique la migration.
+
 ### Rôles sur mesure, recherche globale et édition responsive — 21 décembre 2026
 
 Demande suivante du client, après le push des campagnes (`03d74a4` sur `origin/main`).
-Ne pas pousser ce nouveau chantier sans son accord. Migration `0023_custom_roles.sql` ;
-prochaine migration libre : `0024`. Aucun nouveau service ni appel IA.
+Poussé avec son accord jusqu’à `a4ff5cd`, CI verte. Migration `0023_custom_roles.sql`. Aucun nouveau service ni appel IA.
 
 - **Paramètres → Membres** : droits par espace, affectation par nom, suppression refusée
   si le rôle est attribué, révision du rôle vérifiée à la modification. Les droits sont
@@ -145,8 +166,7 @@ avec une version attendue pour le contrôle optimiste. L’historique est commun
 lancé seul, Playwright, puis Shopware et PrestaShop. Demander au client avant de pousser.
 
 **Écarté par le client** : optimisation continue par Epic (trop chère en tokens), panier et chiffre
-d’affaires dans les tests A/B. **Ensuite, si demandé** : point d’intérêt et recadrage des images,
-rôles sur mesure, champs personnalisés, accueil Shopware publiable depuis EpicCMS.
+d’affaires dans les tests A/B. Accueil Shopware publiable depuis EpicCMS : abandonné le 21 décembre.
 
 ### Dernier lot livré
 

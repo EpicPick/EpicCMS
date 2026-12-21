@@ -1,5 +1,5 @@
 import { test, expect, type Browser, type Page } from '@playwright/test';
-import { login, shot, waitSaved } from './helpers';
+import { SITE, login, shot, waitSaved } from './helpers';
 
 const ts = Date.now().toString(36);
 const path = `/ab-${ts}`;
@@ -11,7 +11,7 @@ async function visitor(browser: Browser, n: number, setup?: string) {
   await context.addInitScript(`Math.random = () => ${n / 100}; ${setup ?? ''}`);
   const page = await context.newPage();
   const visit = async () => {
-    await page.goto(`http://localhost:4000${path}`);
+    await page.goto(`${SITE}${path}`);
     await expect(page.locator('[data-epic-shown], .cta').first()).toBeVisible();
     return page.locator('.cta h2:visible').textContent();
   };
@@ -128,7 +128,7 @@ test('Test A/B : un formulaire de la page comme objectif', async ({ page, browse
   const started = await page.request.put(`${api}/experiments/${ab}`, { headers, data: { contentId: id, goal: 'form', action: 'start' } });
   expect(started.ok(), await started.text()).toBe(true);
   const v = await visitor(browser, 10);
-  await v.page.goto(`http://localhost:4000${slug}`);
+  await v.page.goto(`${SITE}${slug}`);
   await expect(v.page.locator('.callout:visible')).toHaveText('Réponse sous 48 h');
   await v.page.getByLabel('Nom').fill('Léa');
   await v.page.waitForTimeout(1600);

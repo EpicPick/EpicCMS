@@ -2,6 +2,7 @@
 //! history, autosave with conflict handling and publication of an exact revision.
 mod assistant;
 mod checks;
+mod custom;
 mod discussion;
 pub mod experiment;
 pub mod history;
