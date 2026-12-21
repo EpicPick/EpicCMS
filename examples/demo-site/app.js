@@ -85,7 +85,7 @@ async function previewMode() {
         renderHeader(document.querySelector('.site-header'), head);
         renderFooter(footer, foot);
         let sequence = 0;
-        navigate = async path => {
+        if (ctx.navigateSite) navigate = async path => {
           const request = ++sequence;
           const next = await get(path).catch(() => null);
           if (request !== sequence) return;

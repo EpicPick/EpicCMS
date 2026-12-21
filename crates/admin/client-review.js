@@ -15,7 +15,8 @@ const el = (tag, attrs = {}, ...children) => {
   return n;
 };
 
-async function call(path, body) {
+async function call(path, body, page) {
+  if (page) path += `?page=${encodeURIComponent(page)}`;
   const res = await fetch(`/api/v1/client-review${path}`, {
     method: 'POST', credentials: 'omit', cache: 'no-store',
     headers: { 'content-type': 'application/json', 'x-review-token': token }, body: JSON.stringify(body || {}),
@@ -29,10 +30,10 @@ function message(text) {
   document.body.replaceChildren(el('main', { class: 'solo' }, el('h1', {}, 'Relecture'), el('p', {}, text)));
 }
 
-async function start() {
+async function start(page) {
   if (!token.startsWith('ecms_lnk_')) return message('Ce lien est incomplet. Demandez-en un nouveau.');
   let data;
-  try { data = await call(''); } catch (e) { return message(e.message); }
+  try { data = await call('', {}, page); } catch (e) { return message(e.message); }
   const { review } = data;
   let block = null;
   let decision = review.decision;
@@ -66,14 +67,14 @@ async function start() {
     try { await run(); } catch (e) { error.textContent = e.message; } finally { button.disabled = false; }
   };
   const decide = (value) => (e) => guard(e.currentTarget, async () => {
-    decision = await call('/decision', { author: name.value, decision: value, revision: data.revision });
+    decision = await call('/decision', { author: name.value, decision: value, revision: data.revision }, review.id);
     showAnswer();
   });
   const send = el('button', { type: 'submit' }, 'Envoyer la remarque');
   const form = el('form', { onsubmit: (e) => {
     e.preventDefault();
     guard(send, async () => {
-      review.comments.push(await call('/comments', { author: name.value, message: text.value, blockId: block }));
+      review.comments.push(await call('/comments', { author: name.value, message: text.value, blockId: block }, review.id));
       text.value = '';
       showComments();
     });
@@ -83,6 +84,10 @@ async function start() {
   document.body.replaceChildren(
     el('main', { class: 'site' }, frame),
     el('aside', {}, el('header', {}, el('small', {}, data.spaceName), el('h1', {}, review.label), el('p', { class: 'muted' }, `${data.path} · version ${data.revision}`)),
+      data.pages.length ? el('select', { 'aria-label': 'Page à relire', onchange: e => {
+        e.target.disabled = true;
+        start(e.target.value);
+      } }, data.pages.map(p => el('option', { value: p.id, selected: p.id === review.id }, `${p.path} (${p.locale})`))) : null,
       el('div', { class: 'decision' }, el('button', { type: 'button', class: 'ok', onclick: decide('approved') }, 'Valider la page'), el('button', { type: 'button', onclick: decide('changes') }, 'Demander des modifications')),
       answer, error, form, list,
       el('p', { class: 'muted' }, 'Ce brouillon n’est pas public. Merci de ne pas partager ce lien.')));

@@ -70,6 +70,22 @@ test('Campagne : préparer, voir, programmer, mettre en ligne et revenir', async
   await expect(page.getByTestId('campaign-preview')).toHaveCount(0);
   expect(await online()).toBe('Accueil habituel');
 
+  await page.getByRole('button', { name: 'Relecture client' }).click();
+  await page.getByRole('button', { name: 'Créer un lien pour 14 jours' }).click();
+  const client = await page.context().newPage();
+  await client.goto(await page.getByLabel('Lien de relecture').inputValue());
+  await expect(client.getByLabel('Page à relire')).toContainText(home);
+  await expect(client.frameLocator('epic-site-frame iframe').locator('.hero h1')).toHaveText('Soldes en parallèle');
+  await client.getByLabel('Votre nom').fill('Camille');
+  await client.getByRole('button', { name: 'Valider la page' }).click();
+  await expect(client.getByRole('status')).toContainText('Page validée');
+  await page.getByRole('button', { name: 'Révoquer le lien' }).click();
+  await expect(page.getByRole('button', { name: 'Révoquer le lien' })).toHaveCount(0);
+  await client.reload();
+  await expect(client.locator('main')).toContainText('expiré');
+  await client.close();
+  await page.keyboard.press('Escape');
+
   // its start is already past: the worker puts it online at once
   await page.getByTestId('schedule-campaign').click();
   await expect(page.locator('.toast').last()).toContainText('Campagne programmée');

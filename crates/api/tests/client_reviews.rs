@@ -6,6 +6,97 @@ use serde_json::{Value, json};
 
 const C: &str = "/api/v1/spaces/alpha/contents";
 
+#[sqlx::test(migrator = "epiccms_persistence::MIGRATOR")]
+async fn group_review_is_scoped_and_revocable(pool: sqlx::PgPool) {
+    let env = start(pool).await;
+    env.space("alpha", Some("http://localhost:4000/")).await;
+    let base = "/api/v1/spaces/alpha/campaigns";
+    let c = env
+        .admin
+        .ok(Method::POST, base, json!({"name":"Group"}))
+        .await;
+    let url = format!("{base}/{}", c["id"].as_str().unwrap());
+    for path in ["/one", "/two"] {
+        let p = env.page("alpha", path, path).await;
+        env.admin
+            .ok(
+                Method::PUT,
+                &format!("{url}/items"),
+                json!({"contentId":p["id"]}),
+            )
+            .await;
+    }
+    let secret = env.page("alpha", "Outside", "/private").await;
+    let reviews = format!("{url}/reviews");
+    let link = env
+        .admin
+        .ok(Method::POST, &reviews, json!({"label":"Test","days":7}))
+        .await;
+    let token = link["url"].as_str().unwrap().split_once('#').unwrap().1;
+    let (status, first) = client(&env, token, "", json!({})).await;
+    assert_eq!(status, StatusCode::OK, "{first}");
+    assert_eq!(first["pages"].as_array().unwrap().len(), 2);
+    let second = first["pages"][1]["id"].as_str().unwrap();
+    let preview = first["session"]["token"].as_str().unwrap();
+    let hidden = format!(
+        "/preview/v1/alpha/contents/{}",
+        secret["id"].as_str().unwrap()
+    );
+    assert_eq!(
+        env.delivery(preview, &hidden).await.0,
+        StatusCode::NOT_FOUND
+    );
+    assert_eq!(
+        client(
+            &env,
+            token,
+            &format!("?page={}", secret["id"].as_str().unwrap()),
+            json!({})
+        )
+        .await
+        .0,
+        StatusCode::NOT_FOUND
+    );
+    assert_eq!(
+        client(
+            &env,
+            token,
+            &format!("/decision?page={second}"),
+            json!({"decision":"approved","author":"Test","revision":2})
+        )
+        .await
+        .0,
+        StatusCode::OK
+    );
+    assert!(client(&env, token, "", json!({})).await.1["review"]["decision"].is_null());
+    assert_eq!(
+        client(&env, token, &format!("?page={second}"), json!({}))
+            .await
+            .1["review"]["decision"]["decision"],
+        "approved"
+    );
+    assert!(!env.admin.json(&reviews).await.to_string().contains(token));
+    assert_eq!(
+        env.admin
+            .send(
+                Method::DELETE,
+                &format!("{reviews}/{}", link["id"].as_str().unwrap()),
+                json!({})
+            )
+            .await
+            .status(),
+        StatusCode::NO_CONTENT
+    );
+    assert_eq!(
+        client(&env, token, "", json!({})).await.0,
+        StatusCode::NOT_FOUND
+    );
+    assert_eq!(
+        env.delivery(preview, "/preview/v1/alpha/contents").await.0,
+        StatusCode::UNAUTHORIZED
+    );
+}
+
 async fn client(env: &Env, token: &str, path: &str, body: Value) -> (StatusCode, Value) {
     let r = Client::new()
         .post(format!("{}/api/v1/client-review{path}", env.base))

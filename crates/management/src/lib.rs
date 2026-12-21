@@ -109,6 +109,14 @@ pub fn router(state: ApiState) -> Router {
             post(confirm_campaign),
         )
         .route("/spaces/{space}/campaigns/{id}/stop", post(stop_campaign))
+        .route(
+            "/spaces/{space}/campaigns/{id}/reviews",
+            get(group_reviews).post(create_group_review),
+        )
+        .route(
+            "/spaces/{space}/campaigns/{id}/reviews/{group}",
+            delete(revoke_group_review),
+        )
         .route("/spaces/{space}/forms", get(list_forms))
         .route("/spaces/{space}/forms/submissions", get(list_submissions))
         .route(
@@ -1006,30 +1014,65 @@ fn review_token(headers: &axum::http::HeaderMap) -> &str {
         .and_then(|v| v.to_str().ok())
         .unwrap_or_default()
 }
+async fn group_reviews(
+    State(s): State<ApiState>,
+    auth: Auth,
+    Path((space, id)): Path<(String, Uuid)>,
+) -> R<Json<Vec<CampaignReview>>> {
+    let access = s.app.access(&auth.actor, &space).await?;
+    Ok(Json(appl::reviews::groups(&s.app, &access, id).await?))
+}
+async fn create_group_review(
+    State(s): State<ApiState>,
+    auth: Auth,
+    Path((space, id)): Path<(String, Uuid)>,
+    Json(req): Json<CreateReviewLinkRequest>,
+) -> R<Json<ReviewLinkDto>> {
+    let access = s.app.access(&auth.actor, &space).await?;
+    Ok(Json(
+        appl::reviews::create_group(&s.app, &auth.actor, &access, id, req).await?,
+    ))
+}
+async fn revoke_group_review(
+    State(s): State<ApiState>,
+    auth: Auth,
+    Path((space, id, group)): Path<(String, Uuid, Uuid)>,
+) -> R<StatusCode> {
+    let access = s.app.access(&auth.actor, &space).await?;
+    appl::reviews::revoke_group(&s.app, &auth.actor, &access, id, group).await?;
+    Ok(StatusCode::NO_CONTENT)
+}
+#[derive(Deserialize)]
+struct ReviewQuery {
+    page: Option<Uuid>,
+}
 async fn open_review(
+    Query(q): Query<ReviewQuery>,
     State(s): State<ApiState>,
     headers: axum::http::HeaderMap,
 ) -> R<Json<ClientReviewDto>> {
     Ok(Json(
-        appl::reviews::open(&s.app, review_token(&headers)).await?,
+        appl::reviews::open(&s.app, review_token(&headers), q.page).await?,
     ))
 }
 async fn client_comment(
+    Query(q): Query<ReviewQuery>,
     State(s): State<ApiState>,
     headers: axum::http::HeaderMap,
     Json(req): Json<ClientCommentRequest>,
 ) -> R<Json<ReviewCommentDto>> {
     Ok(Json(
-        appl::reviews::comment(&s.app, review_token(&headers), req).await?,
+        appl::reviews::comment(&s.app, review_token(&headers), req, q.page).await?,
     ))
 }
 async fn client_decision(
+    Query(q): Query<ReviewQuery>,
     State(s): State<ApiState>,
     headers: axum::http::HeaderMap,
     Json(req): Json<ClientDecisionRequest>,
 ) -> R<Json<ReviewDecision>> {
     Ok(Json(
-        appl::reviews::decide(&s.app, review_token(&headers), req).await?,
+        appl::reviews::decide(&s.app, review_token(&headers), req, q.page).await?,
     ))
 }
 #[derive(serde::Deserialize)]

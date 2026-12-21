@@ -5,6 +5,8 @@ use uuid::Uuid;
 
 #[derive(Debug, Clone, FromRow)]
 pub struct LinkRow {
+    pub campaign_id: Option<Uuid>,
+    pub group_id: Option<Uuid>,
     pub id: Uuid,
     pub space_id: Uuid,
     pub item_id: Uuid,
@@ -18,7 +20,7 @@ pub struct LinkRow {
     pub decided_at: Option<OffsetDateTime>,
 }
 
-const COLS: &str = "id, space_id, item_id, locale, label, created_at, expires_at, decision, decided_by, decided_revision, decided_at";
+const COLS: &str = "id, space_id, item_id, locale, label, created_at, expires_at, decision, decided_by, decided_revision, decided_at,campaign_id,group_id";
 
 pub async fn insert<'e>(
     db: impl PgExecutor<'e>,
@@ -27,8 +29,8 @@ pub async fn insert<'e>(
     created_by: Option<Uuid>,
 ) -> Result<(), sqlx::Error> {
     sqlx::query(
-        "INSERT INTO review_links (id, space_id, item_id, locale, label, token_hash, created_by, expires_at)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8)",
+        "INSERT INTO review_links (id, space_id, item_id, locale, label, token_hash, created_by, expires_at,campaign_id,group_id)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8,$9,$10)",
     )
     .bind(l.id)
     .bind(l.space_id)
@@ -38,6 +40,7 @@ pub async fn insert<'e>(
     .bind(token_hash)
     .bind(created_by)
     .bind(l.expires_at)
+    .bind(l.campaign_id).bind(l.group_id)
     .execute(db)
     .await
     .map(|_| ())
@@ -63,7 +66,7 @@ pub async fn list<'e>(
     locale: &str,
 ) -> Result<Vec<LinkRow>, sqlx::Error> {
     sqlx::query_as(crate::sql!(
-        "SELECT {COLS} FROM review_links WHERE space_id = $1 AND item_id = $2 AND locale = $3
+        "SELECT {COLS} FROM review_links WHERE space_id = $1 AND item_id = $2 AND locale = $3 AND group_id IS NULL
          ORDER BY created_at DESC LIMIT 50"
     ))
     .bind(space)
@@ -79,13 +82,47 @@ pub async fn delete<'e>(
     item: Uuid,
     id: Uuid,
 ) -> Result<bool, sqlx::Error> {
-    sqlx::query("DELETE FROM review_links WHERE space_id = $1 AND item_id = $2 AND id = $3")
+    sqlx::query("DELETE FROM review_links WHERE space_id = $1 AND item_id = $2 AND id = $3 AND group_id IS NULL")
         .bind(space)
         .bind(item)
         .bind(id)
         .execute(db)
         .await
         .map(|r| r.rows_affected() > 0)
+}
+
+pub async fn group<'e>(
+    db: impl PgExecutor<'e>,
+    space: Uuid,
+    campaign: Uuid,
+    group: Option<Uuid>,
+) -> Result<Vec<LinkRow>, sqlx::Error> {
+    sqlx::query_as(crate::sql!(
+        "SELECT {COLS} FROM review_links WHERE space_id=$1 AND campaign_id=$2
+        AND ($3::uuid IS NULL OR group_id=$3) ORDER BY group_id DESC,id"
+    ))
+    .bind(space)
+    .bind(campaign)
+    .bind(group)
+    .fetch_all(db)
+    .await
+}
+
+pub async fn revoke_group<'e>(
+    db: impl PgExecutor<'e>,
+    space: Uuid,
+    campaign: Uuid,
+    group: Uuid,
+) -> Result<bool, sqlx::Error> {
+    sqlx::query(
+        "DELETE FROM review_links WHERE space_id=$1 AND campaign_id=$2 AND group_id=$3 AND id=$3",
+    )
+    .bind(space)
+    .bind(campaign)
+    .bind(group)
+    .execute(db)
+    .await
+    .map(|r| r.rows_affected() == 1)
 }
 
 pub async fn decide<'e>(

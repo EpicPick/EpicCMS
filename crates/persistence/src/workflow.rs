@@ -105,10 +105,11 @@ pub async fn insert_preview_session<'e>(
     created_by: Option<Uuid>,
     expires_at: OffsetDateTime,
     campaign_id: Option<Uuid>,
+    review_link: Option<Uuid>,
 ) -> Result<(), sqlx::Error> {
     sqlx::query(
-        "INSERT INTO preview_sessions (id, space_id, item_id, locale, token_hash, created_by_kind, created_by, expires_at, campaign_id)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)",
+        "INSERT INTO preview_sessions (id, space_id, item_id, locale, token_hash, created_by_kind, created_by, expires_at, campaign_id,review_link_id)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9,$10)",
     )
     .bind(id)
     .bind(space_id)
@@ -119,6 +120,7 @@ pub async fn insert_preview_session<'e>(
     .bind(created_by)
     .bind(expires_at)
     .bind(campaign_id)
+    .bind(review_link)
     .execute(db)
     .await
     .map(|_| ())

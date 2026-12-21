@@ -1092,11 +1092,26 @@ pub struct CreateReviewLinkRequest {
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ClientReviewDto {
+    pub pages: Vec<ReviewPage>,
     pub space_name: String,
     pub path: String,
     pub revision: i32,
     pub review: ReviewLinkDto,
     pub session: PreviewSessionDto,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct ReviewPage {
+    pub id: Uuid,
+    pub path: String,
+    pub locale: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct CampaignReview {
+    pub group: Uuid,
+    pub page: ReviewPage,
+    pub review: ReviewLinkDto,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]

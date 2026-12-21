@@ -26,6 +26,17 @@ bannière partout »). Il ne programme jamais : cette étape reste la vôtre.
 
 ## Pendant et après
 
+Si une page a changé en ligne depuis son ajout, la campagne affiche les différences.
+**Confirmer le remplacement** ne vaut que pour la paire exacte de révisions affichée.
+La publication immédiate et le worker revérifient cette paire dans la transaction.
+Une dépublication se représente par `onlineRevision: null`. Pour les campagnes déjà
+présentes à la migration 0021, le point de comparaison est l’état en ligne à cette date.
+
+**Relecture client** crée un lien valable 14 jours pour les pages du lot. Chaque avis
+est attaché à une page, une langue et une révision. Après ajout d’une page, créez un
+nouveau lien pour recueillir son avis. Une page retirée disparaît du sélecteur.
+Révoquer le lien supprime aussi les avis et les sessions d’aperçu associées.
+
 Avec le jeton de session de campagne dans `Authorization: Bearer …`, utilisez
 `/preview/v1/{space}/content?slug=/chemin`, `contents/{id}`, `contents` (filtres `type`,
 `locale`, `path`, `limit`, `cursor`) et `sitemap`. Seules les traductions du lot remplacent
@@ -50,6 +61,9 @@ Préfixe : `/api/v1/spaces/{space}/campaigns`.
 | `GET /` | Campagnes et publications programmées | `content:read` |
 | `POST /{id}/publish` | `{}` | publication humaine |
 | `POST /{id}/confirm` | `{"contentId","locale","revision","onlineRevision"}` | publication humaine |
+| `GET /{id}/reviews` | Avis par page, regroupés par `group` | `content:read` |
+| `POST /{id}/reviews` | `{"label":"Client","days":14}` | `content:write`, `preview:read` |
+| `DELETE /{id}/reviews/{group}` | Révoquer | `content:write` |
 | `POST /` · `PATCH /{id}` | `{"name","startsAt","endsAt"}` | `content:write` |
 | `PUT /{id}/items` | `{"contentId","locale","revision","resetDraft"}` ; brouillon courant par défaut | `content:write` |
 | `DELETE /{id}/items/{content}?locale=` | | `content:write` |

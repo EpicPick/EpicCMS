@@ -60,6 +60,7 @@ pub fn Campaigns() -> impl IntoView {
     let refresh = RwSignal::new(0u32);
     let editing = RwSignal::new(None::<Option<CampaignDto>>);
     let open = RwSignal::new(None::<Uuid>);
+    let reviews = RwSignal::new(None::<CampaignDto>);
     let data = LocalResource::new(move || {
         refresh.get();
         let url = format!("spaces/{}/campaigns", slug.get());
@@ -86,7 +87,7 @@ pub fn Campaigns() -> impl IntoView {
                     let selected = open.get().and_then(|id| d.campaigns.iter().find(|c| c.id == id).cloned());
                     view! {
                         <Calendar data=d.clone() open/>
-                        {selected.map(|c| view! { <Detail campaign=c refresh editing/> })}
+                        {selected.map(|c| view! { <Detail campaign=c refresh editing reviews/> })}
                         {if empty {
                             view! { <Empty title="Aucune campagne" text="Regroupez des pages, des fiches et des blocs synchronisés : ils passent en ligne ensemble, puis le contenu d’avant revient à la date de fin."/> }.into_any()
                         } else { view! {
@@ -107,6 +108,7 @@ pub fn Campaigns() -> impl IntoView {
             </Transition>
         </div></div>
         {move || editing.get().map(|c| view! { <EditCampaign campaign=c editing refresh open/> })}
+        {move || reviews.get().map(|c|view!{<GroupReviews campaign=c reviews/>})}
     }
 }
 
@@ -312,13 +314,87 @@ fn Conflict(
 }
 
 #[component]
+fn GroupReviews(campaign: CampaignDto, reviews: RwSignal<Option<CampaignDto>>) -> impl IntoView {
+    let url = StoredValue::new(format!(
+        "spaces/{}/campaigns/{}/reviews",
+        space_slug().get_untracked(),
+        campaign.id
+    ));
+    let label = StoredValue::new(campaign.name);
+    let address = RwSignal::new(None::<String>);
+    let count = RwSignal::new(0);
+    let links = LocalResource::new(move || {
+        count.get();
+        async move { api::get::<Vec<CampaignReview>>(&url.get_value()).await }
+    });
+    let create = move |_| {
+        spawn_local(async move {
+            let req = CreateReviewLinkRequest {
+                label: label.get_value(),
+                locale: None,
+                days: 14,
+            };
+            match api::post::<_, ReviewLinkDto>(&url.get_value(), &req).await {
+                Ok(link) => {
+                    address.set(link.url);
+                    count.update(|n| *n += 1);
+                }
+                Err(e) => state().error(e.message()),
+            }
+        })
+    };
+    let revoke = move |id: Uuid| {
+        spawn_local(async move {
+            match api::delete(&format!("{}/{id}", url.get_value())).await {
+                Ok(()) => {
+                    address.set(None);
+                    count.update(|n| *n += 1);
+                }
+                Err(e) => state().error(e.message()),
+            }
+        })
+    };
+    view! {
+        <Modal title="Relecture de la campagne" on_close=Callback::new(move |()|reviews.set(None))>
+            <div class="dialog-body stack-4">
+                {matches!(campaign.status.as_str(),"draft"|"failed"|"scheduled").then(||view!{
+                    <button class="btn btn-primary" on:click=create>"Créer un lien pour 14 jours"</button>
+                })}
+                {move ||address.get().map(|a|view!{
+                    <label class="field">"Copiez ce lien maintenant. Il ne sera plus affiché après fermeture."
+                        <input class="input" aria-label="Lien de relecture" readonly value=a/>
+                    </label>
+                })}
+                {move ||links.get().map(|result|match result{
+                    Err(e)=>view!{<p>{e.message()}</p>}.into_any(),
+                    Ok(rows)=>rows.into_iter().map(|row|{
+                        let group=row.group;
+                        let r=row.review;
+                        view!{
+                            {(group==r.id).then(||view!{<div class="row"><strong>{format!("{} · fin {}",r.label,readable(r.expires_at))}</strong>
+                                <button class="btn btn-sm btn-danger" on:click=move |_|revoke(group)>"Révoquer le lien"</button></div>})}
+                            <div><strong>{format!("{} ({})",row.page.path,row.page.locale)}</strong>
+                                {r.decision.map(|d|format!(" · {} par {} (rév. {})",if d.decision=="approved"{"Validée"}else{"Modifications demandées"},d.by,d.revision))}
+                                {r.comments.into_iter().map(|c|view!{<p>{format!("{} (rév. {}) : {}",c.author,c.revision,c.message)}</p>}).collect::<Vec<_>>()}
+                            </div>
+                        }
+                    }).collect::<Vec<_>>().into_any()
+                })}
+            </div>
+        </Modal>
+    }
+}
+
+#[component]
 fn Detail(
+    reviews: RwSignal<Option<CampaignDto>>,
     campaign: CampaignDto,
     refresh: RwSignal<u32>,
     editing: RwSignal<Option<Option<CampaignDto>>>,
 ) -> impl IntoView {
     let slug = space_slug();
     let id = campaign.id;
+    let review_copy = campaign.clone();
     let (label, class) = status(&campaign);
     let space = current_space().get_untracked();
     let writer = state::can(&space, "content:write");
@@ -398,6 +474,7 @@ fn Detail(
                 {(live && publisher).then(|| view! { <button class="btn btn-sm btn-danger" disabled=move || busy.get() on:click=move |_| confirm.set(Some("stop"))>"Annuler la publication"</button> })}
                 {(matches!(status_now.as_str(), "draft" | "failed" | "ended") && writer).then(|| view! { <button class="btn btn-sm btn-ghost btn-icon" aria-label="Supprimer la campagne" title="Supprimer la campagne" on:click=move |_| confirm.set(Some("delete"))><Icon name="trash" class="nav-icon"/></button> })}
             </div>
+            {writer.then(||view!{<div class="toolbar"><button class="btn btn-sm" on:click=move |_|reviews.set(Some(review_copy.clone()))>"Relecture client"</button></div>})}
             {campaign.failure.clone().map(|f| view! { <div class="banner banner-error" style="margin:0 16px 12px">{format!("Rien n’a été publié : {f}")}</div> })}
             {campaign.items.iter().filter(|i|editable && i.conflict).cloned().map(|item|view!{<Conflict id item publisher refresh/>}).collect::<Vec<_>>()}
             {if campaign.items.is_empty() {

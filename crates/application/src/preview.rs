@@ -17,6 +17,16 @@ pub async fn create_session(
     access: &SpaceAccess,
     req: CreatePreviewSessionRequest,
 ) -> AppResult<PreviewSessionDto> {
+    session(app, actor, access, req, None).await
+}
+
+pub(crate) async fn session(
+    app: &App,
+    actor: &Actor,
+    access: &SpaceAccess,
+    req: CreatePreviewSessionRequest,
+    review: Option<(Uuid, OffsetDateTime)>,
+) -> AppResult<PreviewSessionDto> {
     access.require(Scope::PreviewRead)?;
     access.require(Scope::ContentRead)?;
     let locale = contents::resolve_locale(access, req.locale.as_deref())?;
@@ -34,6 +44,7 @@ pub async fn create_session(
     let token = security::new_token(TOKEN_PREFIX);
     let id = Uuid::now_v7();
     let expires_at = OffsetDateTime::now_utc() + Duration::minutes(app.config.preview_ttl_minutes);
+    let expires_at = review.map_or(expires_at, |(_, end)| end.min(expires_at));
     workflow::insert_preview_session(
         &app.db,
         id,
@@ -45,6 +56,7 @@ pub async fn create_session(
         actor.id,
         expires_at,
         req.campaign_id,
+        review.map(|(id, _)| id),
     )
     .await?;
     audit::record(
