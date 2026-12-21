@@ -104,6 +104,14 @@ copie, gabarit ou bloc synchronisé ([guide](docs/api/blocks.md)).
 <table>
 <tr><td width="50%"><img src="docs/recette/captures/44-glisser-depuis-la-bibliotheque.png" alt="Bloc Hero glissé depuis la bibliothèque vers la page"><br><sub>Glisser un bloc depuis la bibliothèque</sub></td><td width="50%"><img src="docs/recette/captures/45-ecrire-dans-la-page.png" alt="Titre écrit directement dans la page"><br><sub>Écrire dans la page</sub></td></tr>
 <tr><td><img src="docs/recette/captures/46-enregistrer-un-bloc.png" alt="Choix entre copie, gabarit et bloc synchronisé"><br><sub>Copie, gabarit ou bloc synchronisé</sub></td><td><img src="docs/recette/captures/48-bloc-synchronise.png" alt="Source d’un bloc synchronisé et pages concernées"><br><sub>Modifier une fois pour toutes les pages</sub></td></tr>
+<tr><td width="50%"><img src="docs/recette/captures/51-texte-riche-dans-la-page.png" alt="Texte riche écrit dans la page avec sa barre de mise en forme"><br><sub>Mettre en forme sur place</sub></td><td width="50%"><img src="docs/recette/captures/52-style-de-bloc.png" alt="Panneau Style d’une section"><br><sub>Régler le style d’une section</sub></td></tr>
+</table>
+
+### Campagnes, formulaires et relecture client
+
+<table>
+<tr><td width="50%"><img src="docs/recette/captures/50-campagnes-calendrier.png" alt="Calendrier des campagnes"><br><sub>[Campagnes](docs/api/campaigns.md) : début, fin et retour automatique</sub></td><td width="50%"><img src="docs/recette/captures/57-controle.png" alt="Rapport avant publication"><br><sub>[Contrôle](docs/api/reviews.md#contrôle) avant publication</sub></td></tr>
+<tr><td width="50%"><img src="docs/recette/captures/53-formulaire.png" alt="Formulaire sur le site"><br><sub>[Formulaire](docs/api/forms.md) sur le site</sub></td><td width="50%"><img src="docs/recette/captures/55-relecture-client.png" alt="Page de relecture ouverte par un client"><br><sub>[Relecture](docs/api/reviews.md) par le client, sans compte</sub></td></tr>
 </table>
 
 ### Et aussi

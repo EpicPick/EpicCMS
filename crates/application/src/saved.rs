@@ -111,7 +111,7 @@ pub async fn usages(app: &App, access: &SpaceAccess, id: Uuid) -> AppResult<Vec<
 }
 
 /// Validates blocks on their own, as the body of a throwaway content type.
-async fn check(
+pub(crate) async fn check(
     app: &App,
     access: &SpaceAccess,
     reg: &schemas::Registry,
@@ -197,6 +197,17 @@ pub async fn create(
     access: &SpaceAccess,
     req: CreateSavedBlockRequest,
 ) -> AppResult<SavedBlockDto> {
+    create_with_id(app, actor, access, req, Uuid::now_v7()).await
+}
+
+/// `id` becomes the content of a synchronised block (plans refer to it in advance).
+pub(crate) async fn create_with_id(
+    app: &App,
+    actor: &Actor,
+    access: &SpaceAccess,
+    req: CreateSavedBlockRequest,
+    id: Uuid,
+) -> AppResult<SavedBlockDto> {
     access.require(Scope::ContentWrite)?;
     let name = req.name.trim().to_string();
     if name.is_empty() || name.chars().count() > 120 {
@@ -218,7 +229,7 @@ pub async fn create(
     blocks.iter_mut().for_each(reassign_ids);
     check(app, access, &reg, &blocks).await?;
     if req.mode == SavedMode::Synced {
-        return create_synced(app, actor, access, name, blocks, req.locale).await;
+        return create_synced(app, actor, access, id, name, blocks, req.locale).await;
     }
     if req.mode == SavedMode::Layout {
         blocks.iter_mut().for_each(|b| to_layout(b, &reg));
@@ -262,6 +273,7 @@ async fn create_synced(
     app: &App,
     actor: &Actor,
     access: &SpaceAccess,
+    content_id: Uuid,
     name: String,
     blocks: Vec<Value>,
     locale: Option<String>,
@@ -275,7 +287,7 @@ async fn create_synced(
     }
     ensure_components(app, actor, access).await?;
     let id = Uuid::now_v7().simple().to_string();
-    let content = contents::create(
+    let content = contents::create_with_id(
         app,
         actor,
         access,
@@ -294,6 +306,7 @@ async fn create_synced(
             locale,
             ..Default::default()
         },
+        content_id,
     )
     .await?;
     list(app, access, Some(&content.locale))
@@ -373,7 +386,7 @@ pub(crate) async fn resolve(
     } else {
         repo::sources(&app.db, space_id, Some(&ids), locales, preview.is_some()).await?
     };
-    let blocks: HashMap<Uuid, Value> = rows
+    let mut blocks: HashMap<Uuid, Value> = rows
         .into_iter()
         .filter_map(|r| {
             let content = preview
@@ -383,6 +396,14 @@ pub(crate) async fn resolve(
             Some((r.item_id, block))
         })
         .collect();
+    // sources that exist only in the preview (a plan not applied yet)
+    for (id, content) in preview.into_iter().flatten() {
+        if !blocks.contains_key(id)
+            && let Some(block) = content["fields"].as_object().and_then(shared_body)
+        {
+            blocks.insert(*id, block.clone());
+        }
+    }
     for d in docs {
         inline(&mut d.fields, &|id| blocks.get(&id).cloned());
     }

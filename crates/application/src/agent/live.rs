@@ -98,6 +98,11 @@ impl Sessions {
             "propose_changes" => "Prépare des modifications".into(),
             "propose_translation" => "Prépare une traduction".into(),
             "propose_component" => "Prépare un composant".into(),
+            "list_saved_blocks" => "Consulte les blocs enregistrés".into(),
+            "list_campaigns" => "Consulte les campagnes".into(),
+            "check_content" => "Contrôle la page".into(),
+            "propose_saved_block" => "Prépare un bloc réutilisable".into(),
+            "propose_campaign" => "Prépare une campagne".into(),
             "review_proposal" => format!(
                 "Regarde {} sur {}",
                 args.get("path").and_then(Value::as_str).unwrap_or("/"),

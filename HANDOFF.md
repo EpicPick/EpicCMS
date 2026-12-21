@@ -45,6 +45,24 @@
 
 ## Reprendre ici
 
+**21 décembre (suite) : B5 à B9 ✅** : style par bloc, texte riche dans la page,
+[campagnes](docs/api/campaigns.md), [formulaires](docs/api/forms.md),
+[relecture client et contrôle](docs/api/reviews.md), et Epic qui sait s’en servir.
+Migrations 0015 à 0017, [ADR-012](docs/adr/ADR-012-campaigns-forms-reviews.md).
+Points d’entrée : `crates/application/src/{campaigns,forms,reviews,checks}.rs`,
+`agent/reuse.rs`, `crates/domain/src/style.rs`, `packages/preview-bridge/src/richtext.ts`,
+`packages/preview-bridge/region/forms.js`, `crates/admin/{site-frame,client-review}.js`,
+pages admin `campaigns.rs` et `submissions.rs`, éditeur `{style,review,checks}.rs`.
+Tests : `crates/api/tests/{campaigns,forms,client_reviews,checks,agent}.rs`,
+`tests/e2e/{blocks,campaigns,visitors}.spec.ts`.
+Bancs Shopware 6.7.2.2 et PrestaShop 9.0.2 : `var/p3/visitors-e2e.mjs sw|ps` (style,
+formulaire envoyé depuis la boutique, texte riche dans la racine fantôme) 4/4 chacun, et
+`synced-e2e.mjs` 11/11. Essai réel d’Epic avec Claude Code : campagne de soldes complète en
+42 s (bannière synchronisée, page avec formulaire, deux pages modifiées), programmable telle quelle.
+**Non vérifié** : campagnes sur les bancs boutique et avec un circuit de validation actif,
+exemples Next, Nuxt, Astro et Symfony, Firefox, Safari et tactile.
+Base existante : `epiccms migrate`, puis réinstaller le kit (blocs Formulaire).
+
 **21 décembre : construction visuelle et blocs réutilisables (B1 à B4 ✅).**
 [Guide](docs/api/blocks.md), [ADR-011](docs/adr/ADR-011-reusable-blocks.md), migration 0014.
 Points d’entrée : domaine `crates/domain/src/saved.rs` (résolution, gabarits, noms de champs) ;

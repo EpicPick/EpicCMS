@@ -11,13 +11,29 @@ La migration `0014_saved_blocks.sql` est requise. Choix d’architecture :
 - **Déplacer** : attrapez une section, une carte ou une question dans la page et déposez-la.
   La page défile près des bords. `Échap` annule. La liste **Structure** accepte aussi le
   glisser-déposer, et `Alt+↑` / `Alt+↓` au clavier.
-- **Écrire** : cliquez sur un titre ou un texte simple et tapez. `Entrée` valide, `Échap`
-  rétablit le texte. Le texte riche se modifie dans l’inspecteur.
+- **Écrire** : cliquez sur un titre ou un texte et tapez. `Entrée` valide un titre, `Échap`
+  rétablit le texte. Pour un texte riche, une barre propose gras, italique, intertitre,
+  listes et lien. S’il contient un lien interne ou un balisage propre au site, il se
+  modifie dans l’inspecteur.
 - **Annuler / rétablir** : `Ctrl+Z` et `Ctrl+Maj+Z`, ou les flèches en haut. Dans un champ de
   formulaire, `Ctrl+Z` reste celui du navigateur.
 
 Un nom entre crochets, comme `[Titre]`, signale un texte à écrire. Il n’apparaît que dans
 l’aperçu.
+
+## Style d’un bloc
+
+Sélectionnez une section : le panneau **Style** règle le fond, les espaces, l’alignement, la
+largeur et le masquage sur mobile ou ordinateur. **Auto** suit le design du site. Delivery
+renvoie ces choix dans `style`, à côté de `fields` :
+
+```json
+{"background": "soft|accent|dark", "spaceTop": "none|small|large|huge", "spaceBottom": "…",
+ "align": "left|center|right", "width": "narrow|wide|full", "hideOn": "mobile|desktop"}
+```
+
+`render-core.js` et le rendu HTML ajoutent les classes `s-*` définies dans `blocks.css`. Avec
+votre propre rendu, appliquez-les à votre charte ou ignorez-les.
 
 ## Mes blocs
 

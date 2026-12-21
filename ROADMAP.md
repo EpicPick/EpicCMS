@@ -126,7 +126,12 @@ Epic est intégré à l’administration. Le [serveur MCP](docs/adr/ADR-001-Epic
 | B1 | [Construire dans l’aperçu](docs/api/blocks.md#construire-dans-laperçu) : glisser-déposer depuis la bibliothèque et dans la page, barre d’outils du bloc, annuler et rétablir ([ADR-011](docs/adr/ADR-011-reusable-blocks.md)). Playwright vert | ✅ |
 | B2 | [Mes blocs](docs/api/blocks.md#mes-blocs) : copies et gabarits (structure seule), depuis un bloc ou toute la page. Tests d’intégration et Playwright verts | ✅ |
 | B3 | [Blocs synchronisés](docs/api/blocks.md#blocs-synchronisés) : une source publiée une fois pour toutes ses pages, résolue côté serveur, pages concernées affichées, détachement. Tests d’intégration et Playwright verts ; recette sur Shopware 6.7.2.2 et PrestaShop 9.0.2 | ✅ |
-| B4 | Écrire les textes simples dans la page ; le texte riche reste dans l’inspecteur. Playwright vert | ✅ |
+| B4 | Écrire les textes simples et le texte riche dans la page. Playwright vert | ✅ |
+| B5 | Style par bloc : fond, espaces, alignement, largeur, masquage par écran ; rendu JS et Rust comparé en CI ([guide](docs/api/blocks.md#style-dun-bloc)) | ✅ |
+| B6 | [Campagnes](docs/api/campaigns.md) : versions exactes en ligne ensemble, retour automatique, calendrier, aperçu ([ADR-012](docs/adr/ADR-012-campaigns-forms-reviews.md)). Tests d’intégration et Playwright verts | ✅ |
+| B7 | [Formulaires](docs/api/forms.md) : envoi public vérifié, réponses, export et effacement. Tests d’intégration et Playwright verts ; recette sur Shopware 6.7.2.2 et PrestaShop 9.0.2 | ✅ |
+| B8 | [Relecture client et contrôle avant publication](docs/api/reviews.md). Tests d’intégration et Playwright verts | ✅ |
+| B9 | [Epic](docs/api/assistant.md) propose blocs réutilisables, style et campagnes, et contrôle une page ; il ne programme jamais. Test avec le client MCP | ✅ |
 
 ## P3 — Boutiques (Shopware)
 

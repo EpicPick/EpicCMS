@@ -1,5 +1,7 @@
 # Programmer une publication
 
+Pour plusieurs contenus à la fois, avec une date de fin, voir les [campagnes](campaigns.md).
+
 Dans l’éditeur, choisir la langue, attendre **Enregistré**, puis cliquer sur
 **Programmer**. Saisir une date future dans le fuseau du navigateur et confirmer.
 Le bouton **Programmée** permet de vérifier la révision, la langue et l’heure,

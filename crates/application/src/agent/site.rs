@@ -745,7 +745,7 @@ pub async fn stage(app: &App, session: Uuid, input: Value) -> AppResult<Value> {
             None,
         )?;
         doc.seo = seo;
-        let missing = check_document(app, &access, &reg, &doc).await?;
+        let missing = check_document(app, session, &access, &reg, &doc).await?;
         if !missing.is_empty() {
             return Err(AppError::bad(missing.join("; ")));
         }

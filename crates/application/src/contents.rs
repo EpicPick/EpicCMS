@@ -377,6 +377,16 @@ pub async fn create(
     access: &SpaceAccess,
     req: CreateContentRequest,
 ) -> AppResult<ContentDto> {
+    create_with_id(app, actor, access, req, Uuid::now_v7()).await
+}
+
+pub(crate) async fn create_with_id(
+    app: &App,
+    actor: &Actor,
+    access: &SpaceAccess,
+    req: CreateContentRequest,
+    id: Uuid,
+) -> AppResult<ContentDto> {
     access.require(Scope::ContentWrite)?;
     let locale = resolve_locale(access, req.locale.as_deref())?;
     let name = req.name.trim().to_string();
@@ -466,7 +476,6 @@ pub async fn create(
         fields,
         seo,
     };
-    let id = Uuid::now_v7();
     let mut tx = app.db.begin().await?;
     repo::insert_item(
         &mut *tx,

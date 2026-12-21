@@ -43,7 +43,7 @@ navigateurs y interdisent le glisser-déposer HTML natif depuis la page parente.
    (`drag_targets`), revérifie le dépôt et applique une opération du domaine. Pendant un
    glissement depuis la bibliothèque, il transmet la position du pointeur (`drag_move`).
 9. **Texte écrit dans la page** : seulement les champs `text` et `textarea` dont l’élément
-   `data-epic-field` affiche exactement la valeur. Le texte riche reste dans l’inspecteur.
+   `data-epic-field` affiche exactement la valeur. Le texte riche suit l’[ADR-012](ADR-012-campaigns-forms-reviews.md).
 10. **Annuler et rétablir** portent sur la session d’édition. Une annulation enregistrée crée
     une nouvelle révision, comme toute modification.
 

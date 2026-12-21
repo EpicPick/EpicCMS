@@ -57,7 +57,31 @@ impl Scripted {
                 .push((name.into(), r.0, r.1.clone()));
             r
         };
-        if text == "catalogue" {
+        if let Some(home) = text.strip_prefix("soldes:") {
+            let (_, banner) = record(
+                "propose_saved_block",
+                call(&c, "propose_saved_block", json!({"name":"Bannière soldes","mode":"synced","blocks":[
+                    {"component":"hero","fields":{"title":"Soldes d'hiver"},"style":{"background":"accent"}}]})).await,
+            );
+            let place = |field: &str| json!({"op":"add_block","field":field,"index":0,"block":banner["use"]});
+            record(
+                "propose_changes",
+                call(
+                    &c,
+                    "propose_changes",
+                    json!({"content_id":home,"operations":[place("body")]}),
+                )
+                .await,
+            );
+            record("propose_page", call(&c, "propose_page", json!({"type":"page","name":"Soldes","path":"/soldes","fields":{"body":[banner["use"]]}})).await);
+            record("campaign(unknown path)", call(&c, "propose_campaign", json!({"name":"X","starts_at":"2099-01-06T08:00:00+01:00","contents":[{"path":"/nope"}]})).await);
+            record("propose_campaign", call(&c, "propose_campaign", json!({"name":"Soldes d'hiver","starts_at":"2099-01-06T08:00:00+01:00","ends_at":"2099-02-02T20:00:00+01:00",
+                "contents":[{"content_id":home},{"path":"/soldes"}]})).await);
+            record(
+                "check_content",
+                call(&c, "check_content", json!({"content_id":home})).await,
+            );
+        } else if text == "catalogue" {
             record(
                 "search_products",
                 call(&c, "search_products", json!({"query":"bol","limit":1})).await,
@@ -1314,4 +1338,88 @@ async fn simulated_epic_end_to_end(pool: sqlx::PgPool) {
     let result = response.json::<Value>().await.unwrap();
     assert!(result["plan"].is_null());
     assert_eq!(count(&env, "alpha").await, 1);
+}
+
+#[sqlx::test(migrator = "epiccms_persistence::MIGRATOR")]
+async fn epic_prepares_a_campaign_with_a_shared_banner(pool: sqlx::PgPool) {
+    let script = Arc::new(Scripted::default());
+    let env = start_chat(pool, Arc::new(Shared(script.clone()))).await;
+    script.base.set(env.base.clone()).unwrap();
+    env.space("alpha", None).await;
+    env.consent("alpha").await;
+    let base = "/api/v1/spaces/alpha";
+    env.admin
+        .ok(
+            Method::POST,
+            &format!("{base}/kits/starter/install"),
+            json!({}),
+        )
+        .await;
+    let home = env.page("alpha", "Accueil", "/").await;
+    let id = home["id"].as_str().unwrap();
+    env.publish("alpha", id, 2).await;
+    let chat = env
+        .admin
+        .ok(
+            Method::POST,
+            &format!("{base}/assistant/chat"),
+            say(&format!("soldes:{id}")),
+        )
+        .await;
+    for (name, failed, value) in script.log.lock().unwrap().iter() {
+        assert_eq!(*failed, name == "campaign(unknown path)", "{name}: {value}");
+    }
+    let plan = &chat["plan"];
+    let kinds: Vec<&str> = plan["actions"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|a| a["kind"].as_str().unwrap())
+        .collect();
+    assert_eq!(
+        kinds,
+        [
+            "save_block",
+            "update_content",
+            "create_page",
+            "create_campaign"
+        ]
+    );
+    // the preview shows the banner itself, not a reference
+    let shown = &plan["preview"]["pages"][0]["fields"]["body"][0];
+    assert_eq!(shown["fields"]["title"], "Soldes d'hiver", "{plan}");
+    // nothing before the approval
+    assert_eq!(
+        env.admin.json(&format!("{base}/campaigns")).await["campaigns"],
+        json!([])
+    );
+    let applied = env
+        .admin
+        .ok(
+            Method::POST,
+            &format!(
+                "{base}/assistant/plans/{}/apply",
+                plan["id"].as_str().unwrap()
+            ),
+            json!({}),
+        )
+        .await;
+    assert_eq!(applied["failed"], json!(null), "{applied}");
+    let campaigns = env.admin.json(&format!("{base}/campaigns")).await;
+    let campaign = &campaigns["campaigns"][0];
+    assert_eq!(campaign["status"], "draft", "never scheduled by Epic");
+    assert_eq!(campaign["items"].as_array().unwrap().len(), 3, "{campaign}");
+    // the ordinary draft of the home page is back to its online version
+    let draft = env.admin.json(&format!("{base}/contents/{id}")).await;
+    assert_eq!(
+        draft["document"]["fields"]["body"][0]["fields"]["title"],
+        "Hero Accueil"
+    );
+    // and the person can schedule it as it is
+    let url = format!(
+        "{base}/campaigns/{}/schedule",
+        campaign["id"].as_str().unwrap()
+    );
+    let scheduled = env.admin.ok(Method::POST, &url, json!({})).await;
+    assert_eq!(scheduled["status"], "scheduled");
 }

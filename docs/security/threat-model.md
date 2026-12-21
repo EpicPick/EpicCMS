@@ -11,6 +11,8 @@
 | SSRF webhooks | Schémas http(s), IP privées/metadata bloquées, DNS revérifié et épinglé, pas de redirection | `preview_webhooks.rs`, unitaires |
 | postMessage forgé | Vérif. origine, fenêtre source, session, version, type (des deux côtés) | Playwright `security.spec.ts` |
 | Injection via contenu (agents) | Contenu marqué donnée non fiable, aucun outil SQL/shell | instructions MCP |
+| Formulaires publics | Contrôle selon le formulaire publié, piège, délai, 10/min par adresse et 500/h par espace, CSV neutralisé, réponses réservées à `submissions:read` | `forms.rs` |
+| Lien de relecture divulgué | Jeton haché, un seul brouillon, expiration, révocation, aucune écriture de contenu | `client_reviews.rs` |
 | Brute force / abus | Argon2id, limites de débit par jeton/IP, tailles max | — |
 | Répudiation | Audit append-only (trigger), acteur humain/API/MCP, request_id | tests d'audit |
 

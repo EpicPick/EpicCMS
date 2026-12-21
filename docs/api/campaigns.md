@@ -1,0 +1,46 @@
+# Campagnes
+
+Une campagne met en ligne plusieurs contenus **ensemble**, à une date, puis remet ce qui
+était en ligne avant. Migration `0015_campaigns.sql` et worker requis. Choix
+d’architecture : [ADR-012](../adr/ADR-012-campaigns-forms-reviews.md).
+
+## Préparer
+
+1. **Campagnes → Nouvelle campagne** : nom, début, fin. Sans fin, le contenu reste en ligne.
+2. Dans l’éditeur, écrivez la version de campagne d’une page, attendez **Enregistré**, puis
+   **Programmer → Ajouter à la campagne**. Le brouillon peut revenir à la version en ligne :
+   vous continuez à travailler sur la page sans toucher à la campagne.
+3. Ajoutez aussi les fiches, les catégories et les [blocs synchronisés](blocks.md).
+4. **Voir** montre chaque page sur le vrai site, avec les blocs synchronisés de la campagne.
+5. **Programmer** répète la mise en ligne à blanc. Un contenu incomplet est refusé tout de
+   suite, avec son nom.
+
+Epic peut tout préparer (« une campagne de soldes du 6 janvier au 2 février, avec la même
+bannière partout »). Il ne programme jamais : cette étape reste la vôtre.
+
+## Pendant et après
+
+- Au début, tout passe en ligne ou rien. En cas d’échec, l’état **Échec** en donne la raison
+  et le site ne change pas.
+- La fin peut être déplacée pendant la campagne. **Arrêter maintenant** l’avance.
+- À la fin, chaque contenu retrouve sa version précédente, ou quitte le site s’il n’était pas
+  en ligne. Une version publiée à la main pendant la campagne est conservée.
+- Un contenu ne peut pas appartenir à deux campagnes sur la même période, ni avoir en plus
+  une publication programmée.
+- Avec un circuit de validation, seule une version validée entre dans une campagne.
+
+## API Management
+
+Préfixe : `/api/v1/spaces/{space}/campaigns`.
+
+| Méthode et chemin | Corps | Droits |
+|---|---|---|
+| `GET /` | Campagnes et publications programmées | `content:read` |
+| `POST /` · `PATCH /{id}` | `{"name","startsAt","endsAt"}` | `content:write` |
+| `PUT /{id}/items` | `{"contentId","locale","revision","resetDraft"}` ; brouillon courant par défaut | `content:write` |
+| `DELETE /{id}/items/{content}?locale=` | | `content:write` |
+| `POST /{id}/schedule` · `POST /{id}/stop` | `{}` ; session d’une personne | `content:publish` |
+| `DELETE /{id}` | Campagne arrêtée | `content:write` |
+
+`POST /preview-sessions` accepte `campaignId`. Les webhooks et caches suivent les
+publications ordinaires.

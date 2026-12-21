@@ -16,6 +16,11 @@ que vous pouvez modifier les contenus. Exemples de demandes :
 - « Crée une page Services avec un hero et trois cartes (menuiserie, restauration, agencement) »
 - depuis l'éditeur : « Traduis cette page en anglais », « Ajoute une FAQ en bas »
 - « Crée un composant Frise » (rôles avec le droit sur les schémas)
+- « Mets la même bannière en haut de l’accueil et des services » : un
+  [bloc synchronisé](blocks.md), à modifier ensuite en un seul endroit
+- « Prépare une campagne de soldes du 6 janvier au 2 février » : bannière, pages et
+  [campagne](campaigns.md). Vous la vérifiez et la programmez vous-même
+- « Contrôle cette page et corrige ce que tu peux »
 
 Epic répond par un **plan** : la liste des actions, avec les blocs et les langues
 concernés. **Appliquer** les exécute avec vos droits : tout reste en brouillon, rien

@@ -39,7 +39,7 @@ Toute nouvelle divergence avec l'ADR-001 doit faire l'objet d'un ADR additionnel
 | `crates/delivery` | Routes Content Delivery et Preview (lecture) |
 | `crates/management` | Routes Management API, sessions, CSRF |
 | `crates/mcp` | Serveur MCP (rmcp, Streamable HTTP) |
-| `crates/worker` | Traitement de l'outbox, webhooks signés, invalidation cache |
+| `crates/worker` | Traitement de l'outbox, webhooks signés, invalidation cache, programmations, campagnes, effacement des réponses |
 | `crates/api` | Binaire `epiccms` : composition, configuration, CLI, santé, métriques |
 | `crates/admin` | Administration Leptos (CSR/WASM, construite par `trunk`) |
 | `packages/preview-bridge` | SDK JS/TS du protocole preview, et SDK des régions (`region/`) |
