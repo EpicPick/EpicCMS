@@ -351,7 +351,7 @@ pub fn PreviewStage(
                         <div class="row" style="justify-content:center"><button class="btn" on:click=reload>"Réessayer"</button><button class="btn btn-primary" on:click=move |_| on_form_mode.run(())>"Mode formulaire"</button></div></div> }.into_any(),
                     _ => ().into_any(),
                 }}
-                <div class="device" class:library-drag=move || model.dragging.get() data-viewport=move || viewport.get() style:display=move || if matches!(stage.get(), Stage::Connecting | Stage::Ready { .. }) { "flex" } else { "none" }>
+                <div class="device" class:fixed-screen=move || model.screen_styles.get() class:library-drag=move || model.dragging.get() data-viewport=move || viewport.get() style:display=move || if matches!(stage.get(), Stage::Connecting | Stage::Ready { .. }) { "flex" } else { "none" }>
                     <iframe node_ref=model.iframe title="Aperçu du site" src=move || src.get()
                         sandbox="allow-scripts allow-same-origin allow-forms allow-popups" referrerpolicy="strict-origin" data-testid="preview-frame"></iframe>
                 </div>

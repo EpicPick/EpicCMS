@@ -66,9 +66,12 @@ prochaine migration libre : `0024`. Aucun nouveau service ni appel IA.
 - **Recette** : 162 tests Rust passés sur PostgreSQL (`cargo test --workspace -j 2
   -- --test-threads=6`), Clippy workspace et WASM, formatage, `cargo deny check`,
   `npm run build:bridge`, cas de référence JS/Rust et `trunk build --release` passés.
-  Les deux parcours `tests/e2e/editorial-tools.spec.ts` passent sur Chromium avant
-  les derniers ajustements (raccourci dans l’éditeur et boutons de suppression).
-  Suite complète Playwright relancée, résultat à consigner. Éviter les compilations
+  Playwright sur Chromium, version finale de l’administration : 55 réussis, 5 conditionnels
+  ignorés (bancs boutique, espace atelier jetable), aucun échec. La largeur minimale de
+  l’aperçu « Bureau » cassait deux glisser-déposer de `blocks.spec.ts` : elle ne s’applique
+  plus que pendant le réglage par écran (classe `fixed-screen`).
+  La suite se lance en groupes simultanés, sauf `examples.spec.ts`, à lancer après les
+  autres : il change l’URL d’aperçu d’`atelier`. Éviter les compilations
   lourdes simultanées sur ce poste. Les scripts locaux ignorés `var/campaign-server.ps1`
   et `var/campaign-e2e.ps1 -Full` servent à la recette de démo. Laisser la démo
   accessible au client sur `http://localhost:8080/login` avec le site sur le port 4000.
