@@ -45,7 +45,27 @@
 
 ## Reprendre ici
 
-### À faire maintenant : versions groupées (R1 à R5, demandé par le client, rien n’est codé)
+### Versions groupées — R1 à R5 implémentées localement
+
+Les cinq étapes sont dans `cb85848`, `bb896d8`, `ede8fe9`, `e5a8c18` et `6b064be`.
+Voir aussi les correctifs et tests qui suivent, le [guide](docs/api/campaigns.md)
+et [ADR-014](docs/adr/ADR-014-campaign-heads.md). Migrations 0019 à 0022 appliquées
+aux bases locales de démo et P3. Nom conservé à l’écran : **Campagnes**.
+Demander au client avant de pousser.
+
+Recette : 159 tests Rust réussis (`cargo test --workspace -j 3 -- --test-threads=6`,
+à lancer seul pour limiter la mémoire), Clippy workspace et administration, `cargo deny check`,
+`trunk build --release`. Playwright : 53 réussis, 5 conditionnels ; les deux parcours
+de campagne sur boutique et les deux tests de canaux passent séparément sur P3.
+Le test de thème exige un espace atelier jetable et n’a pas été relancé.
+Pour `tests/e2e/campaign-shops.spec.ts`, définir `EPICCMS_TEST_URL` et
+`EPICCMS_TEST_CREDENTIALS` comme pour P3, `EPICCMS_TEST_SHOPWARE_URL` et
+`EPICCMS_TEST_PRESTA_URL` avec les origines des deux vitrines.
+Pour le changement de canal Shopware, il faut également un domaine allemand
+`http://127.0.0.1:8897` raccordé au storefront. Le domaine temporaire de recette
+a été retiré après vérification.
+
+#### Demande initiale et critères de recette
 
 **But** : préparer plusieurs pages dans une « version » (ex. « Soldes d’hiver »), voir **tout le
 site comme il sera**, le faire valider, publier d’un coup, annuler d’un coup. Le site en ligne
@@ -66,7 +86,7 @@ Code : `crates/application/src/campaigns.rs` (`put_item`, `schedule`, `stop`, `r
 `crates/application/src/delivery.rs` (`build_preview`), `reviews.rs`, éditeur et page Campagnes
 dans `crates/admin/src`.
 
-| ID | Ce qui manque | Terminé quand |
+| ID | Fonctionnalité | Terminé quand |
 |---|---|---|
 | R1 | **Version sans date.** `starts_at` est obligatoire aujourd’hui : le rendre facultatif, ajouter **Publier maintenant** et **Annuler la publication** | Un lot de 3 pages passe en ligne ensemble, puis revient exactement à l’état d’avant ; une page publiée à la main entre-temps est conservée et signalée |
 | R2 | **Travail en parallèle.** Un seul brouillon par page et par langue aujourd’hui. Sélecteur « En ligne / Soldes d’hiver » dans l’éditeur : enregistrer dans une version crée une révision et déplace seulement la révision du lot, pas `draft_revision_id` | Modifier la page dans la version ne change ni le brouillon courant ni le site ; conflit d’écriture = 409 |
@@ -76,10 +96,8 @@ dans `crates/admin/src`.
 
 Ordre conseillé : R1, R3, R2, R5, R4. Chaque ligne = un commit complet, testé.
 
-**À trancher dans un ADR-014 avant de coder R2** : où vit la tête de travail d’une version.
-Proposition : la révision du lot (`campaign_items.revision`) sert de tête, avec une version
-attendue pour le contrôle optimiste. Vérifier d’abord la numérotation des révisions et tout ce
-qui suppose que la dernière révision est le brouillon.
+**Décision ADR-014** : la révision du lot (`campaign_items.revision`) sert de tête,
+avec une version attendue pour le contrôle optimiste. L’historique est commun.
 
 **Pièges**
 - Invariants d’`AGENTS.md` : révisions immuables, brouillons jamais publics, `space_id` partout,
@@ -89,8 +107,7 @@ qui suppose que la dernière révision est le brouillon.
   ni ne le termine.
 - L’annulation doit envoyer les webhooks de chaque page, sinon les caches Shopware et PrestaShop
   gardent l’ancienne page.
-- Migration suivante : `0019`, non destructrice. Vocabulaire à l’écran : garder un seul mot pour
-  campagne et version ; le proposer au client.
+- Migration suivante : `0023`, non destructrice.
 
 **Contrôles** : `cargo fmt`, clippy (workspace et admin), `cargo test --workspace -- --test-threads=6`
 lancé seul, Playwright, puis Shopware et PrestaShop. Demander au client avant de pousser.

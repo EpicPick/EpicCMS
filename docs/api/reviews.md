@@ -17,6 +17,18 @@ puis **valide** ou **demande des modifications**. Ses remarques apparaissent dan
   qui le possède peut l’utiliser.
 - Le webhook `review.updated` signale un commentaire ou un avis.
 
+## Lien de campagne
+
+Dans **Campagnes → Relecture client**, un même lien ouvre le sélecteur **Page à relire**.
+Le client peut commenter et donner un avis sur chaque traduction du lot. La session
+d’aperçu permet aussi de lire les contenus publics du site. La révocation coupe les
+sessions déjà ouvertes. Voir le [guide des campagnes](campaigns.md).
+
+L’API client reçoit le secret dans `X-Review-Token`. `POST /api/v1/client-review`
+renvoie `pages` ; passez l’identifiant `pages[].id` en paramètre `?page=` lors de
+l’ouverture et sur les routes `/comments` et `/decision`. Cet identifiant est propre
+au lien et à la traduction. Un avis sur une révision périmée renvoie 409.
+
 ## Contrôle
 
 Le bouton **Contrôle** de l’éditeur compte les problèmes du brouillon enregistré.

@@ -1,28 +1,24 @@
 # Campagnes
 
-Une campagne met en ligne plusieurs contenus **ensemble**, à une date, puis remet ce qui
-était en ligne avant. Migration `0015_campaigns.sql` et worker requis. Choix
-d’architecture : [ADR-012](../adr/ADR-012-campaigns-forms-reviews.md).
+Une campagne met en ligne plusieurs contenus **ensemble**, immédiatement ou à la date
+choisie. La fin est facultative. Appliquez les migrations jusqu’à `0022` et démarrez
+le worker pour les publications programmées et les webhooks. Choix d’architecture :
+[ADR-012](../adr/ADR-012-campaigns-forms-reviews.md) et [ADR-014](../adr/ADR-014-campaign-heads.md).
 
 ## Préparer
 
-Après ajout, ouvrez la page depuis la campagne ou sélectionnez sa **Version de travail**
-dans l’éditeur. « En ligne » désigne le brouillon ordinaire. Chaque sauvegarde dans le lot
-avance uniquement sa révision. Pour l’API, ajoutez `?campaignId={id}` à `GET contents/{page}`,
-`POST contents/{page}/revisions` et `POST contents/{page}/transitions`. Fournissez la version
-de cette tête dans `expectedVersion` (409 si périmée). Les numéros ne sont pas consécutifs.
+1. **Campagnes → Nouvelle campagne** : indiquez un nom, et éventuellement des dates.
+2. **Ajouter un contenu** reprend le brouillon enregistré. Ajoutez les pages, les fiches,
+   les catégories et les [blocs synchronisés](blocks.md) à modifier.
+3. Cliquez sur le nom d’une page ou choisissez sa **Version de travail** dans l’éditeur.
+   « En ligne » désigne le brouillon ordinaire. En sélectionnant la campagne, vous
+   enregistrez vos modifications dans le lot uniquement.
+4. **Voir** ouvre le vrai site avec les contenus de la campagne. **Relecture client**
+   permet de recueillir les avis avant publication.
+5. Choisissez **Publier maintenant**, ou **Programmer** si le début est renseigné.
+   La programmation simule la mise en ligne et signale les contenus incomplets.
 
-1. **Campagnes → Nouvelle campagne** : nom, dates facultatives (migration 0019). Sans fin, le contenu reste en ligne.
-2. Dans l’éditeur, écrivez la version de campagne d’une page, attendez **Enregistré**, puis
-   **Programmer → Ajouter à la campagne**. Le brouillon peut revenir à la version en ligne :
-   vous continuez à travailler sur la page sans toucher à la campagne.
-3. Ajoutez aussi les fiches, les catégories et les [blocs synchronisés](blocks.md).
-4. **Voir** montre chaque page sur le vrai site, avec les blocs synchronisés de la campagne.
-5. **Programmer** répète la mise en ligne à blanc. Un contenu incomplet est refusé tout de
-   suite, avec son nom.
-
-Epic peut tout préparer (« une campagne de soldes du 6 janvier au 2 février, avec la même
-bannière partout »). Il ne programme jamais : cette étape reste la vôtre.
+Ce parcours ne fait appel à aucune IA. Seule une personne peut programmer ou publier.
 
 ## Pendant et après
 
@@ -55,6 +51,11 @@ Le site démo intercepte les liens internes dans l’iframe et garde le jeton en
 ## API Management
 
 Préfixe : `/api/v1/spaces/{space}/campaigns`.
+
+Pour travailler dans une campagne, ajoutez `?campaignId={id}` aux routes de l’espace
+`GET contents/{page}`, `POST contents/{page}/revisions` et `POST contents/{page}/transitions`.
+Fournissez la révision de la campagne dans `expectedVersion` (409 si périmée).
+Les révisions des deux brouillons partagent une numérotation commune.
 
 | Méthode et chemin | Corps | Droits |
 |---|---|---|
