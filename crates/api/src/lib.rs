@@ -116,6 +116,7 @@ struct Limits {
     management: DefaultKeyedRateLimiter<String>,
     mcp: DefaultKeyedRateLimiter<String>,
     login: DefaultKeyedRateLimiter<String>,
+    forms: DefaultKeyedRateLimiter<String>,
 }
 
 fn nz(n: u32) -> NonZeroU32 {
@@ -141,6 +142,7 @@ impl Limits {
                 Quota::per_minute(nz(cfg.rate_login_per_min))
                     .allow_burst(nz(cfg.rate_login_per_min)),
             ),
+            forms: DefaultKeyedRateLimiter::keyed(Quota::per_minute(nz(10))),
         }
     }
 }
@@ -238,6 +240,7 @@ pub fn router(app: App, cfg: Arc<Config>, metrics: Option<PrometheusHandle>) -> 
         .route("/health/ready", get(ready))
         .route("/metrics", get(metrics_endpoint))
         .route("/assistant-review", get(review_page))
+        .route("/relecture", get(client_review_page))
         .route("/assistant-review/job", axum::routing::post(review_job))
         .with_state(state.clone())
         .nest("/api/v1", epiccms_management::router(api_state))
@@ -292,6 +295,23 @@ async fn review_page(State(s): State<HttpState>) -> Response {
 <style>html,body{margin:0;height:100%}iframe{border:0;width:100%;height:100%;display:block}</style>\
 <script src=\"/review.js\" defer></script></head><body></body></html>",
         ),
+    )
+        .into_response()
+}
+
+/// Page of a client review: the token stays in the address fragment, read by the script.
+async fn client_review_page() -> Response {
+    (
+        [
+            (header::CACHE_CONTROL, "no-store"),
+            (header::REFERRER_POLICY, "no-referrer"),
+        ],
+        axum::response::Html(concat!(
+            "<!doctype html><html lang=\"fr\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">",
+            "<meta name=\"robots\" content=\"noindex\"><title>Relecture</title><style>",
+            "*{box-sizing:border-box}html,body{margin:0;height:100%}body{display:flex;font:15px/1.5 system-ui,sans-serif;color:#1b1a22;background:#f6f5f1}.site{flex:1;min-width:0}.site iframe{border:0;width:100%;height:100%;display:block;background:#fff}epic-site-frame{display:block;height:100%}aside{width:360px;flex:none;overflow:auto;padding:24px;background:#fff;border-left:1px solid #e3e0d8}h1{font-size:20px;line-height:1.3;margin:2px 0}small,.muted,.about{color:#66636f;font-size:13px}form,.decision{display:grid;gap:8px;margin:18px 0}label{font-weight:600}input,textarea{font:inherit;padding:10px 12px;border:1px solid #cbc7bc;border-radius:8px;width:100%}button{font:600 15px/1.2 system-ui,sans-serif;padding:11px 14px;border:1px solid #cbc7bc;border-radius:8px;background:#fff;color:inherit;cursor:pointer}button:disabled{opacity:.5}button:focus-visible,input:focus-visible,textarea:focus-visible{outline:3px solid #a99fff}button[type=submit]{background:#5b4bff;border-color:#5b4bff;color:#fff}.ok{background:#18865a;border-color:#18865a;color:#fff}.link{border:0;padding:0;color:#4a39ec;background:none;font-size:13px}.about{margin:0}.error{color:#c8322f;margin:0}.answer{margin:0;font-weight:600}.approved{color:#18865a}.changes{color:#a76a00}.comments{list-style:none;padding:0;margin:0}.comments li{border-top:1px solid #e3e0d8;padding:12px 0}.comments p{margin:4px 0;white-space:pre-wrap;overflow-wrap:anywhere}.resolved{opacity:.6}.done{color:#18865a;font-size:13px}.solo{margin:20vh auto;max-width:32em;padding:24px}@media(max-width:800px){body{flex-direction:column}.site{flex:none;height:62vh}aside{width:auto;border-left:0;border-top:1px solid #e3e0d8}}",
+            "</style><script src=\"/client-review.js\" defer></script></head><body></body></html>",
+        )),
     )
         .into_response()
 }
@@ -415,7 +435,12 @@ fn problem(status: StatusCode, code: &str, detail: &str) -> Response {
 async fn guard(State(s): State<HttpState>, mut req: Request, next: Next) -> Response {
     let path = req.uri().path().to_string();
     let key = rate_key(&req);
-    let limited = if path.starts_with("/delivery/") || path.starts_with("/preview/") {
+    let limited = if req.method() == axum::http::Method::POST && path.starts_with("/delivery/") {
+        s.limits
+            .forms
+            .check_key(&format!("form:{}", client_ip(&req)))
+            .is_err()
+    } else if path.starts_with("/delivery/") || path.starts_with("/preview/") {
         s.limits.delivery.check_key(&key).is_err()
     } else if path.starts_with("/mcp") {
         s.limits.mcp.check_key(&key).is_err()

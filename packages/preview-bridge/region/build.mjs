@@ -9,6 +9,7 @@ mkdirSync(at('../dist'), { recursive: true });
 copyFileSync(demo('render-core.js'), at('../dist/render-core.js'));
 copyFileSync(demo('theme.js'), at('../dist/theme.js'));
 copyFileSync(at('./epic-region.js'), at('../dist/epic-region.js'));
+copyFileSync(at('./forms.js'), at('../dist/forms.js'));
 
 // Without an EpicCMS theme, a region blends into the host page: font, colours, borders and
 // radius come from the page. Bootstrap variables are used when present (Shopware,

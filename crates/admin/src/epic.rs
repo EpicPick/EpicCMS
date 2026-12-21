@@ -115,6 +115,14 @@ pub fn Epic(#[prop(into)] slug: Signal<String>) -> impl IntoView {
     let busy = RwSignal::new(false);
     let input = RwSignal::new(String::new());
     let messages = RwSignal::new(Vec::<Msg>::new());
+    let prepared = state().epic_prompt;
+    Effect::new(move |_| {
+        if let Some(text) = prepared.get() {
+            prepared.set(None);
+            input.set(text);
+            open.set(true);
+        }
+    });
     let site = Memo::new(move |_| {
         messages.with(|rows| {
             rows.iter().rev().find_map(|m| {

@@ -16,7 +16,9 @@ pub mod events {
     pub const ASSET_ARCHIVED: &str = "asset.archived";
     pub const COMPONENT_CHANGED: &str = "component.changed";
     pub const PUBLICATION_REQUESTED: &str = "publication.requested";
-    pub const ALL: [&str; 10] = [
+    pub const FORM_SUBMITTED: &str = "form.submitted";
+    pub const REVIEW_UPDATED: &str = "review.updated";
+    pub const ALL: [&str; 12] = [
         CONTENT_CREATED,
         CONTENT_SAVED,
         CONTENT_PUBLISHED,
@@ -27,6 +29,8 @@ pub mod events {
         ASSET_ARCHIVED,
         COMPONENT_CHANGED,
         PUBLICATION_REQUESTED,
+        FORM_SUBMITTED,
+        REVIEW_UPDATED,
     ];
 }
 

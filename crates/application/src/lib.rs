@@ -15,6 +15,7 @@ pub mod audit;
 pub mod auth;
 pub mod cache;
 pub mod campaigns;
+pub mod checks;
 pub mod commerce;
 pub mod contents;
 pub mod delivery;
@@ -24,12 +25,14 @@ pub mod error;
 pub mod exchange;
 pub mod federation;
 pub mod folders;
+pub mod forms;
 pub mod idempotency;
 pub mod kits;
 pub mod mappers;
 pub mod outbox;
 pub mod preview;
 pub mod projects;
+pub mod reviews;
 pub mod saved;
 pub mod schemas;
 pub mod security;
@@ -58,6 +61,8 @@ pub struct AppConfig {
     pub max_upload_bytes: i64,
     pub image_max_side: u32,
     pub preview_ttl_minutes: i64,
+    /// Answers to forms are deleted after this many days.
+    pub form_retention_days: i32,
     pub approval_ttl_hours: i64,
     pub upload_ttl_minutes: i64,
     pub delivery_cache_ttl_secs: u64,
@@ -74,6 +79,7 @@ impl AppConfig {
             max_upload_bytes: 20 * 1024 * 1024,
             image_max_side: 1600,
             preview_ttl_minutes: 15,
+            form_retention_days: 365,
             approval_ttl_hours: 72,
             upload_ttl_minutes: 30,
             delivery_cache_ttl_secs: 300,

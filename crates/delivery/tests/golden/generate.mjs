@@ -33,6 +33,7 @@ const missing = { assetId: '0190bbbb-0000-7000-8000-00000000dead' };
 const url = { kind: 'url', url: 'https://exemple.fr/a?b=1&c="2"', label: 'Voir & comparer' };
 const page = { kind: 'content', contentId: '0190cccc-0000-7000-8000-000000000001' };
 const refs = {
+  forms: { base: 'https://cms.test/delivery/v1/shop/forms/0190/', query: '?locale=fr-FR' },
   contents: { '0190cccc-0000-7000-8000-000000000001': { path: '/a-propos' } },
   assets: { '0190bbbb-0000-7000-8000-000000000001': {
     url: 'https://cms.test/delivery/v1/shop/assets/1/bol.jpg', alt: 'Un bol', width: 1200, height: 800, size: 90000,
@@ -46,6 +47,10 @@ const b = (component, fields, items) => ({ component, fields: items ? { ...field
 const everything = [
   b('hero', { eyebrow: 'Atelier', title: 'Le <bois>', description: rich('Desc'), cta: url, image: img, variant: 'light' }),
   b('hero', { title: 'Sans image' }),
+  b('form', { heading: 'Écrivez-nous', text: 'Réponse sous 48 h', consent: 'J’accepte <tout>', success: 'Merci' }, [
+    b('form_field', { label: 'Nom', kind: 'text', required: true }), b('form_field', { label: 'E-mail', kind: 'email' }), b('form_field', { label: 'Tél.', kind: 'phone' }),
+    b('form_field', { label: 'Message', kind: 'textarea', required: true }), b('form_field', { label: 'Sujet', kind: 'choice', choices: 'Devis\n"Autre" & co\n' }), b('form_field', { label: 'Rappel', kind: 'checkbox' })]),
+  b('form', {}),
   { ...b('text', { heading: 'Style', body: rich('x') }), style: { background: 'soft', spaceTop: 'huge', spaceBottom: 'none', align: 'center', width: 'narrow', hideOn: 'mobile' } },
   { ...b('divider', {}), style: { background: 'url(x)', align: 'right' } },
   b('hero_split', { title: 'Split', text: rich('x'), cta: page, secondary: url, image: missing, image_side: 'left' }),

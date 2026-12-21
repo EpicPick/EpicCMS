@@ -19,7 +19,7 @@ sheet.replaceSync(theme.replace(':root', '.paper') + components + `
 
 // Custom schemas may use the same field names as a kit block. Never accept
 // arbitrary markup, element names, attributes or source URLs from the document.
-const tags = new Set('div section header aside figure figcaption blockquote article time nav ul ol li h1 h2 h3 h4 p span a b strong em code br hr table thead tbody tr th td details summary address dl dt dd small svg path img'.split(' '));
+const tags = new Set('div section header aside figure figcaption blockquote article time nav ul ol li h1 h2 h3 h4 p span a b strong em code br hr table thead tbody tr th td details summary address dl dt dd small svg path img form label input textarea select option button'.split(' '));
 function dom(node, space, routes, images) {
   if (!node || typeof node !== 'object') return document.createTextNode(String(node ?? ''));
   if (!tags.has(node.tag)) return document.createTextNode('');
@@ -27,7 +27,7 @@ function dom(node, space, routes, images) {
     ? document.createElementNS('http://www.w3.org/2000/svg', node.tag)
     : document.createElement(node.tag);
   const attrs = node.attrs || {};
-  for (const key of ['class', 'viewBox', 'fill', 'stroke', 'stroke-width', 'd', 'open', 'aria-hidden', 'aria-label']) {
+  for (const key of ['class', 'viewBox', 'fill', 'stroke', 'stroke-width', 'd', 'open', 'aria-hidden', 'aria-label', 'type', 'rows']) {
     if (attrs[key] != null && attrs[key] !== false && !/url\s*\(/i.test(attrs[key])) el.setAttribute(key, attrs[key]);
   }
   if (node.tag === 'img' && images?.has(attrs.src)) {
@@ -44,6 +44,7 @@ function dom(node, space, routes, images) {
     if (routes.has(attrs.href)) el.setAttribute('href', routes.get(attrs.href));
     else if (/^(mailto:[\w.+-]+@[\w.-]+|tel:\+?\d+)$/.test(attrs.href)) el.setAttribute('href', attrs.href);
   }
+  if (node.tag === 'form') el.inert = true; // a picture of the form: nothing can be sent
   for (const child of node.children || []) el.append(dom(child, space, routes, images));
   return el;
 }

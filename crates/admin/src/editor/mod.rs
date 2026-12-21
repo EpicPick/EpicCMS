@@ -1,12 +1,14 @@
 //! Visual editor: block tree, real site preview, contextual inspector, form mode,
 //! history, autosave with conflict handling and publication of an exact revision.
 mod assistant;
+mod checks;
 mod discussion;
 pub mod history;
 pub mod inspector;
 pub mod model;
 mod palette;
 pub mod preview;
+mod review;
 mod saved;
 mod schedule;
 mod style;
@@ -261,7 +263,9 @@ fn ContentEditor(space_slug: String, id: String) -> impl IntoView {
                 </div>
                 <span class="spacer"></span>
                 <crate::templates::SaveTemplate model=model/>
+                <checks::ChecksButton model=model/>
                 <discussion::DiscussionButton model=model/>
+                <review::ReviewButton model=model/>
                 <div class="segmented" role="group" aria-label="Locale">
                     {model.space.with_value(|s| s.locales.clone()).into_iter().map(|l| { let l2 = l.clone(); let l3 = l.clone(); let sw = switch_locale.clone(); view! {
                         <button aria-pressed=move || (model.locale.get() == l2).to_string() on:click=move |_| sw(l3.clone())>{l.clone()}</button>

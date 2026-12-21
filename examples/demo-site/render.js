@@ -43,7 +43,7 @@ export function blocks(list = [], refs = {}) {
 /** Renders a page (fields + references) into `root`. Returns asset ids not yet resolved. */
 export function renderPage(root, data) {
   const fields = data.content || {};
-  const refs = data.references || { contents: {}, assets: {} };
+  const refs = { ...(data.references || { contents: {}, assets: {} }), forms: data.forms };
   root.replaceChildren(...blocks(fields.body, refs));
   if (!fields.body || fields.body.length === 0) root.append(el('section', { class: 'text-block' }, el('h1', {}, fields.title || data.name || ''), el('p', { class: 'muted' }, 'Cette page ne contient encore aucune section.')));
   document.title = data.seo?.title || fields.title || 'Atelier Lumen';

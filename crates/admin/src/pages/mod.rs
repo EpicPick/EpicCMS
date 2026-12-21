@@ -7,3 +7,4 @@ pub mod dashboard;
 pub mod explorer;
 pub mod media;
 pub mod settings;
+pub mod submissions;

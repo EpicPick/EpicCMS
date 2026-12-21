@@ -26,6 +26,7 @@
   "pricing",
   "comparison",
   "contact",
+  "form",
   "newsletter",
   "media",
   "video",
@@ -1806,6 +1807,116 @@
   },
   {
    "category": "Conversion",
+   "icon": "text",
+   "tags": [
+    "formulaire",
+    "champ",
+    "élément"
+   ],
+   "schema": {
+    "key": "form_field",
+    "kind": "nested",
+    "name": "Champ de formulaire",
+    "fields": [
+     {
+      "key": "label",
+      "type": "text",
+      "label": "Question",
+      "required": true,
+      "maxLength": 160
+     },
+     {
+      "key": "kind",
+      "type": "select",
+      "label": "Type de réponse",
+      "options": [
+       "text",
+       "email",
+       "phone",
+       "textarea",
+       "choice",
+       "checkbox"
+      ],
+      "default": "text"
+     },
+     {
+      "key": "required",
+      "type": "boolean",
+      "label": "Réponse obligatoire",
+      "default": false
+     },
+     {
+      "key": "choices",
+      "type": "textarea",
+      "label": "Choix (un par ligne)",
+      "maxLength": 2000
+     }
+    ],
+    "previewField": "label"
+   }
+  },
+  {
+   "category": "Conversion",
+   "icon": "send",
+   "tags": [
+    "formulaire",
+    "contact",
+    "devis",
+    "message"
+   ],
+   "schema": {
+    "key": "form",
+    "kind": "nested",
+    "name": "Formulaire",
+    "description": "Les réponses arrivent dans Réponses.",
+    "fields": [
+     {
+      "key": "heading",
+      "type": "text",
+      "label": "Titre",
+      "maxLength": 120
+     },
+     {
+      "key": "text",
+      "type": "textarea",
+      "label": "Texte",
+      "maxLength": 400
+     },
+     {
+      "key": "items",
+      "type": "blocks",
+      "label": "Champs",
+      "allow": [
+       "form_field"
+      ],
+      "minItems": 1,
+      "maxItems": 30
+     },
+     {
+      "key": "consent",
+      "type": "textarea",
+      "label": "Accord demandé (case à cocher)",
+      "maxLength": 400
+     },
+     {
+      "key": "button_label",
+      "type": "text",
+      "label": "Texte du bouton",
+      "maxLength": 40,
+      "default": "Envoyer"
+     },
+     {
+      "key": "success",
+      "type": "textarea",
+      "label": "Message après l'envoi",
+      "maxLength": 300
+     }
+    ],
+    "previewField": "heading"
+   }
+  },
+  {
+   "category": "Conversion",
    "icon": "send",
    "tags": [
     "inscription",
@@ -2297,6 +2408,7 @@
        "pricing",
        "comparison",
        "contact",
+       "form",
        "newsletter",
        "media",
        "video",
@@ -2406,6 +2518,7 @@
        "pricing",
        "comparison",
        "contact",
+       "form",
        "newsletter",
        "media",
        "video",

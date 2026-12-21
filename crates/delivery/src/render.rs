@@ -476,6 +476,8 @@ pub const LABELS: &[(&str, &str)] = &[
     ("comparison", "Comparatif"),
     ("comparison_row", "Ligne"),
     ("contact", "Coordonnées"),
+    ("form", "Formulaire"),
+    ("form_field", "Champ de formulaire"),
     ("newsletter", "Lettre d'information"),
     ("media", "Média"),
     ("video", "Vidéo"),
@@ -900,6 +902,113 @@ fn render(component: &str, f: &Value, refs: &Value, ctx: &Ctx) -> Option<Node> {
                 .c(field("text", "p", get(f, "text"), &[("class", "lead")]))
                 .c(dl)
         }
+        "form_field" => {
+            let name = format!("f_{}", ctx.id);
+            let required = get(f, "required") == &Value::Bool(true);
+            let kind = get(f, "kind").as_str().unwrap_or("");
+            let label = f_el("span", "label").t(or(get(f, "label"), "")).done();
+            let mark = required.then(|| {
+                h("span")
+                    .s("class", "req")
+                    .s("aria-hidden", "true")
+                    .t(" *")
+                    .done()
+            });
+            if kind == "checkbox" {
+                h("label")
+                    .s("class", "form-check")
+                    .c(h("input")
+                        .s("type", "checkbox")
+                        .s("name", &name)
+                        .s("value", "oui")
+                        .flag("required", required))
+                    .c(label)
+                    .c(mark)
+            } else {
+                let control = match kind {
+                    "textarea" => h("textarea")
+                        .s("name", &name)
+                        .s("rows", "5")
+                        .s("maxlength", "5000")
+                        .flag("required", required),
+                    "choice" => {
+                        let mut select = h("select")
+                            .s("name", &name)
+                            .flag("required", required)
+                            .c(h("option").s("value", "").t("Choisir…"));
+                        for c in lines(get(f, "choices")) {
+                            select = select.c(h("option").s("value", &c).t(c.clone()));
+                        }
+                        select
+                    }
+                    _ => {
+                        let (ty, auto) = match kind {
+                            "email" => ("email", Some("email".to_string())),
+                            "phone" => ("tel", Some("tel".to_string())),
+                            _ => ("text", None),
+                        };
+                        h("input")
+                            .s("type", ty)
+                            .s("name", &name)
+                            .s("maxlength", "500")
+                            .a("autocomplete", auto)
+                            .flag("required", required)
+                    }
+                };
+                h("label")
+                    .s("class", "form-field")
+                    .c(h("span").c(label).c(mark))
+                    .c(control)
+            }
+        }
+        "form" => {
+            let action = refs.get("forms").map(|forms| {
+                format!(
+                    "{}{}{}",
+                    js_string(get(forms, "base")),
+                    ctx.id,
+                    or(get(forms, "query"), "")
+                )
+            });
+            let consent = opt(get(f, "consent")).map(|text| {
+                h("label")
+                    .s("class", "form-check")
+                    .c(h("input")
+                        .s("type", "checkbox")
+                        .s("name", "consent")
+                        .s("value", "oui")
+                        .flag("required", true))
+                    .c(f_el("span", "consent").t(text))
+                    .done()
+            });
+            h("section")
+                .s("class", "section form-block")
+                .c(heading(f, "h2"))
+                .c(field("text", "p", get(f, "text"), &[("class", "lead")]))
+                .c(h("form")
+                    .s("data-epic-form", &ctx.id)
+                    .s("method", "post")
+                    .a("action", action)
+                    .c(blocks(get(f, "items"), refs, &Ctx::default()))
+                    .c(h("div")
+                        .s("class", "form-trap")
+                        .s("aria-hidden", "true")
+                        .c(h("label").t("Site web").c(h("input")
+                            .s("type", "text")
+                            .s("name", "website")
+                            .s("tabindex", "-1")
+                            .s("autocomplete", "off"))))
+                    .c(consent)
+                    .c(h("button").s("class", "btn").s("type", "submit").c(f_el(
+                        "span",
+                        "button_label",
+                    )
+                    .t(or(get(f, "button_label"), "Envoyer"))))
+                    .c(h("p")
+                        .s("class", "form-status")
+                        .s("role", "status")
+                        .flag("data-epic-form-status", true)))
+        }
         "newsletter" => {
             let button = or(get(f, "button_label"), "S'inscrire");
             h("section")
@@ -1259,7 +1368,7 @@ fn style_classes(style: &Value) -> String {
 
 // ---------------------------------------------------------------- serialisation
 
-const VOID: &[&str] = &["br", "hr", "img", "source"];
+const VOID: &[&str] = &["br", "hr", "img", "source", "input"];
 
 fn esc(s: &str, out: &mut String) {
     for c in s.chars() {
@@ -1309,6 +1418,22 @@ pub fn blocks_html(list: &Value, refs: &Value) -> String {
     for n in blocks(list, refs, &Ctx::default()) {
         to_html(&n, &mut out);
     }
+    out
+}
+
+/// Page shown after a form sent without script.
+pub fn form_reply(message: &str, back: Option<&str>) -> String {
+    let mut out = String::from(
+        "<!doctype html><html lang=\"fr\"><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width\"><title>Formulaire</title><body style=\"font:18px/1.6 system-ui;max-width:36em;margin:18vh auto;padding:0 24px\"><p>",
+    );
+    esc(message, &mut out);
+    out.push_str("</p>");
+    if let Some(url) = back {
+        out.push_str("<p><a href=\"");
+        esc(url, &mut out);
+        out.push_str("\">Retour à la page</a></p>");
+    }
+    out.push_str("</body></html>");
     out
 }
 
@@ -1552,7 +1677,17 @@ pub fn region(r: &Region) -> String {
         out.push('"');
     }
     out.push('>');
-    out.push_str(&blocks_html(get(fields, r.field), refs));
+    let mut refs = refs.clone();
+    if let (Some(o), Some(id)) = (refs.as_object_mut(), get(data, "id").as_str()) {
+        o.insert(
+            "forms".into(),
+            serde_json::json!({
+                "base": format!("{}/delivery/v1/{}/forms/{id}/", r.cms.trim_end_matches('/'), r.space),
+                "query": format!("?locale={}", js_string(get(data, "locale"))),
+            }),
+        );
+    }
+    out.push_str(&blocks_html(get(fields, r.field), &refs));
     out.push_str("</div>");
     if r.shadow {
         out.push_str("</template>");

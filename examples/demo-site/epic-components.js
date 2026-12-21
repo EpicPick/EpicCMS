@@ -56,6 +56,8 @@ const examples = {
   tabs: { heading: 'Nos domaines', items: [item('tab_item', tab_item), item('tab_item', { label: 'Salon', body: rich('Bibliothèques, buffets et tables basses.') })] },
   accordion: { heading: 'Détails', items: [item('accordion_item', accordion_item), item('accordion_item', { title: 'Livrez-vous ?', body: rich('Oui, dans toute la région lyonnaise.') })] },
   table: { heading: 'Essences', rows: 'Essence;Origine;Teinte\nChêne;France;Blond\nNoyer;France;Brun', header: true, caption: 'Disponibilités 2027' },
+  form: { heading: 'Parlons de votre projet', text: 'Nous répondons sous 48 heures.', items: [item('form_field', { label: 'Votre nom', kind: 'text', required: true }), item('form_field', { label: 'E-mail', kind: 'email', required: true }), item('form_field', { label: 'Votre message', kind: 'textarea' })] },
+  form_field: { label: 'Votre nom', kind: 'text', required: true },
   divider: { style: 'ornament' },
   breadcrumb: { items: [item('link_item', { link: { kind: 'url', url: '/', label: 'Accueil' } }), item('link_item', { link: { kind: 'url', url: '/services', label: 'Services' } })] },
   toc: { title: 'Sommaire' },

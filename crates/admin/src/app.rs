@@ -24,6 +24,7 @@ pub fn App() -> impl IntoView {
                     <Route path=path!("") view=crate::pages::dashboard::Dashboard/>
                     <Route path=path!("contents") view=crate::pages::contents::Contents/>
                     <Route path=path!("campaigns") view=crate::pages::campaigns::Campaigns/>
+                    <Route path=path!("submissions") view=crate::pages::submissions::Submissions/>
                     <Route path=path!("components") view=crate::pages::components::Components/>
                     <Route path=path!("media") view=crate::pages::media::Media/>
                     <Route path=path!("settings") view=crate::pages::settings::Settings/>
@@ -264,6 +265,7 @@ fn Shell() -> impl IntoView {
                 <NavLink href=Signal::derive(base) icon="home" label="Accueil" exact=true/>
                 <NavLink href=Signal::derive(move || format!("{}/contents", base())) icon="content" label="Contenus"/>
                 <NavLink href=Signal::derive(move || format!("{}/campaigns", base())) icon="calendar" label="Campagnes"/>
+                <NavLink href=Signal::derive(move || format!("{}/submissions", base())) icon="inbox" label="Réponses"/>
                 <NavLink href=Signal::derive(move || format!("{}/components", base())) icon="schema" label="Composants"/>
                 <NavLink href=Signal::derive(move || format!("{}/media", base())) icon="media" label="Médias"/>
                 <div class="rail-label">"Pilotage"</div>

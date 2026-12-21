@@ -38,6 +38,8 @@ async function publicMode() {
     ]);
     applyTheme(theme);
     if (!page) return notFound();
+    page.forms = { base: `${config.cms}/delivery/v1/${config.space}/forms/${page.id}/`, query: `?locale=${page.locale}` };
+    import(`${config.cms}/sdk/forms.js`).then(({ enhanceForms }) => enhanceForms(app)).catch(() => {});
     renderPage(app, page);
     renderHeader(document.querySelector('.site-header'), head);
     renderFooter(footer, foot);

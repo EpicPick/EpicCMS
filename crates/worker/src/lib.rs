@@ -50,6 +50,7 @@ pub fn backoff_secs(attempts: i32) -> i64 {
 pub async fn run(app: App, cfg: WorkerConfig, shutdown: watch::Receiver<bool>) {
     tokio::join!(
         images(&app, cfg.poll_interval, shutdown.clone()),
+        retention(&app, shutdown.clone()),
         events_loop(&app, &cfg, shutdown)
     );
 }
@@ -64,6 +65,21 @@ async fn images(app: &App, interval: Duration, mut shutdown: watch::Receiver<boo
         tokio::select! {
             _=tokio::time::sleep(interval)=>{},
             changed=shutdown.changed()=>if changed.is_err(){return},
+        }
+    }
+}
+
+/// Deletes old answers to forms, once an hour.
+async fn retention(app: &App, mut shutdown: watch::Receiver<bool>) {
+    while !*shutdown.borrow() {
+        match epiccms_persistence::forms::purge(&app.db, app.config.form_retention_days).await {
+            Ok(0) => {}
+            Ok(n) => tracing::info!(n, "old form answers deleted"),
+            Err(e) => tracing::warn!(error = %e, "form retention deferred"),
+        }
+        tokio::select! {
+            _ = tokio::time::sleep(Duration::from_secs(3600)) => {},
+            changed = shutdown.changed() => if changed.is_err() { return },
         }
     }
 }

@@ -18,7 +18,7 @@ export const LABELS = {
   feature_item: 'Avantage', team: 'Équipe', team_member: 'Membre', testimonials: 'Témoignages', testimonial: 'Témoignage',
   logos: 'Logos clients', logo_item: 'Logo', gallery: 'Galerie', gallery_item: 'Image', cta_banner: "Appel à l'action",
   pricing: 'Tarifs', pricing_plan: 'Offre', comparison: 'Comparatif', comparison_row: 'Ligne', contact: 'Coordonnées',
-  newsletter: "Lettre d'information", media: 'Média', video: 'Vidéo', map: "Plan d'accès", embed: 'Contenu externe',
+  form: 'Formulaire', form_field: 'Champ de formulaire', newsletter: "Lettre d'information", media: 'Média', video: 'Vidéo', map: "Plan d'accès", embed: 'Contenu externe',
   faq: 'FAQ', faq_item: 'Question', tabs: 'Onglets', tab_item: 'Onglet', accordion: 'Accordéon', accordion_item: 'Panneau',
   table: 'Tableau', divider: 'Séparateur', breadcrumb: "Fil d'Ariane", toc: 'Sommaire', link_list: 'Liste de liens', link_item: 'Lien',
   products: 'Produits', product_item: 'Produit', category_products: 'Produits d’une catégorie',
@@ -170,6 +170,25 @@ export const renderers = {
     f.phone ? [h('dt', {}, 'Téléphone'), h('dd', {}, h('a', { href: `tel:${String(f.phone).replace(/[^+\d]/g, '')}` }, f.phone))] : null,
     f.address ? [h('dt', {}, 'Adresse'), h('dd', { class: 'pre' }, f.address)] : null,
     f.hours ? [h('dt', {}, 'Horaires'), h('dd', { class: 'pre' }, f.hours)] : null)),
+  form_field: (f, refs, ctx) => {
+    const name = `f_${ctx?.id || ''}`;
+    const required = f.required === true;
+    const label = h('span', { 'data-epic-field': 'label' }, f.label || '');
+    const mark = required ? h('span', { class: 'req', 'aria-hidden': 'true' }, ' *') : null;
+    if (f.kind === 'checkbox') return h('label', { class: 'form-check' }, h('input', { type: 'checkbox', name, value: 'oui', required }), label, mark);
+    const control = f.kind === 'textarea' ? h('textarea', { name, rows: '5', maxlength: '5000', required })
+      : f.kind === 'choice' ? h('select', { name, required }, h('option', { value: '' }, 'Choisir…'), lines(f.choices).map((c) => h('option', { value: c }, c)))
+        : h('input', { type: f.kind === 'email' ? 'email' : f.kind === 'phone' ? 'tel' : 'text', name, maxlength: '500', autocomplete: f.kind === 'email' ? 'email' : f.kind === 'phone' ? 'tel' : null, required });
+    return h('label', { class: 'form-field' }, h('span', {}, label, mark), control);
+  },
+  // `refs.forms`: address of the submissions of this page, "…/forms/{content}/" + block + "?locale=…"
+  form: (f, refs, ctx) => h('section', { class: 'section form-block' }, heading(f), field('text', 'p', f.text, { class: 'lead' }),
+    h('form', { 'data-epic-form': ctx?.id || '', method: 'post', action: refs.forms ? `${refs.forms.base}${ctx?.id || ''}${refs.forms.query || ''}` : null },
+      blocks(f.items, refs),
+      h('div', { class: 'form-trap', 'aria-hidden': 'true' }, h('label', {}, 'Site web', h('input', { type: 'text', name: 'website', tabindex: '-1', autocomplete: 'off' }))),
+      f.consent ? h('label', { class: 'form-check' }, h('input', { type: 'checkbox', name: 'consent', value: 'oui', required: true }), h('span', { 'data-epic-field': 'consent' }, f.consent)) : null,
+      h('button', { class: 'btn', type: 'submit' }, h('span', { 'data-epic-field': 'button_label' }, f.button_label || 'Envoyer')),
+      h('p', { class: 'form-status', role: 'status', 'data-epic-form-status': true }))),
   newsletter: (f, refs) => h('section', { class: 'cta cta-light newsletter' }, h('div', {}, h('h2', { 'data-epic-field': 'title' }, f.title || ''), field('text', 'p', f.text), field('privacy', 'p', f.privacy, { class: 'small muted' })),
     h('div', { class: 'actions' }, link(f.action, refs, 'btn', f.button_label || "S'inscrire"))),
   // ---------------------------------------------------------------- media
@@ -274,7 +293,7 @@ export function blocks(list = [], refs = {}, ctx = {}) {
   });
 }
 
-const VOID = new Set(['br', 'hr', 'img', 'source']);
+const VOID = new Set(['br', 'hr', 'img', 'source', 'input']);
 const escHtml = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 
 /** Serialises a tree to HTML (server rendering). Text and attributes are escaped. */

@@ -8,7 +8,7 @@
 
 pub mod render;
 
-use axum::extract::{Path, Query, Request, State};
+use axum::extract::{FromRequest, Path, Query, Request, State};
 use axum::http::{HeaderMap, HeaderValue, Method, StatusCode, header};
 use axum::middleware::{self, Next};
 use axum::response::{IntoResponse, Response};
@@ -82,6 +82,10 @@ pub fn delivery_router(app: App) -> Router {
     Router::new()
         .route("/{space}/content", get(by_slug))
         .route("/{space}/render", get(render_region))
+        .route(
+            "/{space}/forms/{content}/{block}",
+            axum::routing::post(submit_form),
+        )
         .route("/{space}/contents", get(list))
         .route("/{space}/contents/{id}", get(by_id))
         .route("/{space}/sitemap", get(sitemap))
@@ -109,7 +113,7 @@ fn cors_headers(h: &mut HeaderMap, origin: &str) {
     }
     h.insert(
         header::ACCESS_CONTROL_ALLOW_METHODS,
-        HeaderValue::from_static("GET, OPTIONS"),
+        HeaderValue::from_static("GET, POST, OPTIONS"),
     );
     h.insert(
         header::ACCESS_CONTROL_ALLOW_HEADERS,
@@ -186,7 +190,7 @@ struct RenderQuery {
 }
 
 /// Bumped whenever the markup changes, so cached fragments are not reused.
-const RENDER_VERSION: &str = "2";
+const RENDER_VERSION: &str = "3";
 
 /// HTML fragment of a published content (ADR-010).
 async fn render_region(
@@ -283,6 +287,84 @@ async fn render_region(
         HeaderValue::from_static("nosniff"),
     );
     Ok(res)
+}
+
+#[derive(Deserialize, Default)]
+struct FormQuery {
+    locale: Option<String>,
+}
+
+/// Public and anonymous: a visitor answers a form of a published page.
+async fn submit_form(
+    State(app): State<App>,
+    Path((space, content, block)): Path<(String, Uuid, Uuid)>,
+    Query(q): Query<FormQuery>,
+    req: Request,
+) -> R<Response> {
+    let json = req
+        .headers()
+        .get(header::CONTENT_TYPE)
+        .and_then(|v| v.to_str().ok())
+        .is_some_and(|v| v.starts_with("application/json"));
+    let back = req
+        .headers()
+        .get(header::REFERER)
+        .and_then(|v| v.to_str().ok())
+        .filter(|v| v.starts_with("https://") || v.starts_with("http://"))
+        .map(str::to_string);
+    let body = axum::body::to_bytes(req.into_body(), 256 * 1024)
+        .await
+        .map_err(|_| AppError::PayloadTooLarge("form".into()))?;
+    let answers: std::collections::HashMap<String, String> = if json {
+        serde_json::from_slice(&body).map_err(|_| AppError::bad("invalid answers"))?
+    } else {
+        let req = Request::builder()
+            .method(Method::POST)
+            .header(header::CONTENT_TYPE, "application/x-www-form-urlencoded")
+            .body(axum::body::Body::from(body))
+            .map_err(|e| AppError::Internal(e.to_string()))?;
+        axum::Form::from_request(req, &())
+            .await
+            .map(|axum::Form(v)| v)
+            .map_err(|_| AppError::bad("invalid answers"))?
+    };
+    let result = epiccms_application::forms::submit(
+        &app,
+        &space,
+        content,
+        block,
+        q.locale.as_deref(),
+        answers,
+    )
+    .await;
+    if json {
+        return Ok(Json(serde_json::json!({"message": result?.message})).into_response());
+    }
+    // without script, the visitor needs a page in return
+    let (status, message) = match result {
+        Ok(r) => (StatusCode::OK, r.message),
+        Err(AppError::Validation(issues)) => (
+            StatusCode::UNPROCESSABLE_ENTITY,
+            issues
+                .into_iter()
+                .map(|i| i.message)
+                .collect::<Vec<_>>()
+                .join(" "),
+        ),
+        Err(e) => return Err(e.into()),
+    };
+    Ok((
+        status,
+        [
+            (header::CONTENT_TYPE, "text/html; charset=utf-8"),
+            (
+                header::CONTENT_SECURITY_POLICY,
+                "default-src 'none'; style-src 'unsafe-inline'",
+            ),
+        ],
+        render::form_reply(&message, back.as_deref()),
+    )
+        .into_response())
 }
 
 #[derive(Deserialize, Default)]

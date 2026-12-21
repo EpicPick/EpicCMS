@@ -101,6 +101,29 @@ pub fn router(state: ApiState) -> Router {
             post(schedule_campaign),
         )
         .route("/spaces/{space}/campaigns/{id}/stop", post(stop_campaign))
+        .route("/spaces/{space}/forms", get(list_forms))
+        .route("/spaces/{space}/forms/submissions", get(list_submissions))
+        .route(
+            "/spaces/{space}/forms/submissions/{id}",
+            patch(read_submission).delete(delete_submission),
+        )
+        .route("/spaces/{space}/forms/{id}/export", get(export_form))
+        .route(
+            "/spaces/{space}/contents/{id}/reviews",
+            get(list_reviews).post(create_review),
+        )
+        .route(
+            "/spaces/{space}/contents/{id}/reviews/{link}",
+            delete(revoke_review),
+        )
+        .route(
+            "/spaces/{space}/contents/{id}/reviews/comments/{comment}",
+            patch(resolve_comment),
+        )
+        .route("/client-review", post(open_review))
+        .route("/client-review/comments", post(client_comment))
+        .route("/client-review/decision", post(client_decision))
+        .route("/spaces/{space}/contents/{id}/checks", get(content_checks))
         .route("/spaces/{space}/template", put(mark_template))
         .route("/spaces/{space}/duplicate", post(duplicate_space))
         .route("/spaces/{space}/dashboard", get(dashboard))
@@ -787,6 +810,164 @@ async fn stop_campaign(
     let access = s.app.access(&auth.actor, &space).await?;
     Ok(Json(
         appl::campaigns::stop(&s.app, &auth.actor, &access, id).await?,
+    ))
+}
+async fn list_forms(
+    State(s): State<ApiState>,
+    auth: Auth,
+    Path(space): Path<String>,
+) -> R<Json<Vec<FormDto>>> {
+    let access = s.app.access(&auth.actor, &space).await?;
+    Ok(Json(appl::forms::forms(&s.app, &access).await?))
+}
+#[derive(serde::Deserialize)]
+struct SubmissionsQuery {
+    form: Option<Uuid>,
+    cursor: Option<String>,
+    limit: Option<i64>,
+}
+async fn list_submissions(
+    State(s): State<ApiState>,
+    auth: Auth,
+    Path(space): Path<String>,
+    Query(q): Query<SubmissionsQuery>,
+) -> R<Json<Page<SubmissionDto>>> {
+    let access = s.app.access(&auth.actor, &space).await?;
+    Ok(Json(
+        appl::forms::submissions(&s.app, &access, q.form, q.cursor.as_deref(), q.limit).await?,
+    ))
+}
+#[derive(serde::Deserialize)]
+struct ReadSubmission {
+    read: bool,
+}
+async fn read_submission(
+    State(s): State<ApiState>,
+    auth: Auth,
+    Path((space, id)): Path<(String, Uuid)>,
+    Json(req): Json<ReadSubmission>,
+) -> R<StatusCode> {
+    let access = s.app.access(&auth.actor, &space).await?;
+    appl::forms::set_read(&s.app, &access, id, req.read).await?;
+    Ok(StatusCode::NO_CONTENT)
+}
+async fn delete_submission(
+    State(s): State<ApiState>,
+    auth: Auth,
+    Path((space, id)): Path<(String, Uuid)>,
+) -> R<StatusCode> {
+    let access = s.app.access(&auth.actor, &space).await?;
+    appl::forms::delete(&s.app, &auth.actor, &access, id).await?;
+    Ok(StatusCode::NO_CONTENT)
+}
+async fn export_form(
+    State(s): State<ApiState>,
+    auth: Auth,
+    Path((space, id)): Path<(String, Uuid)>,
+) -> R<Response> {
+    let access = s.app.access(&auth.actor, &space).await?;
+    let csv = appl::forms::export(&s.app, &auth.actor, &access, id).await?;
+    Ok((
+        [
+            (axum::http::header::CONTENT_TYPE, "text/csv; charset=utf-8"),
+            (
+                axum::http::header::CONTENT_DISPOSITION,
+                "attachment; filename=\"reponses.csv\"",
+            ),
+            (axum::http::header::CACHE_CONTROL, "no-store"),
+        ],
+        csv,
+    )
+        .into_response())
+}
+async fn content_checks(
+    State(s): State<ApiState>,
+    auth: Auth,
+    Path((space, id)): Path<(String, Uuid)>,
+    Query(q): Query<SavedBlocksQuery>,
+) -> R<Json<Vec<CheckDto>>> {
+    let access = s.app.access(&auth.actor, &space).await?;
+    Ok(Json(
+        appl::checks::report(&s.app, &access, id, q.locale.as_deref()).await?,
+    ))
+}
+async fn list_reviews(
+    State(s): State<ApiState>,
+    auth: Auth,
+    Path((space, id)): Path<(String, Uuid)>,
+    Query(q): Query<SavedBlocksQuery>,
+) -> R<Json<Vec<ReviewLinkDto>>> {
+    let access = s.app.access(&auth.actor, &space).await?;
+    Ok(Json(
+        appl::reviews::list(&s.app, &access, id, q.locale.as_deref()).await?,
+    ))
+}
+async fn create_review(
+    State(s): State<ApiState>,
+    auth: Auth,
+    Path((space, id)): Path<(String, Uuid)>,
+    Json(req): Json<CreateReviewLinkRequest>,
+) -> R<Json<ReviewLinkDto>> {
+    let access = s.app.access(&auth.actor, &space).await?;
+    Ok(Json(
+        appl::reviews::create(&s.app, &auth.actor, &access, id, req).await?,
+    ))
+}
+async fn revoke_review(
+    State(s): State<ApiState>,
+    auth: Auth,
+    Path((space, id, link)): Path<(String, Uuid, Uuid)>,
+) -> R<StatusCode> {
+    let access = s.app.access(&auth.actor, &space).await?;
+    appl::reviews::revoke(&s.app, &auth.actor, &access, id, link).await?;
+    Ok(StatusCode::NO_CONTENT)
+}
+#[derive(serde::Deserialize)]
+struct ResolveComment {
+    resolved: bool,
+}
+async fn resolve_comment(
+    State(s): State<ApiState>,
+    auth: Auth,
+    Path((space, id, comment)): Path<(String, Uuid, Uuid)>,
+    Json(req): Json<ResolveComment>,
+) -> R<StatusCode> {
+    let access = s.app.access(&auth.actor, &space).await?;
+    appl::reviews::resolve(&s.app, &access, id, comment, req.resolved).await?;
+    Ok(StatusCode::NO_CONTENT)
+}
+
+/// The client has no account: the secret of the link is the only credential.
+fn review_token(headers: &axum::http::HeaderMap) -> &str {
+    headers
+        .get("x-review-token")
+        .and_then(|v| v.to_str().ok())
+        .unwrap_or_default()
+}
+async fn open_review(
+    State(s): State<ApiState>,
+    headers: axum::http::HeaderMap,
+) -> R<Json<ClientReviewDto>> {
+    Ok(Json(
+        appl::reviews::open(&s.app, review_token(&headers)).await?,
+    ))
+}
+async fn client_comment(
+    State(s): State<ApiState>,
+    headers: axum::http::HeaderMap,
+    Json(req): Json<ClientCommentRequest>,
+) -> R<Json<ReviewCommentDto>> {
+    Ok(Json(
+        appl::reviews::comment(&s.app, review_token(&headers), req).await?,
+    ))
+}
+async fn client_decision(
+    State(s): State<ApiState>,
+    headers: axum::http::HeaderMap,
+    Json(req): Json<ClientDecisionRequest>,
+) -> R<Json<ReviewDecision>> {
+    Ok(Json(
+        appl::reviews::decide(&s.app, review_token(&headers), req).await?,
     ))
 }
 #[derive(serde::Deserialize)]

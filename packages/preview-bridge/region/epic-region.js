@@ -7,6 +7,7 @@
 // bridge and redraws the region of the edited content from the draft, block by block.
 // Content is always rendered as text (render-core.js), never as HTML.
 import { blocks, renderers } from './render-core.js';
+import { enhanceForms } from './forms.js';
 
 const base = new URL('.', import.meta.url);
 const SVG = new Set(['svg', 'path']);
@@ -44,7 +45,7 @@ function rootOf(region) {
 
 class EpicRegion extends HTMLElement {
   connectedCallback() {
-    rootOf(this);
+    enhanceForms(rootOf(this));
   }
 }
 if (!customElements.get('epic-region')) customElements.define('epic-region', EpicRegion);

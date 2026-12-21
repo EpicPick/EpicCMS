@@ -123,3 +123,13 @@
 .s-width-full { max-width: none !important; margin-inline: 0 !important; border-radius: 0 !important; }
 @media (max-width: 700px) { .s-hide-mobile { display: none !important; } }
 @media (min-width: 701px) { .s-hide-desktop { display: none !important; } }
+/* forms */
+.form-block form { display: grid; gap: 16px; max-width: 640px; font-family: system-ui, sans-serif; }
+.form-field { display: grid; gap: 6px; font-weight: 600; font-size: 15px; }
+.form-field :is(input, select, textarea) { font: 400 16px/1.4 system-ui, sans-serif; color: inherit; background: color-mix(in srgb, var(--paper, #fff) 70%, #fff); border: 1.5px solid color-mix(in srgb, currentColor 30%, transparent); border-radius: 10px; padding: 11px 13px; width: 100%; box-sizing: border-box; }
+.form-field :is(input, select, textarea):focus-visible { outline: 3px solid color-mix(in srgb, var(--accent, #2f80ed) 40%, transparent); border-color: var(--accent, #2f80ed); }
+.form-block [aria-invalid] { border-color: #c0392b; }
+.form-check { display: flex; gap: 10px; align-items: flex-start; font-size: 15px; line-height: 1.5; } .form-check input { margin-top: 4px; accent-color: var(--accent, #2f80ed); }
+.req { color: #c0392b; } .form-block .btn { justify-self: start; border: 0; cursor: pointer; font: 600 16px/1.2 system-ui, sans-serif; }
+.form-trap { position: absolute; left: -9999px; width: 1px; height: 1px; overflow: hidden; }
+.form-status { margin: 0; min-height: 1.4em; font-weight: 600; } .form-status[data-state=ok] { color: #1f8a57; } .form-status[data-state=error] { color: #c0392b; }

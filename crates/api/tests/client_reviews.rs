@@ -1,0 +1,150 @@
+//! Client review links: one draft only, comments, answer tied to the version read.
+mod common;
+use common::*;
+use reqwest::{Client, Method, StatusCode};
+use serde_json::{Value, json};
+
+const C: &str = "/api/v1/spaces/alpha/contents";
+
+async fn client(env: &Env, token: &str, path: &str, body: Value) -> (StatusCode, Value) {
+    let r = Client::new()
+        .post(format!("{}/api/v1/client-review{path}", env.base))
+        .header("x-review-token", token)
+        .json(&body)
+        .send()
+        .await
+        .unwrap();
+    (r.status(), r.json().await.unwrap_or_default())
+}
+
+#[sqlx::test(migrator = "epiccms_persistence::MIGRATOR")]
+async fn a_client_reads_comments_and_answers(pool: sqlx::PgPool) {
+    let env = start(pool.clone()).await;
+    env.space("alpha", Some("http://localhost:4000/")).await;
+    env.space("beta", Some("http://localhost:4000/")).await;
+    let viewer = env.user("reader@example.org", "alpha", "viewer").await;
+    let page = env.page("alpha", "Accueil", "/accueil").await;
+    let other = env.page("alpha", "Secret", "/secret").await;
+    let id = page["id"].as_str().unwrap();
+    let base = format!("{C}/{id}/reviews");
+    let req = json!({"label":"Dupont","days":14});
+    assert_eq!(
+        viewer.post(&base, req.clone()).await.status(),
+        StatusCode::FORBIDDEN
+    );
+    assert_eq!(
+        env.admin
+            .post(
+                &format!("/api/v1/spaces/beta/contents/{id}/reviews"),
+                req.clone()
+            )
+            .await
+            .status(),
+        StatusCode::NOT_FOUND
+    );
+    let link = env.admin.ok(Method::POST, &base, req).await;
+    let url = link["url"].as_str().unwrap();
+    let (address, token) = url.split_once('#').unwrap();
+    assert!(address.ends_with("/relecture"));
+    assert!(env.admin.json(&base).await[0].get("url").is_none());
+
+    let (status, review) = client(&env, token, "", json!({})).await;
+    assert_eq!(status, StatusCode::OK, "{review}");
+    assert_eq!(review["revision"], 2);
+    let preview = review["session"]["token"].as_str().unwrap();
+    // the draft of this page, and nothing else
+    let read = async |content: &Value| {
+        env.delivery(
+            preview,
+            &format!(
+                "/preview/v1/alpha/contents/{}",
+                content["id"].as_str().unwrap()
+            ),
+        )
+        .await
+        .0
+    };
+    assert_eq!(read(&page).await, StatusCode::OK);
+    assert_eq!(read(&other).await, StatusCode::NOT_FOUND);
+    assert_eq!(
+        Client::new()
+            .get(format!("{}{C}", env.base))
+            .bearer_auth(token)
+            .send()
+            .await
+            .unwrap()
+            .status(),
+        StatusCode::UNAUTHORIZED
+    );
+
+    let block = page["document"]["fields"]["body"][0]["id"].clone();
+    let (status, _) = client(
+        &env,
+        token,
+        "/comments",
+        json!({"author":" ","message":"x"}),
+    )
+    .await;
+    assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY);
+    let (status, c) = client(
+        &env,
+        token,
+        "/comments",
+        json!({"author":"Mme Dupont","message":"Plus grand","blockId":block}),
+    )
+    .await;
+    assert_eq!((status, &c["revision"]), (StatusCode::OK, &json!(2)));
+    let one = format!("{base}/comments/{}", c["id"].as_str().unwrap());
+    assert_eq!(
+        env.admin
+            .patch(&one, json!({"resolved":true}))
+            .await
+            .status(),
+        StatusCode::NO_CONTENT
+    );
+
+    // an answer about an older version is refused
+    let answer =
+        |revision: i64| json!({"author":"Mme Dupont","decision":"approved","revision":revision});
+    assert_eq!(
+        client(&env, token, "/decision", answer(1)).await.0,
+        StatusCode::CONFLICT
+    );
+    assert_eq!(
+        client(&env, token, "/decision", answer(2)).await.0,
+        StatusCode::OK
+    );
+    let listed = env.admin.json(&base).await;
+    assert_eq!(listed[0]["decision"]["decision"], "approved");
+    assert_eq!(listed[0]["comments"][0]["resolved"], true);
+    // approving publishes nothing
+    let content = env.admin.json(&format!("{C}/{id}")).await;
+    assert_eq!(content["publishedVersion"], json!(null));
+
+    let revoke = format!("{base}/{}", listed[0]["id"].as_str().unwrap());
+    assert_eq!(
+        env.admin
+            .send(Method::DELETE, &revoke, json!({}))
+            .await
+            .status(),
+        StatusCode::NO_CONTENT
+    );
+    assert_eq!(
+        client(&env, token, "", json!({})).await.0,
+        StatusCode::NOT_FOUND
+    );
+
+    let link = env
+        .admin
+        .ok(Method::POST, &base, json!({"label":"Martin","days":1}))
+        .await;
+    let token = link["url"].as_str().unwrap().split_once('#').unwrap().1;
+    sqlx::query("UPDATE review_links SET expires_at = now()")
+        .execute(&pool)
+        .await
+        .unwrap();
+    assert_eq!(
+        client(&env, token, "", json!({})).await.0,
+        StatusCode::NOT_FOUND
+    );
+}

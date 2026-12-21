@@ -526,6 +526,112 @@ paths:
         - {name: space, in: path, required: true, schema: {type: string}}
         - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
       responses: {"200": {description: OK}, "4XX": {$ref: "#/components/responses/Problem"}}
+  /api/v1/spaces/{space}/forms:
+    get:
+      summary: "Formulaires ayant reçu des réponses"
+      x-required-scope: "submissions:read"
+      parameters:
+        - {name: space, in: path, required: true, schema: {type: string}}
+      responses: {"200": {description: OK}, "4XX": {$ref: "#/components/responses/Problem"}}
+  /api/v1/spaces/{space}/forms/submissions:
+    get:
+      summary: "Réponses reçues"
+      x-required-scope: "submissions:read"
+      parameters:
+        - {name: space, in: path, required: true, schema: {type: string}}
+        - {name: form, in: query, schema: {type: string, format: uuid}, description: Identifiant du bloc formulaire}
+        - {name: cursor, in: query, schema: {type: string}}
+        - {name: limit, in: query, schema: {type: integer, maximum: 100}}
+      responses: {"200": {description: OK}, "4XX": {$ref: "#/components/responses/Problem"}}
+  /api/v1/spaces/{space}/forms/submissions/{id}:
+    patch:
+      summary: "Marquer une réponse comme lue ou non lue"
+      x-required-scope: "submissions:read"
+      parameters:
+        - {name: space, in: path, required: true, schema: {type: string}}
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody: {required: true, content: {application/json: {schema: {type: object, required: [read], properties: {read: {type: boolean}}}}}}
+      responses: {"204": {description: Fait}, "4XX": {$ref: "#/components/responses/Problem"}}
+    delete:
+      summary: "Supprimer une réponse"
+      x-required-scope: "content:destructive"
+      parameters:
+        - {name: space, in: path, required: true, schema: {type: string}}
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      responses: {"204": {description: Fait}, "4XX": {$ref: "#/components/responses/Problem"}}
+  /api/v1/spaces/{space}/forms/{id}/export:
+    get:
+      summary: "Réponses d’un formulaire en CSV"
+      x-required-scope: "submissions:read"
+      parameters:
+        - {name: space, in: path, required: true, schema: {type: string}}
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      responses: {"200": {description: OK}, "4XX": {$ref: "#/components/responses/Problem"}}
+  /api/v1/spaces/{space}/contents/{id}/reviews:
+    get:
+      summary: "Liens de relecture d’un brouillon"
+      x-required-scope: "content:read"
+      parameters:
+        - {name: space, in: path, required: true, schema: {type: string}}
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+        - {name: locale, in: query, schema: {type: string}}
+      responses: {"200": {description: OK}, "4XX": {$ref: "#/components/responses/Problem"}}
+    post:
+      summary: "Créer un lien de relecture (adresse renvoyée une seule fois)"
+      x-required-scope: "content:write"
+      parameters:
+        - {name: space, in: path, required: true, schema: {type: string}}
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody: {required: true, content: {application/json: {schema: {type: object, required: [label, days], properties: {label: {type: string, maxLength: 120}, locale: {type: string}, days: {type: integer, minimum: 1, maximum: 90}}}}}}
+      responses: {"200": {description: OK}, "4XX": {$ref: "#/components/responses/Problem"}}
+  /api/v1/spaces/{space}/contents/{id}/reviews/{link}:
+    delete:
+      summary: "Supprimer un lien et ses commentaires"
+      x-required-scope: "content:write"
+      parameters:
+        - {name: space, in: path, required: true, schema: {type: string}}
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+        - {name: link, in: path, required: true, schema: {type: string, format: uuid}}
+      responses: {"204": {description: Fait}, "4XX": {$ref: "#/components/responses/Problem"}}
+  /api/v1/spaces/{space}/contents/{id}/reviews/comments/{comment}:
+    patch:
+      summary: "Marquer un commentaire comme traité"
+      x-required-scope: "content:write"
+      parameters:
+        - {name: space, in: path, required: true, schema: {type: string}}
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+        - {name: comment, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody: {required: true, content: {application/json: {schema: {type: object, required: [resolved], properties: {resolved: {type: boolean}}}}}}
+      responses: {"204": {description: Fait}, "4XX": {$ref: "#/components/responses/Problem"}}
+  /api/v1/client-review:
+    post:
+      summary: "Ouvrir une relecture (client sans compte)"
+      parameters:
+        - {name: x-review-token, in: header, required: true, schema: {type: string}, description: Secret du lien}
+      responses: {"200": {description: OK}, "4XX": {$ref: "#/components/responses/Problem"}}
+  /api/v1/client-review/comments:
+    post:
+      summary: "Commenter la page ou un bloc"
+      parameters:
+        - {name: x-review-token, in: header, required: true, schema: {type: string}, description: Secret du lien}
+      requestBody: {required: true, content: {application/json: {schema: {type: object, required: [author, message], properties: {author: {type: string, maxLength: 80}, message: {type: string, maxLength: 2000}, blockId: {type: [string, "null"], format: uuid}}}}}}
+      responses: {"200": {description: OK}, "4XX": {$ref: "#/components/responses/Problem"}}
+  /api/v1/client-review/decision:
+    post:
+      summary: "Valider la page ou demander des modifications"
+      parameters:
+        - {name: x-review-token, in: header, required: true, schema: {type: string}, description: Secret du lien}
+      requestBody: {required: true, content: {application/json: {schema: {type: object, required: [author, decision, revision], properties: {author: {type: string}, decision: {type: string, enum: [approved, changes]}, revision: {type: integer}}}}}}
+      responses: {"200": {description: OK}, "4XX": {$ref: "#/components/responses/Problem"}}
+  /api/v1/spaces/{space}/contents/{id}/checks:
+    get:
+      summary: "Contrôle du brouillon avant publication"
+      x-required-scope: "content:read"
+      parameters:
+        - {name: space, in: path, required: true, schema: {type: string}}
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+        - {name: locale, in: query, schema: {type: string}}
+      responses: {"200": {description: Problèmes bloquants (error) et conseils (warning)}, "4XX": {$ref: "#/components/responses/Problem"}}
   /api/v1/spaces/{space}/template:
     put:
       summary: "Marquer un espace modèle (propriétaire ou administrateur)"
@@ -1321,6 +1427,16 @@ paths:
       parameters:
         - {name: space, in: path, required: true, schema: {type: string}}
       requestBody: {content: {application/json: {schema: {type: object}}}}
+      responses: {"200": {description: OK}, "4XX": {$ref: "#/components/responses/Problem"}}
+  /delivery/v1/{space}/forms/{content}/{block}:
+    post:
+      summary: "Envoyer un formulaire publié (public, sans jeton, 10 envois par minute et par adresse)"
+      parameters:
+        - {name: space, in: path, required: true, schema: {type: string}}
+        - {name: content, in: path, required: true, schema: {type: string, format: uuid}}
+        - {name: block, in: path, required: true, schema: {type: string, format: uuid}}
+        - {name: locale, in: query, schema: {type: string}}
+      requestBody: {required: true, content: {application/json: {schema: {type: object, description: Clés f_<identifiant du champ>, additionalProperties: {type: string}}}}}
       responses: {"200": {description: OK}, "4XX": {$ref: "#/components/responses/Problem"}}
   /delivery/v1/{space}/content:
     get:

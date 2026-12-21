@@ -17,6 +17,8 @@ pub struct AppState {
     pub theme: RwSignal<String>,
     /// Incremented when contents change outside the editor (e.g. an applied Epic plan).
     pub content_epoch: RwSignal<u32>,
+    /// Request prepared by a screen for Epic: opens the panel with it, sends nothing.
+    pub epic_prompt: RwSignal<Option<String>>,
 }
 
 impl AppState {
@@ -33,6 +35,7 @@ impl AppState {
             toasts: RwSignal::new(vec![]),
             theme: RwSignal::new(theme),
             content_epoch: RwSignal::new(0),
+            epic_prompt: RwSignal::new(None),
         }
     }
 

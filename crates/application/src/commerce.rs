@@ -209,6 +209,32 @@ pub async fn search_products(
     Ok(list)
 }
 
+/// Which of these products the Shopware sales channel still sells. `None`: no such shop.
+pub async fn available_products(
+    app: &App,
+    access: &SpaceAccess,
+    ids: &[&str],
+) -> AppResult<Option<std::collections::HashSet<String>>> {
+    let Some(shop) = stored(app, access)
+        .await?
+        .filter(|s| s.provider == "shopware" && !ids.is_empty())
+    else {
+        return Ok(None);
+    };
+    let mut found = std::collections::HashSet::new();
+    for chunk in ids.chunks(50) {
+        let body = json!({"ids": chunk, "limit": 50, "includes": {"product": ["id"]}});
+        let res = call(&shop, "/store-api/product", &body).await?;
+        let rows = res.get("elements").and_then(Value::as_array);
+        found.extend(
+            rows.into_iter()
+                .flatten()
+                .filter_map(|p| p.get("id")?.as_str().map(str::to_string)),
+        );
+    }
+    Ok(Some(found))
+}
+
 /// Searches categories of the connected shop by name.
 pub async fn search_categories(
     app: &App,

@@ -174,6 +174,7 @@ impl Config {
             max_upload_bytes: self.max_upload_bytes,
             image_max_side: self.image_max_side,
             preview_ttl_minutes: num("EPICCMS_PREVIEW_TTL_MINUTES", 15),
+            form_retention_days: num("EPICCMS_FORM_RETENTION_DAYS", 365),
             approval_ttl_hours: num("EPICCMS_APPROVAL_TTL_HOURS", 72),
             upload_ttl_minutes: 30,
             delivery_cache_ttl_secs: num("EPICCMS_DELIVERY_CACHE_TTL", 300),

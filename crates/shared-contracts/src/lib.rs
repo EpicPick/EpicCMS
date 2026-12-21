@@ -1004,6 +1004,127 @@ pub struct PlannedPublication {
     pub publish_at: OffsetDateTime,
 }
 
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+pub struct FormAnswer {
+    pub label: String,
+    pub value: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct SubmissionDto {
+    pub id: Uuid,
+    pub content_id: Uuid,
+    pub block_id: Uuid,
+    pub form: String,
+    pub path: String,
+    pub locale: String,
+    pub answers: Vec<FormAnswer>,
+    pub read: bool,
+    #[serde(with = "time::serde::rfc3339")]
+    pub created_at: OffsetDateTime,
+}
+
+/// A form that received answers.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct FormDto {
+    pub block_id: Uuid,
+    pub content_id: Uuid,
+    pub name: String,
+    pub path: String,
+    pub total: i64,
+    pub unread: i64,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct ReviewCommentDto {
+    pub id: Uuid,
+    /// Commented block; absent: the whole page.
+    pub block_id: Option<Uuid>,
+    pub author: String,
+    pub message: String,
+    pub revision: i32,
+    #[serde(with = "time::serde::rfc3339")]
+    pub created_at: OffsetDateTime,
+    pub resolved: bool,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct ReviewDecision {
+    /// approved or changes.
+    pub decision: String,
+    pub by: String,
+    pub revision: i32,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct ReviewLinkDto {
+    pub id: Uuid,
+    pub label: String,
+    #[serde(with = "time::serde::rfc3339")]
+    pub expires_at: OffsetDateTime,
+    pub expired: bool,
+    pub decision: Option<ReviewDecision>,
+    pub comments: Vec<ReviewCommentDto>,
+    /// Secret address, only when the link is created.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub url: Option<String>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct CreateReviewLinkRequest {
+    pub label: String,
+    #[serde(default)]
+    pub locale: Option<String>,
+    pub days: u16,
+}
+
+/// What the client's page needs.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ClientReviewDto {
+    pub space_name: String,
+    pub path: String,
+    pub revision: i32,
+    pub review: ReviewLinkDto,
+    pub session: PreviewSessionDto,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ClientCommentRequest {
+    pub author: String,
+    pub message: String,
+    #[serde(default)]
+    pub block_id: Option<Uuid>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ClientDecisionRequest {
+    pub author: String,
+    pub decision: String,
+    /// Revision the client read.
+    pub revision: i32,
+}
+
+/// One finding of the report made before publication.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct CheckDto {
+    /// `error` blocks the publication, `warning` is advice.
+    pub severity: String,
+    pub code: String,
+    pub message: String,
+    pub block_id: Option<Uuid>,
+    pub field: Option<String>,
+}
+
 /// Everything planned in a space, for the calendar.
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Default)]
 #[serde(rename_all = "camelCase")]

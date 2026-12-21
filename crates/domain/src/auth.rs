@@ -37,10 +37,13 @@ pub enum Scope {
     MembersWrite,
     #[serde(rename = "audit:read")]
     AuditRead,
+    /// Answers to forms: personal data of visitors.
+    #[serde(rename = "submissions:read")]
+    SubmissionsRead,
 }
 
 impl Scope {
-    pub const ALL: [Scope; 15] = [
+    pub const ALL: [Scope; 16] = [
         Scope::SpacesRead,
         Scope::SchemasRead,
         Scope::SchemasWrite,
@@ -56,6 +59,7 @@ impl Scope {
         Scope::SettingsWrite,
         Scope::MembersWrite,
         Scope::AuditRead,
+        Scope::SubmissionsRead,
     ];
 
     pub fn as_str(self) -> &'static str {
@@ -75,6 +79,7 @@ impl Scope {
             Scope::SettingsWrite => "settings:write",
             Scope::MembersWrite => "members:write",
             Scope::AuditRead => "audit:read",
+            Scope::SubmissionsRead => "submissions:read",
         }
     }
 }
@@ -154,10 +159,15 @@ impl Role {
                 AssetsWrite,
                 PreviewRead,
                 AuditRead,
+                SubmissionsRead,
             ]),
-            Role::Editor => {
-                set.extend([ContentWrite, ContentDestructive, AssetsWrite, PreviewRead])
-            }
+            Role::Editor => set.extend([
+                ContentWrite,
+                ContentDestructive,
+                AssetsWrite,
+                PreviewRead,
+                SubmissionsRead,
+            ]),
             Role::Viewer => {}
         }
         set
