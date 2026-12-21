@@ -42,7 +42,7 @@ test('Sans date : lien vers une nouvelle page et conflit avant publication', asy
   await preview.getByRole('link', { name: 'Visiter' }).click();
   await expect(preview.locator('.hero h1')).toHaveText('Nouvelle page');
   expect((await delivery(request, `/atelier/content?slug=${home}/cible`)).status()).toBe(404);
-  await page.keyboard.press('Escape');
+  await page.getByRole('dialog').getByRole('button', { name: 'Fermer' }).click();
   await page.getByRole('button', { name: 'Confirmer le remplacement' }).click();
   await publish.click();
   await page.getByRole('button', { name: 'Annuler la publication' }).click();
@@ -101,7 +101,6 @@ test('Campagne : préparer, voir, programmer, mettre en ligne et revenir', async
   await expect(page.getByTestId('preview-frame').contentFrame().locator('.hero h1')).toHaveText('Accueil habituel');
 
   // the real site, as it will be
-  await page.reload();
   await page.getByLabel('Version de travail').selectOption({ label: `Soldes ${ts}` });
   await expect(page.getByTestId('publish')).toHaveCount(0);
   await page.locator('[data-testid=block-item]').first().click();

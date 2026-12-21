@@ -68,6 +68,15 @@ pub fn Campaigns() -> impl IntoView {
     });
     // starts and ends happen on the server: look again from time to time
     let timer = gloo_timers::callback::Interval::new(20_000, move || {
+        // Replacing Detail would close the preview and discard its navigation.
+        if document()
+            .query_selector("[role=dialog]")
+            .ok()
+            .flatten()
+            .is_some()
+        {
+            return;
+        }
         refresh.try_update(|n| *n += 1);
     });
     let timer = StoredValue::new_local(Some(timer));
@@ -504,7 +513,7 @@ fn Detail(
         })}
         {move || session.get().map(|s| view! {
             <Modal title="Pendant la campagne" wide=true on_close=Callback::new(move |()| session.set(None))>
-                <div class="dialog-body site-frame" data-testid="campaign-preview"><epic-site-frame data-session=serde_json::to_string(&s).unwrap_or_default()></epic-site-frame></div>
+                <div class="dialog-body site-frame" data-testid="campaign-preview"><epic-site-frame data-navigate="site" data-session=serde_json::to_string(&s).unwrap_or_default()></epic-site-frame></div>
             </Modal>
         })}
     }
@@ -603,6 +612,11 @@ pub fn PinToCampaign(model: crate::editor::model::Model, on_done: Callback<()>) 
                     if req.reset_draft {
                         let _ = model.load().await;
                         model.push_preview(true);
+                    } else {
+                        model.campaigns.update(|list| {
+                            list.retain(|entry| entry.id != c.id);
+                            list.push(c);
+                        });
                     }
                     on_done.run(());
                 }

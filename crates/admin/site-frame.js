@@ -48,7 +48,7 @@ class SiteFrame extends HTMLElement {
       const { data } = await res.json();
       this.post('editor_init', {
         token: s.token, space: s.space, contentId: s.contentId, locale: s.locale, revision: data.revision, apiBase: location.origin,
-        navigateSite: this.closest('[data-testid="campaign-preview"]') !== null,
+        navigateSite: this.dataset.navigate === 'site',
         document: { component: data.type, schemaVersion: 1, fields: data.content, seo: data.seo }, selectedBlockId: null,
       });
       this.dispatchEvent(new CustomEvent('ready', { bubbles: true }));
