@@ -45,6 +45,62 @@
 
 ## Reprendre ici
 
+### À faire maintenant : versions groupées (R1 à R5, demandé par le client, rien n’est codé)
+
+**But** : préparer plusieurs pages dans une « version » (ex. « Soldes d’hiver »), voir **tout le
+site comme il sera**, le faire valider, publier d’un coup, annuler d’un coup. Le site en ligne
+reste modifiable pendant ce temps. Zéro appel à l’IA.
+
+**Contraintes du client** : rester headless (le site demande une version à l’API, les plugins
+sont facultatifs) ; pas de coût en tokens ; interface simple, glisser-déposer plutôt que boutons
+monter/descendre ; ne rien ajouter hors de ce périmètre.
+
+**Ne pas créer un second système : étendre les campagnes** ([guide](docs/api/campaigns.md),
+[ADR-012](docs/adr/ADR-012-campaigns-forms-reviews.md)). Déjà en place :
+- lot de révisions exactes, publication tout ou rien, répétition à blanc, retour à la révision
+  précédente (`previous_revision`), refus de deux campagnes sur la même période ;
+- aperçu page par page avec les blocs synchronisés de la campagne (`preview_sessions.campaign_id`).
+
+Code : `crates/application/src/campaigns.rs` (`put_item`, `schedule`, `stop`, `run_due`),
+`crates/persistence/src/campaigns.rs`, `migrations/0015_campaigns.sql`,
+`crates/application/src/delivery.rs` (`build_preview`), `reviews.rs`, éditeur et page Campagnes
+dans `crates/admin/src`.
+
+| ID | Ce qui manque | Terminé quand |
+|---|---|---|
+| R1 | **Version sans date.** `starts_at` est obligatoire aujourd’hui : le rendre facultatif, ajouter **Publier maintenant** et **Annuler la publication** | Un lot de 3 pages passe en ligne ensemble, puis revient exactement à l’état d’avant ; une page publiée à la main entre-temps est conservée et signalée |
+| R2 | **Travail en parallèle.** Un seul brouillon par page et par langue aujourd’hui. Sélecteur « En ligne / Soldes d’hiver » dans l’éditeur : enregistrer dans une version crée une révision et déplace seulement la révision du lot, pas `draft_revision_id` | Modifier la page dans la version ne change ni le brouillon courant ni le site ; conflit d’écriture = 409 |
+| R3 | **Aperçu du site entier.** La session d’aperçu d’une version doit servir liste, chemin, plan de site et liens internes avec les révisions du lot, et la version en ligne pour le reste | On navigue de page en page dans l’aperçu, nouvelles pages comprises ; Delivery publique inchangée |
+| R4 | **Relecture client d’une version** : un lien pour tout le lot, avis par page | Le lien n’ouvre que le lot et le contenu déjà public ; révocable, jeton haché |
+| R5 | **Conflits et comparaison** : si la page en ligne a changé depuis l’ajout au lot, prévenir avant de publier et montrer les différences (le domaine a déjà un diff) | Aucun changement en ligne n’est écrasé sans confirmation |
+
+Ordre conseillé : R1, R3, R2, R5, R4. Chaque ligne = un commit complet, testé.
+
+**À trancher dans un ADR-014 avant de coder R2** : où vit la tête de travail d’une version.
+Proposition : la révision du lot (`campaign_items.revision`) sert de tête, avec une version
+attendue pour le contrôle optimiste. Vérifier d’abord la numérotation des révisions et tout ce
+qui suppose que la dernière révision est le brouillon.
+
+**Pièges**
+- Invariants d’`AGENTS.md` : révisions immuables, brouillons jamais publics, `space_id` partout,
+  aucune publication sans une personne. L’aperçu d’une version ne passe jamais par le cache public.
+- Blocs synchronisés, circuits de validation, publications programmées et tests A/B suivent le
+  lot. Un test A/B garde son état dans `experiments` : publier ou annuler une version ne le lance
+  ni ne le termine.
+- L’annulation doit envoyer les webhooks de chaque page, sinon les caches Shopware et PrestaShop
+  gardent l’ancienne page.
+- Migration suivante : `0019`, non destructrice. Vocabulaire à l’écran : garder un seul mot pour
+  campagne et version ; le proposer au client.
+
+**Contrôles** : `cargo fmt`, clippy (workspace et admin), `cargo test --workspace -- --test-threads=6`
+lancé seul, Playwright, puis Shopware et PrestaShop. Demander au client avant de pousser.
+
+**Écarté par le client** : optimisation continue par Epic (trop chère en tokens), panier et chiffre
+d’affaires dans les tests A/B. **Ensuite, si demandé** : point d’intérêt et recadrage des images,
+rôles sur mesure, champs personnalisés, accueil Shopware publiable depuis EpicCMS.
+
+### Dernier lot livré
+
 **21 décembre (soir) : tests A/B sur le contenu (T1, T2 ✅).** [Guide](docs/api/experiments.md),
 [ADR-013](docs/adr/ADR-013-content-experiments.md), migration 0018. Points d’entrée :
 `crates/domain/src/experiment.rs` (résolution, statistiques),
