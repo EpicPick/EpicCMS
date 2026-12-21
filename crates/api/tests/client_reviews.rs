@@ -34,7 +34,7 @@ async fn group_review_is_scoped_and_revocable(pool: sqlx::PgPool) {
         .await;
     let token = link["url"].as_str().unwrap().split_once('#').unwrap().1;
     let (status, first) = client(&env, token, "", json!({})).await;
-    assert_eq!(status, StatusCode::OK, "{first}");
+    assert_eq!(status, StatusCode::OK);
     assert_eq!(first["pages"].as_array().unwrap().len(), 2);
     let second = first["pages"][1]["id"].as_str().unwrap();
     let preview = first["session"]["token"].as_str().unwrap();
@@ -75,7 +75,23 @@ async fn group_review_is_scoped_and_revocable(pool: sqlx::PgPool) {
             .1["review"]["decision"]["decision"],
         "approved"
     );
-    assert!(!env.admin.json(&reviews).await.to_string().contains(token));
+    let note = client(
+        &env,
+        token,
+        &format!("/comments?page={second}"),
+        json!({"author":"Test","message":"Remarque sur la deuxième page"}),
+    )
+    .await;
+    assert_eq!(note.0, StatusCode::OK);
+    let listed = env.admin.json(&reviews).await;
+    assert!(!listed.to_string().contains(token));
+    let pages = listed.as_array().unwrap();
+    assert!(
+        pages
+            .iter()
+            .all(|p| p["review"]["comments"].as_array().unwrap().len()
+                == usize::from(p["page"]["id"] == second))
+    );
     assert_eq!(
         env.admin
             .send(

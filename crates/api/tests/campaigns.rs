@@ -134,6 +134,42 @@ async fn independent_heads(pool: sqlx::PgPool) {
     );
 }
 
+#[sqlx::test(migrator = "epiccms_persistence::MIGRATOR")]
+async fn worker_rechecks_online_revision_and_rolls_back_the_batch(pool: sqlx::PgPool) {
+    let env = start(pool).await;
+    env.space("alpha", None).await;
+    let admin = &env.admin;
+    let group = admin
+        .ok(Method::POST, C, json!({"name":"Delayed","startsAt":at(1)}))
+        .await;
+    let base = format!("{C}/{}", group["id"].as_str().unwrap());
+    let first = env.page("alpha", "First", "/first").await;
+    let second = env.page("alpha", "Second", "/second").await;
+    for item in [&first, &second] {
+        admin
+            .ok(
+                Method::PUT,
+                &format!("{base}/items"),
+                json!({"contentId":item["id"]}),
+            )
+            .await;
+    }
+    admin
+        .ok(Method::POST, &format!("{base}/schedule"), json!({}))
+        .await;
+    let id = second["id"].as_str().unwrap();
+    let version = set_title(&env, id, "Correction").await;
+    env.publish("alpha", id, version).await;
+    pass(&env, "starts_at").await;
+    assert_eq!(admin.json(C).await["campaigns"][0]["status"], "failed");
+    let token = env.token("alpha", "delivery", &[]).await;
+    assert_eq!(online(&env, &token, "/first").await, None);
+    assert_eq!(
+        online(&env, &token, "/second").await.as_deref(),
+        Some("Correction")
+    );
+}
+
 async fn set_title(env: &Env, id: &str, title: &str) -> i64 {
     let page = env.admin.json(&format!("{P}/{id}")).await;
     let hero = page["document"]["fields"]["body"][0]["id"].clone();
