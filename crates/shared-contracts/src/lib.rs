@@ -969,6 +969,7 @@ pub struct PublicationSchedule {
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 #[serde(rename_all = "camelCase")]
 pub struct CampaignItemDto {
+    pub preserved: bool,
     pub content_id: Uuid,
     pub name: String,
     pub content_type: String,
@@ -984,8 +985,8 @@ pub struct CampaignItemDto {
 pub struct CampaignDto {
     pub id: Uuid,
     pub name: String,
-    #[serde(with = "time::serde::rfc3339")]
-    pub starts_at: OffsetDateTime,
+    #[serde(with = "time::serde::rfc3339::option", default)]
+    pub starts_at: Option<OffsetDateTime>,
     #[serde(with = "time::serde::rfc3339::option", default)]
     pub ends_at: Option<OffsetDateTime>,
     /// draft, scheduled, live, ended or failed.
@@ -1223,8 +1224,8 @@ pub struct CampaignsDto {
 #[serde(rename_all = "camelCase")]
 pub struct SaveCampaignRequest {
     pub name: String,
-    #[serde(with = "time::serde::rfc3339")]
-    pub starts_at: OffsetDateTime,
+    #[serde(with = "time::serde::rfc3339::option", default)]
+    pub starts_at: Option<OffsetDateTime>,
     #[serde(with = "time::serde::rfc3339::option", default)]
     pub ends_at: Option<OffsetDateTime>,
 }

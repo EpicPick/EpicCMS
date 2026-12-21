@@ -7,8 +7,8 @@ use crate::ui::{Confirm, Empty, Icon, Loading, Modal};
 use epiccms_shared_contracts::*;
 use leptos::prelude::*;
 use leptos::task::spawn_local;
+use time::OffsetDateTime;
 use time::format_description::well_known::Rfc3339;
-use time::{Duration, OffsetDateTime};
 use uuid::Uuid;
 
 /// Value of a `datetime-local` input, in the browser's time zone.
@@ -95,7 +95,7 @@ pub fn Campaigns() -> impl IntoView {
                                     <tr class:selected=move || open.get() == Some(id)>
                                         <td><button class="link-btn" on:click=move |_| open.set(Some(id))>{c.name.clone()}</button></td>
                                         <td><span class=class>{label}</span></td>
-                                        <td class="small">{readable(c.starts_at)}</td>
+                                        <td class="small">{c.starts_at.map(readable).unwrap_or_else(|| "Sans date".into())}</td>
                                         <td class="small">{c.ends_at.map(readable).unwrap_or_else(|| "Sans fin".into())}</td>
                                         <td>{c.items.len()}</td></tr>
                                 }}).collect::<Vec<_>>()}
@@ -166,7 +166,7 @@ fn Calendar(data: CampaignsDto, open: RwSignal<Option<Uuid>>) -> impl IntoView {
                         let is_today = now >= from && now < to;
                         let number = js_sys::Date::new_with_year_month_day(year as u32, month, day).get_date();
                         let entries = data.with_value(|d| d.campaigns.iter()
-                            .filter(|c| c.status != "failed" && millis(c.starts_at) < to && c.ends_at.map(millis).unwrap_or(if c.status == "live" { now } else { millis(c.starts_at) + 1.0 }) > from)
+                            .filter(|c| c.status != "failed" && c.starts_at.is_some_and(|s| millis(s) < to && c.ends_at.map(millis).unwrap_or(if c.status == "live" { now } else { millis(s) + 1.0 }) > from))
                             .map(|c| (c.id, c.name.clone(), c.status.clone())).collect::<Vec<_>>());
                         let single = data.with_value(|d| d.publications.iter().filter(|p| { let t = millis(p.publish_at); t >= from && t < to }).cloned().collect::<Vec<_>>());
                         view! {
@@ -193,20 +193,17 @@ fn EditCampaign(
     let slug = space_slug();
     let id = campaign.as_ref().map(|c| c.id);
     let live = campaign.as_ref().is_some_and(|c| c.status == "live");
-    let start = campaign
-        .as_ref()
-        .map(|c| c.starts_at)
-        .unwrap_or_else(|| OffsetDateTime::now_utc() + Duration::days(1));
+    let start = campaign.as_ref().and_then(|c| c.starts_at);
     let name = RwSignal::new(
         campaign
             .as_ref()
             .map(|c| c.name.clone())
             .unwrap_or_default(),
     );
-    let from = RwSignal::new(to_input(start));
+    let from = RwSignal::new(start.map(to_input).unwrap_or_default());
     let to = RwSignal::new(match &campaign {
         Some(c) => c.ends_at.map(to_input).unwrap_or_default(),
-        None => to_input(start + Duration::days(7)),
+        None => String::new(),
     });
     let busy = RwSignal::new(false);
     let error = RwSignal::new(None::<String>);
@@ -214,14 +211,10 @@ fn EditCampaign(
     let submit = move |ev: leptos::ev::SubmitEvent| {
         ev.prevent_default();
         // an unchanged start keeps its seconds
-        let starts_at = if from.get_untracked() == to_input(start) {
-            Some(start)
+        let starts_at = if from.get_untracked() == start.map(to_input).unwrap_or_default() {
+            start
         } else {
             from_input(&from.get_untracked())
-        };
-        let Some(starts_at) = starts_at else {
-            error.set(Some("Choisissez une date de début.".into()));
-            return;
         };
         let req = SaveCampaignRequest {
             name: name.get_untracked(),
@@ -254,7 +247,7 @@ fn EditCampaign(
                 <div class="dialog-body stack-4">
                     <label class="field"><span class="label">"Nom"</span><input class="input" required maxlength="120" autofocus prop:value=move || name.get() on:input=move |ev| name.set(event_target_value(&ev))/></label>
                     <div class="row" style="align-items:flex-start">
-                        <label class="field grow"><span class="label">"Début"</span><input class="input" type="datetime-local" required disabled=live prop:value=move || from.get() on:input=move |ev| from.set(event_target_value(&ev))/></label>
+                        <label class="field grow"><span class="label">"Début (facultatif)"</span><input class="input" type="datetime-local" disabled=live prop:value=move || from.get() on:input=move |ev| from.set(event_target_value(&ev))/></label>
                         <label class="field grow"><span class="label">"Fin"</span><input class="input" type="datetime-local" prop:value=move || to.get() on:input=move |ev| to.set(event_target_value(&ev))/><span class="help">"Vide : le contenu reste en ligne."</span></label>
                     </div>
                     {move || error.get().map(|e| view! { <p class="banner banner-error" role="alert">{e}</p> })}
@@ -297,6 +290,7 @@ fn Detail(
             match result {
                 Ok(()) => state().toast(match action {
                     "schedule" => "Campagne programmée",
+                    "publish" => "Campagne publiée",
                     "delete" => "Campagne supprimée",
                     _ => "Campagne arrêtée",
                 }),
@@ -342,12 +336,13 @@ fn Detail(
     view! {
         <section class="card" data-testid="campaign">
             <div class="toolbar"><h2>{campaign.name.clone()}</h2><span class=class>{label}</span>
-                <span class="small muted">{format!("{} → {}", readable(campaign.starts_at), campaign.ends_at.map(readable).unwrap_or_else(|| "sans fin".into()))}</span>
+                <span class="small muted">{format!("{} → {}", campaign.starts_at.map(readable).unwrap_or_else(|| "Sans date".into()), campaign.ends_at.map(readable).unwrap_or_else(|| "sans fin".into()))}</span>
                 <span class="spacer"></span>
                 {(editable || live && publisher).then(|| view! { <button class="btn btn-sm" on:click=move |_| editing.set(Some(Some(copy.clone())))>"Dates et nom"</button> })}
-                {(editable && publisher).then(|| view! { <button class="btn btn-sm btn-success" data-testid="schedule-campaign" disabled=move || busy.get() on:click=move |_| call("schedule")>"Programmer"</button> })}
+                {(editable && publisher && campaign.starts_at.is_some()).then(|| view! { <button class="btn btn-sm" data-testid="schedule-campaign" disabled=move || busy.get() on:click=move |_| call("schedule")>"Programmer"</button> })}
+                {(editable && publisher).then(|| view! { <button class="btn btn-sm btn-success" disabled=move || busy.get() on:click=move |_| call("publish")>"Publier maintenant"</button> })}
                 {(status_now == "scheduled" && publisher).then(|| view! { <button class="btn btn-sm" disabled=move || busy.get() on:click=move |_| call("stop")>"Annuler la programmation"</button> })}
-                {(live && publisher).then(|| view! { <button class="btn btn-sm btn-danger" disabled=move || busy.get() on:click=move |_| confirm.set(Some("stop"))>"Arrêter maintenant"</button> })}
+                {(live && publisher).then(|| view! { <button class="btn btn-sm btn-danger" disabled=move || busy.get() on:click=move |_| confirm.set(Some("stop"))>"Annuler la publication"</button> })}
                 {(matches!(status_now.as_str(), "draft" | "failed" | "ended") && writer).then(|| view! { <button class="btn btn-sm btn-ghost btn-icon" aria-label="Supprimer la campagne" title="Supprimer la campagne" on:click=move |_| confirm.set(Some("delete"))><Icon name="trash" class="nav-icon"/></button> })}
             </div>
             {campaign.failure.clone().map(|f| view! { <div class="banner banner-error" style="margin:0 16px 12px">{format!("Rien n’a été publié : {f}")}</div> })}
@@ -359,7 +354,7 @@ fn Detail(
                         let (l1, l2) = (i.locale.clone(), i.locale.clone());
                         view! {
                             <tr data-campaign-item=i.path.clone()><td><a href=format!("/s/{}/edit/{}?locale={}", slug.get_untracked(), i.content_id, i.locale)>{i.name.clone()}</a><br/><span class="xs muted mono">{i.path.clone()}</span></td>
-                                <td>{i.locale.clone()}</td><td>{format!("rév. {}", i.revision)}{(i.current_revision != i.revision).then(|| view! { <span class="xs muted">{format!(" · brouillon rév. {}", i.current_revision)}</span> })}</td>
+                                <td>{i.locale.clone()}</td><td>{format!("rév. {}", i.revision)}{i.preserved.then_some(" · modification manuelle conservée")}{(i.current_revision != i.revision).then(|| view! { <span class="xs muted">{format!(" · brouillon rév. {}", i.current_revision)}</span> })}</td>
                                 <td class="row" style="justify-content:flex-end"><button class="btn btn-sm" on:click=move |_| show(i.content_id, l1.clone())>"Voir"</button>
                                     {editable.then(|| view! { <button class="btn btn-sm btn-ghost btn-icon" aria-label=format!("Retirer {}", i.name) on:click=move |_| remove(i.content_id, l2.clone())><Icon name="close" class="nav-icon"/></button> })}</td></tr>
                         }

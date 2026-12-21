@@ -71,7 +71,7 @@ test('Campagne : préparer, voir, programmer, mettre en ligne et revenir', async
   await expect(page.getByTestId('campaign')).toContainText('En ligne');
   await shot(page, '50-campagnes-calendrier');
 
-  await page.getByRole('button', { name: 'Arrêter maintenant' }).click();
+  await page.getByRole('button', { name: 'Annuler la publication' }).click();
   await page.getByRole('button', { name: 'Arrêter', exact: true }).click();
   await expect(page.locator('.toast').last()).toContainText('Campagne arrêtée');
   expect(await online()).toBe('Accueil habituel');

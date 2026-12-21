@@ -9,6 +9,61 @@ use time::{Duration, OffsetDateTime, format_description::well_known::Rfc3339};
 const C: &str = "/api/v1/spaces/alpha/campaigns";
 const P: &str = "/api/v1/spaces/alpha/contents";
 
+#[sqlx::test(migrator = "epiccms_persistence::MIGRATOR")]
+async fn undated_group(pool: sqlx::PgPool) {
+    let env = start(pool).await;
+    env.space("alpha", None).await;
+    let token = env.token("alpha", "delivery", &[]).await;
+    let c = env.admin.ok(Method::POST, C, json!({"name":"Now"})).await;
+    let url = format!("{C}/{}", c["id"].as_str().unwrap());
+    let mut ids = Vec::new();
+    for path in ["/one", "/two", "/three"] {
+        let p = env.page("alpha", path, path).await;
+        let id = p["id"].as_str().unwrap();
+        if path != "/two" {
+            env.publish("alpha", id, 2).await;
+        }
+        set_title(&env, id, "Group").await;
+        env.admin
+            .ok(
+                Method::PUT,
+                &format!("{url}/items"),
+                json!({"contentId":id}),
+            )
+            .await;
+        ids.push(id.to_owned());
+    }
+    assert_eq!(
+        env.admin
+            .post(&format!("{url}/schedule"), json!({}))
+            .await
+            .status(),
+        StatusCode::UNPROCESSABLE_ENTITY
+    );
+    env.admin
+        .ok(Method::POST, &format!("{url}/publish"), json!({}))
+        .await;
+    for path in ["/one", "/two", "/three"] {
+        assert_eq!(online(&env, &token, path).await.unwrap(), "Group");
+    }
+    let v = set_title(&env, &ids[2], "Manual").await;
+    env.publish("alpha", &ids[2], v).await;
+    let ended = env
+        .admin
+        .ok(Method::POST, &format!("{url}/stop"), json!({}))
+        .await;
+    assert!(
+        ended["items"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|i| i["contentId"] == ids[2] && i["preserved"] == true)
+    );
+    assert_eq!(online(&env, &token, "/one").await.unwrap(), "Hero /one");
+    assert_eq!(online(&env, &token, "/two").await, None);
+    assert_eq!(online(&env, &token, "/three").await.unwrap(), "Manual");
+}
+
 fn at(hours: i64) -> String {
     (OffsetDateTime::now_utc() + Duration::hours(hours))
         .format(&Rfc3339)

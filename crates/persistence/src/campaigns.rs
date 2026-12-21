@@ -9,7 +9,7 @@ pub struct CampaignRow {
     pub id: Uuid,
     pub space_id: Uuid,
     pub name: String,
-    pub starts_at: OffsetDateTime,
+    pub starts_at: Option<OffsetDateTime>,
     pub ends_at: Option<OffsetDateTime>,
     pub status: String,
     pub failure: Option<String>,
@@ -23,6 +23,7 @@ pub struct ItemRow {
     pub locale: String,
     pub revision: i32,
     pub previous_revision: Option<i32>,
+    pub preserved: bool,
     pub name: String,
     pub content_type: String,
     pub path: String,
@@ -95,7 +96,7 @@ pub async fn items<'e>(
 ) -> Result<Vec<ItemRow>, sqlx::Error> {
     sqlx::query_as(
         "SELECT ci.campaign_id, ci.item_id, ci.locale, ci.revision, ci.previous_revision,
-                i.name, d.key AS content_type, cl.path, cl.version
+                ci.preserved, i.name, d.key AS content_type, cl.path, cl.version
          FROM campaign_items ci
          JOIN content_items i ON i.id = ci.item_id AND i.space_id = ci.space_id
          JOIN component_definitions d ON d.id = i.content_type_id
@@ -172,6 +173,16 @@ pub async fn set_previous<'e>(
     .execute(db)
     .await
     .map(|_| ())
+}
+
+pub async fn preserve<'e>(
+    db: impl PgExecutor<'e>,
+    space: Uuid,
+    i: &ItemRow,
+) -> Result<(), sqlx::Error> {
+    sqlx::query("UPDATE campaign_items SET preserved = true WHERE space_id=$1 AND campaign_id=$2 AND item_id=$3 AND locale=$4")
+        .bind(space).bind(i.campaign_id).bind(i.item_id).bind(&i.locale).execute(db).await?;
+    Ok(())
 }
 
 /// Another planned or running campaign changing one of the same contents during the same

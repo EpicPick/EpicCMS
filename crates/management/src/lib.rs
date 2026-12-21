@@ -100,6 +100,10 @@ pub fn router(state: ApiState) -> Router {
             "/spaces/{space}/campaigns/{id}/schedule",
             post(schedule_campaign),
         )
+        .route(
+            "/spaces/{space}/campaigns/{id}/publish",
+            post(publish_campaign),
+        )
         .route("/spaces/{space}/campaigns/{id}/stop", post(stop_campaign))
         .route("/spaces/{space}/forms", get(list_forms))
         .route("/spaces/{space}/forms/submissions", get(list_submissions))
@@ -804,7 +808,17 @@ async fn schedule_campaign(
 ) -> R<Json<CampaignDto>> {
     let access = s.app.access(&auth.actor, &space).await?;
     Ok(Json(
-        appl::campaigns::schedule(&s.app, &auth.actor, &access, id).await?,
+        appl::campaigns::schedule(&s.app, &auth.actor, &access, id, false).await?,
+    ))
+}
+async fn publish_campaign(
+    State(s): State<ApiState>,
+    auth: Auth,
+    Path((space, id)): Path<(String, Uuid)>,
+) -> R<Json<CampaignDto>> {
+    let access = s.app.access(&auth.actor, &space).await?;
+    Ok(Json(
+        appl::campaigns::schedule(&s.app, &auth.actor, &access, id, true).await?,
     ))
 }
 async fn stop_campaign(

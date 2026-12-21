@@ -6,7 +6,7 @@ d’architecture : [ADR-012](../adr/ADR-012-campaigns-forms-reviews.md).
 
 ## Préparer
 
-1. **Campagnes → Nouvelle campagne** : nom, début, fin. Sans fin, le contenu reste en ligne.
+1. **Campagnes → Nouvelle campagne** : nom, dates facultatives (migration 0019). Sans fin, le contenu reste en ligne.
 2. Dans l’éditeur, écrivez la version de campagne d’une page, attendez **Enregistré**, puis
    **Programmer → Ajouter à la campagne**. Le brouillon peut revenir à la version en ligne :
    vous continuez à travailler sur la page sans toucher à la campagne.
@@ -22,7 +22,7 @@ bannière partout »). Il ne programme jamais : cette étape reste la vôtre.
 
 - Au début, tout passe en ligne ou rien. En cas d’échec, l’état **Échec** en donne la raison
   et le site ne change pas.
-- La fin peut être déplacée pendant la campagne. **Arrêter maintenant** l’avance.
+- **Publier maintenant** lance immédiatement le lot. **Annuler la publication** avance la fin et signale les modifications conservées (`preserved`).
 - À la fin, chaque contenu retrouve sa version précédente, ou quitte le site s’il n’était pas
   en ligne. Une version publiée à la main pendant la campagne est conservée.
 - Un contenu ne peut pas appartenir à deux campagnes sur la même période, ni avoir en plus
@@ -36,6 +36,7 @@ Préfixe : `/api/v1/spaces/{space}/campaigns`.
 | Méthode et chemin | Corps | Droits |
 |---|---|---|
 | `GET /` | Campagnes et publications programmées | `content:read` |
+| `POST /{id}/publish` | `{}` | publication humaine |
 | `POST /` · `PATCH /{id}` | `{"name","startsAt","endsAt"}` | `content:write` |
 | `PUT /{id}/items` | `{"contentId","locale","revision","resetDraft"}` ; brouillon courant par défaut | `content:write` |
 | `DELETE /{id}/items/{content}?locale=` | | `content:write` |

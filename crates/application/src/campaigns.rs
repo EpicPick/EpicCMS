@@ -39,6 +39,7 @@ fn dto(c: CampaignRow, items: Vec<ItemRow>) -> CampaignDto {
         items: items
             .into_iter()
             .map(|i| CampaignItemDto {
+                preserved: i.preserved,
                 content_id: i.item_id,
                 name: i.name,
                 content_type: i.content_type,
@@ -116,7 +117,7 @@ fn check(req: &SaveCampaignRequest) -> AppResult<String> {
             "name must be 1-120 characters",
         ));
     }
-    if req.ends_at.is_some_and(|e| e <= req.starts_at) {
+    if req.ends_at.zip(req.starts_at).is_some_and(|(e, s)| e <= s) {
         return Err(AppError::invalid(
             "/endsAt",
             "invalid_period",
@@ -302,10 +303,20 @@ pub async fn schedule(
     actor: &Actor,
     access: &SpaceAccess,
     id: Uuid,
+    immediate: bool,
 ) -> AppResult<CampaignDto> {
     let user = publisher(actor, access)?;
     let mut tx = app.db.begin().await?;
     let mut c = lock(&mut tx, access.id(), id, &["draft", "failed"]).await?;
+    if immediate {
+        c.starts_at = Some(now());
+    } else if c.starts_at.is_none() {
+        return Err(AppError::invalid(
+            "/startsAt",
+            "missing",
+            "Choisissez une date de début.",
+        ));
+    }
     if c.ends_at.is_some_and(|e| e <= now()) {
         return Err(AppError::invalid(
             "/endsAt",
@@ -333,16 +344,36 @@ pub async fn schedule(
             )));
         }
     }
-    let mut rehearsal = tx.begin().await?;
-    start(app, &mut rehearsal, actor, access, &c).await?;
-    rehearsal.rollback().await?;
-    c.status = "scheduled".into();
+    let generation = if immediate {
+        c.status = "live".into();
+        start(app, &mut tx, actor, access, &c).await?
+    } else {
+        let mut rehearsal = tx.begin().await?;
+        start(app, &mut rehearsal, actor, access, &c).await?;
+        rehearsal.rollback().await?;
+        c.status = "scheduled".into();
+        None
+    };
     c.failure = None;
     c.user_id = Some(user);
     repo::save(&mut *tx, &c).await?;
     let changes = json!({"items": items.len()});
-    record(&mut tx, actor, &c, "campaign.scheduled", changes).await?;
+    record(
+        &mut tx,
+        actor,
+        &c,
+        if immediate {
+            "campaign.started"
+        } else {
+            "campaign.scheduled"
+        },
+        changes,
+    )
+    .await?;
     tx.commit().await?;
+    if let Some(g) = generation {
+        app.cache.set_generation(access.id(), g).await;
+    }
     load(app, access, id).await
 }
 
@@ -360,7 +391,9 @@ pub async fn stop(
     if c.status == "live" {
         generation = end(app, &mut tx, actor, access, &c).await?;
         c.status = "ended".into();
-        c.ends_at = Some(now().max(c.starts_at + time::Duration::seconds(1)));
+        c.ends_at = c
+            .starts_at
+            .map(|s| now().max(s + time::Duration::seconds(1)));
     } else {
         c.status = "draft".into();
     }
@@ -432,6 +465,7 @@ async fn end(
         let loc = content_repo::lock_locale(&mut **tx, space, i.item_id, &i.locale).await?;
         // someone published another version, or took the page offline: that choice stays
         let Some(loc) = loc.filter(|l| l.published_version == Some(i.revision)) else {
+            repo::preserve(&mut **tx, space, &i).await?;
             continue;
         };
         generation = match i.previous_revision {

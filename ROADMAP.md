@@ -1,5 +1,7 @@
 # ROADMAP EpicCMS
 
+- [x] R1 — Campagnes sans date, publication immédiate et annulation groupée.
+
 Légende : ✅ fait et testé · 🟡 en cours · ⬜ à faire · ⏭️ reporté
 
 **Priorité produit : [usage de l’IA avec Epic](#p0--ia-dans-léditeur)**. Viennent ensuite les modèles réutilisables, la duplication d’espaces et l’intégration frontend. Les identifiants historiques sont conservés.

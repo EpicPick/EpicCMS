@@ -1576,7 +1576,7 @@ pub async fn apply(
                 access,
                 SaveCampaignRequest {
                     name,
-                    starts_at,
+                    starts_at: Some(starts_at),
                     ends_at,
                 },
                 targets,
