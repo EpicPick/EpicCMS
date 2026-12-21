@@ -966,6 +966,76 @@ pub struct PublicationSchedule {
     pub failure: Option<String>,
 }
 
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct CampaignItemDto {
+    pub content_id: Uuid,
+    pub name: String,
+    pub content_type: String,
+    pub locale: String,
+    pub path: String,
+    /// Revision published by the campaign.
+    pub revision: i32,
+    pub current_revision: i32,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct CampaignDto {
+    pub id: Uuid,
+    pub name: String,
+    #[serde(with = "time::serde::rfc3339")]
+    pub starts_at: OffsetDateTime,
+    #[serde(with = "time::serde::rfc3339::option", default)]
+    pub ends_at: Option<OffsetDateTime>,
+    /// draft, scheduled, live, ended or failed.
+    pub status: String,
+    pub failure: Option<String>,
+    pub items: Vec<CampaignItemDto>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct PlannedPublication {
+    pub content_id: Uuid,
+    pub name: String,
+    pub locale: String,
+    #[serde(with = "time::serde::rfc3339")]
+    pub publish_at: OffsetDateTime,
+}
+
+/// Everything planned in a space, for the calendar.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Default)]
+#[serde(rename_all = "camelCase")]
+pub struct CampaignsDto {
+    pub campaigns: Vec<CampaignDto>,
+    pub publications: Vec<PlannedPublication>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SaveCampaignRequest {
+    pub name: String,
+    #[serde(with = "time::serde::rfc3339")]
+    pub starts_at: OffsetDateTime,
+    #[serde(with = "time::serde::rfc3339::option", default)]
+    pub ends_at: Option<OffsetDateTime>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct CampaignItemRequest {
+    pub content_id: Uuid,
+    #[serde(default)]
+    pub locale: Option<String>,
+    /// Default: the current draft.
+    #[serde(default)]
+    pub revision: Option<i32>,
+    /// Puts the draft back to the version online once it is pinned.
+    #[serde(default)]
+    pub reset_draft: bool,
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize, Default)]
 #[serde(rename_all = "camelCase")]
 pub struct PublishRequest {
@@ -1239,6 +1309,9 @@ pub struct CreatePreviewSessionRequest {
     pub content_id: Uuid,
     #[serde(default)]
     pub locale: Option<String>,
+    /// Shows the page as it will be during this campaign.
+    #[serde(default)]
+    pub campaign_id: Option<Uuid>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]

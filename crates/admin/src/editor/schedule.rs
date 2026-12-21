@@ -144,6 +144,7 @@ pub fn Schedule(model: Model) -> impl IntoView {
                                 <input class="input" type="datetime-local" id="publish-at" prop:value=move || date.get() on:input=move |ev| date.set(event_target_value(&ev))/>
                             </div>
                             <button class="btn btn-primary" on:click=submit disabled=move || !model.validated() || busy.get() || date.get().is_empty() || model.status.get()!=SaveStatus::Saved || model.meta.with(|m|m.as_ref().is_none_or(|m|m.published_version==Some(model.version.get())))>"Confirmer la programmation"</button>
+                            <crate::pages::campaigns::PinToCampaign model on_done=Callback::new(move |()| open.set(false))/>
                         }.into_any(),
                     }}
                 </div>

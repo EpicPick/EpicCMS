@@ -7,6 +7,7 @@
 
 pub mod assets;
 pub mod audit;
+pub mod campaigns;
 pub mod components;
 pub mod contents;
 pub mod cursor;

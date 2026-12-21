@@ -54,9 +54,10 @@ fn with_common(extra: Value, required: &[&str]) -> Value {
 pub(crate) fn operation_schema() -> Value {
     json!({
         "type": "object",
-        "description": "One structured operation. op = set_field | update_block | add_block | move_block | remove_block | duplicate_block | set_seo",
+        "description": "One structured operation. op = set_field | update_block | add_block | move_block | remove_block | duplicate_block | set_style | set_seo. set_style: {block_id, style: {background: soft|accent|dark, spaceTop/spaceBottom: none|small|large|huge, align: left|center|right, width: narrow|wide|full, hideOn: mobile|desktop}}",
         "properties": {
-            "op": {"type": "string", "enum": ["set_field", "update_block", "add_block", "move_block", "remove_block", "duplicate_block", "set_seo"]},
+            "op": {"type": "string", "enum": ["set_field", "update_block", "add_block", "move_block", "remove_block", "duplicate_block", "set_style", "set_seo"]},
+            "style": {"type": "object"},
             "block_id": uuid("Target block (absent = root document)"),
             "parent_id": uuid("Parent block for add/move (absent = root)"),
             "field": {"type": "string"},

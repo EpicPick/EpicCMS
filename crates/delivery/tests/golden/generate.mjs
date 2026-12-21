@@ -15,6 +15,7 @@ let n = 0;
 const withIds = (list) => (list || []).map((b) => ({
   id: b.id || `0190aaaa-0000-7000-8000-${String(++n).padStart(12, '0')}`,
   component: b.component,
+  ...(b.style ? { style: b.style } : {}),
   fields: Object.fromEntries(Object.entries(b.fields || {}).map(([k, v]) =>
     [k, Array.isArray(v) && v.every((x) => x && x.component) ? withIds(v) : v])),
 }));
@@ -45,6 +46,8 @@ const b = (component, fields, items) => ({ component, fields: items ? { ...field
 const everything = [
   b('hero', { eyebrow: 'Atelier', title: 'Le <bois>', description: rich('Desc'), cta: url, image: img, variant: 'light' }),
   b('hero', { title: 'Sans image' }),
+  { ...b('text', { heading: 'Style', body: rich('x') }), style: { background: 'soft', spaceTop: 'huge', spaceBottom: 'none', align: 'center', width: 'narrow', hideOn: 'mobile' } },
+  { ...b('divider', {}), style: { background: 'url(x)', align: 'right' } },
   b('hero_split', { title: 'Split', text: rich('x'), cta: page, secondary: url, image: missing, image_side: 'left' }),
   b('page_header', { eyebrow: 'E', title: 'Entête', intro: 'Intro', tone: 'dark' }),
   b('hero_video', { title: 'Vidéo', subtitle: 'Sous', cta: url, video: url, poster: img }),

@@ -152,6 +152,7 @@ async fn execute(app: &App, tx: &mut Tx<'_>, job: &repo::Schedule) -> AppResult<
         job.item_id,
         &job.locale,
         job.revision,
+        Publication::Checked,
     )
     .await
 }

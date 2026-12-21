@@ -9,6 +9,7 @@ mod palette;
 pub mod preview;
 mod saved;
 mod schedule;
+mod style;
 pub mod tree;
 mod workflow;
 

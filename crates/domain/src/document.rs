@@ -70,6 +70,8 @@ pub struct Block {
     pub schema_version: i32,
     #[serde(default)]
     pub fields: Map<String, Value>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub style: Option<crate::style::BlockStyle>,
 }
 
 impl Document {
@@ -718,9 +720,19 @@ fn validate_block(item: &Value, path: &str, allow: &[String], depth: usize, ctx:
             return;
         }
     };
+    if item.get("style").is_some_and(|s| !s.is_object()) {
+        ctx.issue(
+            format!("{path}/style"),
+            "invalid_type",
+            "style must be an object",
+        );
+    }
     if let Some(o) = item.as_object() {
         for k in o.keys() {
-            if !matches!(k.as_str(), "id" | "component" | "schemaVersion" | "fields") {
+            if !matches!(
+                k.as_str(),
+                "id" | "component" | "schemaVersion" | "fields" | "style"
+            ) {
                 ctx.issue(
                     path,
                     "unknown_property",

@@ -1222,9 +1222,39 @@ fn blocks(list: &Value, refs: &Value, ctx: &Ctx) -> Vec<Node> {
             if ctx.group.is_none() && !el.has("id") {
                 el.set("id", Attr::Str(anchor(&id)));
             }
+            let mut classes = style_classes(get(b, "style"));
+            if !classes.is_empty() {
+                if let Some((_, Attr::Str(own))) = el.attrs.iter().find(|(k, _)| k == "class")
+                    && !own.is_empty()
+                {
+                    classes = format!("{own} {classes}");
+                }
+                el.set("class", Attr::Str(classes));
+            }
             Node::El(el)
         })
         .collect()
+}
+
+const STYLES: &[(&str, &str, &[&str])] = &[
+    ("background", "bg", &["soft", "accent", "dark"]),
+    ("spaceTop", "pt", &["none", "small", "large", "huge"]),
+    ("spaceBottom", "pb", &["none", "small", "large", "huge"]),
+    ("align", "align", &["left", "center", "right"]),
+    ("width", "width", &["narrow", "wide", "full"]),
+    ("hideOn", "hide", &["mobile", "desktop"]),
+];
+
+/// Classes of a block's `style`: only the known choices.
+fn style_classes(style: &Value) -> String {
+    STYLES
+        .iter()
+        .filter_map(|(key, name, allowed)| {
+            let v = style.get(*key)?.as_str()?;
+            allowed.contains(&v).then(|| format!("s-{name}-{v}"))
+        })
+        .collect::<Vec<_>>()
+        .join(" ")
 }
 
 // ---------------------------------------------------------------- serialisation

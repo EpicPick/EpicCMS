@@ -49,6 +49,7 @@ pub fn Inspector(model: Model, #[prop(optional)] on_close: Option<Callback<()>>)
                             }
                         }}}
                     </div>
+                    {(key != epiccms_domain::saved::SYNCED).then_some(sel).flatten().filter(|id| model.position(*id).is_some_and(|p| p.0.is_none())).map(|id| view! { <super::style::StyleSection model id/> })}
                     {(model.assistant.with_untracked(|a| a.enabled) && model.can("content:write") && key != epiccms_domain::saved::SYNCED).then(|| view! { <super::assistant::AssistantPanel model block=sel/> })}
                     {sel.is_none().then(|| view! { <SeoSection model/> <MetaSection model/> })}
                     {(sel.is_none() && model.assistant.with_untracked(|a| a.enabled) && model.can("content:write")
@@ -119,10 +120,14 @@ pub fn field_editor(
             <textarea id=id.clone() class="textarea" readonly=readonly maxlength=max_length.map(|m| m.to_string()) prop:value=str_value on:input=move |ev| set_str(event_target_value(&ev))></textarea>
         }.into_any(),
         FieldKind::Richtext { .. } => {
+            let (label, id) = (label.clone(), id.clone());
+            let invalid = Memo::new(move |_| error2().is_some());
+            let shown = move || {
+            model.rich_edits.track();
             let initial = value.get_untracked().unwrap_or_default().to_string();
             view! {
                 <epic-richtext data-label=label.clone() data-id=id.clone() data-initial=initial
-                    data-readonly=readonly.to_string() aria-invalid=move || error2().is_some().to_string()
+                    data-readonly=readonly.to_string() aria-invalid=move || invalid.get().to_string()
                     on:change=move |ev| {
                         if !readonly && let Ok(doc) = serde_json::from_str::<Value>(&event_target_value(&ev)) {
                             on_change.run(doc);
@@ -130,6 +135,8 @@ pub fn field_editor(
                     }
                 ></epic-richtext>
             }.into_any()
+            };
+            view! { {shown} }.into_any()
         }
         FieldKind::Integer { min, max } => view! {
             <input id=id.clone() class="input" type="number" step="1" readonly=readonly min=min.map(|m| m.to_string()) max=max.map(|m| m.to_string())

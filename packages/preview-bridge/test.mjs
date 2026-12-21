@@ -80,3 +80,11 @@ test('drop lines follow the layout: stacked sections, rows and empty lists', asy
   assert.equal(slotsOf(list, [], page)[0].index, 0);
   assert.equal(slotsOf(list, [null, box(0, 0, 10, 10)], page)[0].index, 1, 'hidden blocks keep their rank');
 });
+
+test('rich text: same tree whatever the split of texts or the order of marks', async () => {
+  const { same, safeHref } = await import('./dist/richtext.js');
+  const doc = (...content) => ({ type: 'doc', content: [{ type: 'paragraph', content }] });
+  assert.ok(same(doc({ type: 'text', text: 'ab', marks: ['italic', 'bold'] }), doc({ type: 'text', text: 'a', marks: ['bold', 'italic'] }, { type: 'text', text: 'b', marks: ['bold', 'italic'] })));
+  assert.ok(!same(doc({ type: 'link', contentId: 'x', content: [{ type: 'text', text: 'a' }] }), doc({ type: 'link', href: '/a', content: [{ type: 'text', text: 'a' }] })), 'internal links are not lost silently');
+  assert.ok(!safeHref('javascript:alert(1)') && !safeHref('//x.test') && safeHref('/a'));
+});

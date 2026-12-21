@@ -461,6 +461,71 @@ paths:
         - {name: space, in: path, required: true, schema: {type: string}}
         - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
       responses: {"200": {description: OK}, "4XX": {$ref: "#/components/responses/Problem"}}
+  /api/v1/spaces/{space}/campaigns:
+    get:
+      summary: "Campagnes et publications programmées"
+      x-required-scope: "content:read"
+      parameters:
+        - {name: space, in: path, required: true, schema: {type: string}}
+      responses: {"200": {description: OK}, "4XX": {$ref: "#/components/responses/Problem"}}
+    post:
+      summary: "Créer une campagne"
+      x-required-scope: "content:write"
+      parameters:
+        - {name: space, in: path, required: true, schema: {type: string}}
+      requestBody: {required: true, content: {application/json: {schema: {type: object, required: [name, startsAt], properties: {name: {type: string, maxLength: 120}, startsAt: {type: string, format: date-time}, endsAt: {type: [string, "null"], format: date-time}}}}}}
+      responses: {"200": {description: OK}, "4XX": {$ref: "#/components/responses/Problem"}}
+  /api/v1/spaces/{space}/campaigns/{id}:
+    patch:
+      summary: "Modifier une campagne (seulement la fin si elle est en ligne)"
+      x-required-scope: "content:write"
+      parameters:
+        - {name: space, in: path, required: true, schema: {type: string}}
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody: {required: true, content: {application/json: {schema: {type: object, required: [name, startsAt], properties: {name: {type: string, maxLength: 120}, startsAt: {type: string, format: date-time}, endsAt: {type: [string, "null"], format: date-time}}}}}}
+      responses: {"200": {description: OK}, "4XX": {$ref: "#/components/responses/Problem"}}
+    delete:
+      summary: "Supprimer une campagne arrêtée"
+      x-required-scope: "content:write"
+      parameters:
+        - {name: space, in: path, required: true, schema: {type: string}}
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      responses: {"204": {description: Supprimé}, "4XX": {$ref: "#/components/responses/Problem"}}
+  /api/v1/spaces/{space}/campaigns/{id}/items:
+    put:
+      summary: "Ajouter une révision exacte à la campagne"
+      x-required-scope: "content:write"
+      parameters:
+        - {name: space, in: path, required: true, schema: {type: string}}
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody: {required: true, content: {application/json: {schema: {type: object, required: [contentId], properties: {contentId: {type: string, format: uuid}, locale: {type: string}, revision: {type: integer}, resetDraft: {type: boolean, default: false}}}}}}
+      responses: {"200": {description: OK}, "4XX": {$ref: "#/components/responses/Problem"}}
+  /api/v1/spaces/{space}/campaigns/{id}/items/{content}:
+    delete:
+      summary: "Retirer un contenu de la campagne"
+      x-required-scope: "content:write"
+      parameters:
+        - {name: space, in: path, required: true, schema: {type: string}}
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+        - {name: content, in: path, required: true, schema: {type: string, format: uuid}}
+        - {name: locale, in: query, schema: {type: string}}
+      responses: {"200": {description: OK}, "4XX": {$ref: "#/components/responses/Problem"}}
+  /api/v1/spaces/{space}/campaigns/{id}/schedule:
+    post:
+      summary: "Programmer la campagne après une répétition complète"
+      x-required-scope: "content:publish"
+      parameters:
+        - {name: space, in: path, required: true, schema: {type: string}}
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      responses: {"200": {description: OK}, "4XX": {$ref: "#/components/responses/Problem"}}
+  /api/v1/spaces/{space}/campaigns/{id}/stop:
+    post:
+      summary: "Annuler la programmation, ou arrêter la campagne maintenant"
+      x-required-scope: "content:publish"
+      parameters:
+        - {name: space, in: path, required: true, schema: {type: string}}
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      responses: {"200": {description: OK}, "4XX": {$ref: "#/components/responses/Problem"}}
   /api/v1/spaces/{space}/template:
     put:
       summary: "Marquer un espace modèle (propriétaire ou administrateur)"

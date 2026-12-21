@@ -23,6 +23,14 @@ pub async fn create_session(
     let loc = content_repo::find_locale(&app.db, access.id(), req.content_id, &locale)
         .await?
         .ok_or_else(|| AppError::not_found("content"))?;
+    if let Some(c) = req.campaign_id
+        && !epiccms_persistence::campaigns::documents(&app.db, access.id(), c)
+            .await?
+            .iter()
+            .any(|(item, l, ..)| *item == req.content_id && *l == locale)
+    {
+        return Err(AppError::not_found("campaign content"));
+    }
     let token = security::new_token(TOKEN_PREFIX);
     let id = Uuid::now_v7();
     let expires_at = OffsetDateTime::now_utc() + Duration::minutes(app.config.preview_ttl_minutes);
@@ -36,6 +44,7 @@ pub async fn create_session(
         actor.kind.as_str(),
         actor.id,
         expires_at,
+        req.campaign_id,
     )
     .await?;
     audit::record(
@@ -86,6 +95,7 @@ pub struct PreviewGrant {
     pub space_id: Uuid,
     pub item_id: Uuid,
     pub locale: String,
+    pub campaign_id: Option<Uuid>,
 }
 
 pub async fn authenticate(app: &App, raw: &str) -> AppResult<PreviewGrant> {
@@ -101,6 +111,7 @@ pub async fn authenticate(app: &App, raw: &str) -> AppResult<PreviewGrant> {
         space_id: s.space_id,
         item_id: s.item_id,
         locale: s.locale,
+        campaign_id: s.campaign_id,
     })
 }
 
@@ -126,7 +137,7 @@ pub async fn draft(
         ));
     }
     epiccms_persistence::select_space(space.id);
-    let row = repo::draft_by_id(&app.db, space.id, item_id, &locale)
+    let mut row = repo::draft_by_id(&app.db, space.id, item_id, &locale)
         .await?
         .ok_or_else(|| AppError::not_found("content"))?;
     let access = SpaceAccess {
@@ -135,7 +146,21 @@ pub async fn draft(
         scopes: [Scope::ContentRead].into_iter().collect(),
     };
     let cands = delivery::candidates(&access, Some(&locale), delivery::Fallback::Chain)?;
+    // during a campaign: its versions of the page and of the synchronised blocks
+    let mut sources = std::collections::HashMap::new();
+    if let Some(c) = grant.campaign_id {
+        let docs = epiccms_persistence::campaigns::documents(&app.db, access.id(), c).await?;
+        for l in &cands {
+            for (item, _, revision, content) in docs.iter().filter(|d| d.1 == *l) {
+                if *item == item_id && *l == locale {
+                    row.content = content.clone();
+                    row.revision_number = *revision;
+                }
+                sources.entry(*item).or_insert_with(|| content.clone());
+            }
+        }
+    }
     let draft_hash = row.content_hash.clone();
-    let dto = delivery::build_content(app, &access, row, &cands, 1, true).await?;
+    let dto = delivery::build_preview(app, &access, row, &cands, &sources).await?;
     Ok(json!({ "data": dto, "draft": true, "contentHash": draft_hash }))
 }

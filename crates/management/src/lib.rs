@@ -80,6 +80,27 @@ pub fn router(state: ApiState) -> Router {
             "/spaces/{space}/saved-blocks/{id}/usages",
             get(saved_block_usages),
         )
+        .route(
+            "/spaces/{space}/campaigns",
+            get(list_campaigns).post(create_campaign),
+        )
+        .route(
+            "/spaces/{space}/campaigns/{id}",
+            patch(update_campaign).delete(delete_campaign),
+        )
+        .route(
+            "/spaces/{space}/campaigns/{id}/items",
+            put(put_campaign_item),
+        )
+        .route(
+            "/spaces/{space}/campaigns/{id}/items/{content}",
+            delete(remove_campaign_item),
+        )
+        .route(
+            "/spaces/{space}/campaigns/{id}/schedule",
+            post(schedule_campaign),
+        )
+        .route("/spaces/{space}/campaigns/{id}/stop", post(stop_campaign))
         .route("/spaces/{space}/template", put(mark_template))
         .route("/spaces/{space}/duplicate", post(duplicate_space))
         .route("/spaces/{space}/dashboard", get(dashboard))
@@ -678,6 +699,95 @@ async fn saved_block_usages(
 ) -> R<Json<Vec<SavedBlockUsage>>> {
     let access = s.app.access(&auth.actor, &space).await?;
     Ok(Json(appl::saved::usages(&s.app, &access, id).await?))
+}
+async fn list_campaigns(
+    State(s): State<ApiState>,
+    auth: Auth,
+    Path(space): Path<String>,
+) -> R<Json<CampaignsDto>> {
+    let access = s.app.access(&auth.actor, &space).await?;
+    Ok(Json(appl::campaigns::list(&s.app, &access).await?))
+}
+async fn create_campaign(
+    State(s): State<ApiState>,
+    auth: Auth,
+    Path(space): Path<String>,
+    Json(req): Json<SaveCampaignRequest>,
+) -> R<Json<CampaignDto>> {
+    let access = s.app.access(&auth.actor, &space).await?;
+    Ok(Json(
+        appl::campaigns::create(&s.app, &auth.actor, &access, req).await?,
+    ))
+}
+async fn update_campaign(
+    State(s): State<ApiState>,
+    auth: Auth,
+    Path((space, id)): Path<(String, Uuid)>,
+    Json(req): Json<SaveCampaignRequest>,
+) -> R<Json<CampaignDto>> {
+    let access = s.app.access(&auth.actor, &space).await?;
+    Ok(Json(
+        appl::campaigns::update(&s.app, &auth.actor, &access, id, req).await?,
+    ))
+}
+async fn delete_campaign(
+    State(s): State<ApiState>,
+    auth: Auth,
+    Path((space, id)): Path<(String, Uuid)>,
+) -> R<StatusCode> {
+    let access = s.app.access(&auth.actor, &space).await?;
+    appl::campaigns::delete(&s.app, &auth.actor, &access, id).await?;
+    Ok(StatusCode::NO_CONTENT)
+}
+async fn put_campaign_item(
+    State(s): State<ApiState>,
+    auth: Auth,
+    Path((space, id)): Path<(String, Uuid)>,
+    Json(req): Json<CampaignItemRequest>,
+) -> R<Json<CampaignDto>> {
+    let access = s.app.access(&auth.actor, &space).await?;
+    Ok(Json(
+        appl::campaigns::put_item(&s.app, &auth.actor, &access, id, req).await?,
+    ))
+}
+async fn remove_campaign_item(
+    State(s): State<ApiState>,
+    auth: Auth,
+    Path((space, id, content)): Path<(String, Uuid, Uuid)>,
+    Query(q): Query<SavedBlocksQuery>,
+) -> R<Json<CampaignDto>> {
+    let access = s.app.access(&auth.actor, &space).await?;
+    Ok(Json(
+        appl::campaigns::remove_item(
+            &s.app,
+            &auth.actor,
+            &access,
+            id,
+            content,
+            q.locale.as_deref(),
+        )
+        .await?,
+    ))
+}
+async fn schedule_campaign(
+    State(s): State<ApiState>,
+    auth: Auth,
+    Path((space, id)): Path<(String, Uuid)>,
+) -> R<Json<CampaignDto>> {
+    let access = s.app.access(&auth.actor, &space).await?;
+    Ok(Json(
+        appl::campaigns::schedule(&s.app, &auth.actor, &access, id).await?,
+    ))
+}
+async fn stop_campaign(
+    State(s): State<ApiState>,
+    auth: Auth,
+    Path((space, id)): Path<(String, Uuid)>,
+) -> R<Json<CampaignDto>> {
+    let access = s.app.access(&auth.actor, &space).await?;
+    Ok(Json(
+        appl::campaigns::stop(&s.app, &auth.actor, &access, id).await?,
+    ))
 }
 #[derive(serde::Deserialize)]
 #[serde(rename_all = "camelCase")]

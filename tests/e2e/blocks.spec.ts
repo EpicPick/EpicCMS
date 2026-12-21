@@ -257,3 +257,56 @@ test('déplacer une carte dans sa grille', async ({ page }) => {
   await expect(titles).toHaveText(['Deux', 'Trois', 'Un']);
   await waitSaved(page);
 });
+
+test('texte riche et style réglés dans la page', async ({ page, request }) => {
+  await login(page);
+  const slug = `${path}-riche`;
+  await newPage(page, 'Riche', slug);
+  const frame = site(page);
+  await page.getByTestId('tab-library').click();
+  await page.locator('[data-library=text]').click();
+  const body = frame.locator('.text-block [data-epic-field=body]');
+  await expect(body).toHaveText('[Contenu]');
+  await body.locator('p').click();
+  const bar = frame.locator('[data-epic-overlay=format]');
+  await expect(bar).toBeVisible();
+  await page.keyboard.type('Un texte important');
+  for (let i = 0; i < 'important'.length; i++) await page.keyboard.press('Shift+ArrowLeft');
+  await bar.getByRole('button', { name: 'Gras' }).click();
+  await bar.getByRole('button', { name: 'Lien' }).click();
+  await bar.getByRole('textbox').fill('/services');
+  await page.keyboard.press('Enter');
+  await page.keyboard.press('End');
+  await page.keyboard.press('Enter');
+  await bar.getByRole('button', { name: 'Liste à puces' }).click();
+  await page.keyboard.type('chêne');
+  await page.keyboard.press('Enter');
+  await page.keyboard.type('noyer');
+  await shot(page, '51-texte-riche-dans-la-page');
+  await frame.locator('body').click({ position: { x: 5, y: 400 } });
+  await expect(bar).toBeHidden();
+  await expect(body.locator('li')).toHaveText(['chêne', 'noyer']);
+  await expect(page.locator('[data-field=body] epic-richtext')).toContainText('noyer');
+  await waitSaved(page);
+
+  await page.getByTestId('tab-structure').click();
+  await page.locator('[data-testid=block-item]', { hasText: 'Texte' }).click();
+  const style = page.getByTestId('style-section');
+  await style.locator('[data-style=background] [data-value=dark]').click();
+  await style.locator('[data-style=align] [data-value=center]').click();
+  await style.locator('[data-style=hideOn] [data-value=mobile]').click();
+  await expect(frame.locator('.text-block')).toHaveClass(/s-bg-dark s-align-center s-hide-mobile/);
+  await shot(page, '52-style-de-bloc');
+  await page.locator('button[data-viewport=mobile]').click();
+  await expect(frame.locator('.text-block')).toBeHidden();
+  await page.locator('button[data-viewport=desktop]').click();
+  await waitSaved(page);
+  await page.getByTestId('publish').click();
+  await expect(page.locator('.toast').last()).toContainText('publiée');
+  const block = (await (await delivery(request, `/atelier/content?slug=${slug}`)).json()).data.content.body[0];
+  expect(block.style).toEqual({ background: 'dark', align: 'center', hideOn: 'mobile' });
+  expect(block.fields.body.content).toEqual([
+    { type: 'paragraph', content: [{ type: 'text', text: 'Un texte ' }, { type: 'link', href: '/services', content: [{ type: 'text', text: 'important', marks: ['bold'] }] }] },
+    { type: 'bullet_list', content: ['chêne', 'noyer'].map((text) => ({ type: 'list_item', content: [{ type: 'text', text }] })) },
+  ]);
+});

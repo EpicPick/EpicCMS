@@ -168,7 +168,18 @@ pub fn diff_documents(before: &Document, after: &Document) -> DocumentDiff {
                     .and_then(|v| v.get("fields"))
                     .and_then(Value::as_object);
                 if let (Some(fa), Some(fb)) = (fa, fb) {
-                    let fields = diff_fields(fa, fb);
+                    let mut fields = diff_fields(fa, fb);
+                    let style = |d: &Document| {
+                        find_block(&d.fields, p.id).and_then(|v| v.get("style").cloned())
+                    };
+                    let (sa, sb) = (style(before), style(after));
+                    if sa != sb {
+                        fields.push(FieldChange {
+                            field: "style".into(),
+                            before: sa,
+                            after: sb,
+                        });
+                    }
                     if !fields.is_empty() {
                         d.blocks_changed.push(BlockChange {
                             id: p.id,

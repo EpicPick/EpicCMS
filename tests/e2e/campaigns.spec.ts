@@ -1,0 +1,79 @@
+import { test, expect, type Page } from '@playwright/test';
+import { login, shot, delivery, waitSaved } from './helpers';
+
+const ts = Date.now().toString(36);
+
+const local = (ms: number) => {
+  const d = new Date(Date.now() + ms);
+  return new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
+};
+
+async function api(page: Page) {
+  const { csrfToken } = await (await page.request.get('/api/v1/auth/session')).json();
+  const base = '/api/v1/spaces/atelier/contents';
+  const headers = { 'x-csrf-token': csrfToken };
+  return {
+    /** A page with one hero, published. */
+    async page(name: string, path: string) {
+      const { id } = await (await page.request.post(base, { headers, data: { type: 'page', name, path } })).json();
+      await page.request.post(`${base}/${id}/revisions`, { headers, data: { expectedVersion: 1, operations: [{ op: 'add_block', field: 'body', block: { component: 'hero', fields: { title: name } } }] } });
+      const r = await page.request.post(`${base}/${id}/publish`, { headers, data: { revision: 2 } });
+      expect(r.ok(), await r.text()).toBe(true);
+      return id as string;
+    },
+  };
+}
+
+test('Campagne : préparer, voir, programmer, mettre en ligne et revenir', async ({ page, request }) => {
+  test.setTimeout(180_000);
+  await login(page);
+  const make = await api(page);
+  const home = `/campagne-${ts}`;
+  const id = await make.page('Accueil habituel', home);
+  const online = async () => (await (await delivery(request, `/atelier/content?slug=${home}`)).json()).data.content.body[0].fields.title;
+
+  await page.goto('/s/atelier/campaigns');
+  await page.getByTestId('new-campaign').click();
+  await page.getByLabel('Nom', { exact: true }).fill(`Soldes ${ts}`);
+  await page.getByLabel('Début').fill(local(-60_000));
+  await page.getByLabel('Fin').fill(local(3 * 86_400_000));
+  await page.getByRole('button', { name: 'Enregistrer' }).click();
+  await expect(page.getByTestId('campaign')).toContainText('En préparation');
+
+  // the campaign version is written in the editor, then the draft goes back
+  await page.goto(`/s/atelier/edit/${id}`);
+  await waitSaved(page);
+  await page.locator('[data-testid=block-item]').first().click();
+  await page.locator('[data-field=title] input').fill('Accueil des soldes');
+  await waitSaved(page);
+  await page.getByTestId('schedule').click();
+  await page.selectOption('#campaign-choice', { label: `Soldes ${ts}` });
+  await page.getByRole('button', { name: 'Ajouter à la campagne' }).click();
+  await expect(page.locator('.toast').last()).toContainText('Version ajoutée');
+  await expect(page.getByTestId('preview-frame').contentFrame().locator('.hero h1')).toHaveText('Accueil habituel');
+
+  // the real site, as it will be
+  await page.goto('/s/atelier/campaigns');
+  await page.getByTestId('campaigns').getByRole('button', { name: `Soldes ${ts}` }).click();
+  await page.locator(`[data-campaign-item="${home}"]`).getByRole('button', { name: 'Voir' }).click();
+  await expect(page.frameLocator('epic-site-frame iframe').locator('.hero h1')).toHaveText('Accueil des soldes', { timeout: 20_000 });
+  await shot(page, '49-campagne-apercu');
+  await page.keyboard.press('Escape');
+  await expect(page.getByTestId('campaign-preview')).toHaveCount(0);
+  expect(await online()).toBe('Accueil habituel');
+
+  // its start is already past: the worker puts it online at once
+  await page.getByTestId('schedule-campaign').click();
+  await expect(page.locator('.toast').last()).toContainText('Campagne programmée');
+  await expect.poll(online, { timeout: 20_000 }).toBe('Accueil des soldes');
+  await page.reload();
+  await page.getByTestId('campaigns').getByRole('button', { name: `Soldes ${ts}` }).click();
+  await expect(page.getByTestId('campaign')).toContainText('En ligne');
+  await shot(page, '50-campagnes-calendrier');
+
+  await page.getByRole('button', { name: 'Arrêter maintenant' }).click();
+  await page.getByRole('button', { name: 'Arrêter', exact: true }).click();
+  await expect(page.locator('.toast').last()).toContainText('Campagne arrêtée');
+  expect(await online()).toBe('Accueil habituel');
+  await expect(page.getByTestId('campaign')).toContainText('Terminée');
+});

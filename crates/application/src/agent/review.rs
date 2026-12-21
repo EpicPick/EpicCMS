@@ -239,6 +239,7 @@ pub async fn draft(
             CreatePreviewSessionRequest {
                 content_id,
                 locale: Some(content.locale.clone()),
+                campaign_id: None,
             },
         )
         .await?;

@@ -2,6 +2,7 @@
 //! Shared by the visual editor (via REST), the MCP tools and tests.
 use crate::document::{Document, Seo, default_fields};
 use crate::schema::ComponentSchema;
+use crate::style::BlockStyle;
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 use uuid::Uuid;
@@ -45,6 +46,12 @@ pub enum Operation {
     DuplicateBlock {
         block_id: Uuid,
     },
+    /// Sets the presentation of a block. An absent or empty style removes it.
+    SetStyle {
+        block_id: Uuid,
+        #[serde(default)]
+        style: Option<BlockStyle>,
+    },
     SetSeo {
         seo: Seo,
     },
@@ -67,6 +74,8 @@ pub struct NewBlock {
     /// Optional client-generated id (the editor creates ids locally).
     #[serde(default)]
     pub id: Option<Uuid>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub style: Option<BlockStyle>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error, Serialize)]
@@ -163,9 +172,12 @@ pub fn apply(
                         format!("block id {id} already exists"),
                     ));
                 }
-                let value = serde_json::json!({
+                let mut value = serde_json::json!({
                     "id": id, "component": block.component, "schemaVersion": version, "fields": fields
                 });
+                if let Some(style) = block.style.filter(|s| !s.is_empty()) {
+                    value["style"] = serde_json::json!(style);
+                }
                 let arr = target_array(&mut d, *parent_id, field)
                     .map_err(|m| err("invalid_target", m))?;
                 let pos = at.unwrap_or(arr.len()).min(arr.len());
@@ -206,6 +218,18 @@ pub fn apply(
                     .ok_or_else(|| err("block_not_found", not_found(&Some(*block_id))))?;
                 outcome.created_blocks.push(new_id);
             }
+            Operation::SetStyle { block_id, style } => {
+                let block = find_block_mut(&mut d.fields, *block_id)
+                    .ok_or_else(|| err("block_not_found", not_found(&Some(*block_id))))?;
+                match style.filter(|s| !s.is_empty()) {
+                    Some(s) => {
+                        block.insert("style".into(), serde_json::json!(s));
+                    }
+                    None => {
+                        block.remove("style");
+                    }
+                }
+            }
             Operation::SetSeo { seo } => d.seo = Some(seo.clone()),
         }
     }
@@ -220,8 +244,23 @@ fn op_name(op: &Operation) -> &'static str {
         Operation::MoveBlock { .. } => "move_block",
         Operation::RemoveBlock { .. } => "remove_block",
         Operation::DuplicateBlock { .. } => "duplicate_block",
+        Operation::SetStyle { .. } => "set_style",
         Operation::SetSeo { .. } => "set_seo",
     }
+}
+
+fn find_block_mut(fields: &mut Map<String, Value>, id: Uuid) -> Option<&mut Map<String, Value>> {
+    fn walk(v: &mut Value, id: Uuid) -> Option<&mut Map<String, Value>> {
+        if is_block(v) && block_id_of(v) == Some(id) {
+            return v.as_object_mut();
+        }
+        match v {
+            Value::Array(a) => a.iter_mut().find_map(|x| walk(x, id)),
+            Value::Object(o) => o.values_mut().find_map(|x| walk(x, id)),
+            _ => None,
+        }
+    }
+    fields.values_mut().find_map(|v| walk(v, id))
 }
 
 fn not_found(id: &Option<Uuid>) -> String {

@@ -74,6 +74,7 @@ pub fn PreviewStage(
             let req = CreatePreviewSessionRequest {
                 content_id: model.content_id,
                 locale: Some(model.locale.get_untracked()),
+                campaign_id: None,
             };
             let result =
                 api::post::<_, PreviewSessionDto>(&format!("spaces/{slug}/preview-sessions"), &req)
@@ -232,7 +233,7 @@ pub fn PreviewStage(
                 if let (Some(id), Some(field), Some(value)) = (
                     uuid_at(p, "blockId"),
                     p.get("field").and_then(Value::as_str),
-                    p.get("value").and_then(Value::as_str),
+                    p.get("value"),
                 ) {
                     model.text_edited(id, field, value);
                 }

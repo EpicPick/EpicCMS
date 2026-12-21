@@ -179,22 +179,45 @@ fn url_segment(s: &str) -> String {
         .collect()
 }
 
-/// Builds the public representation of a resolved row.
+/// Public representation of a published row.
 pub async fn build_content(
     app: &App,
     access: &SpaceAccess,
     row: ResolvedRow,
     candidates: &[String],
     depth: u8,
-    signed_assets: bool,
 ) -> AppResult<DeliveryContent> {
+    build(app, access, row, candidates, depth, None).await
+}
+
+/// Same for a preview: asset URLs are signed, and `sources` replaces the online version
+/// of synchronised blocks (campaign previews).
+pub async fn build_preview(
+    app: &App,
+    access: &SpaceAccess,
+    row: ResolvedRow,
+    candidates: &[String],
+    sources: &HashMap<Uuid, serde_json::Value>,
+) -> AppResult<DeliveryContent> {
+    build(app, access, row, candidates, 1, Some(sources)).await
+}
+
+async fn build(
+    app: &App,
+    access: &SpaceAccess,
+    row: ResolvedRow,
+    candidates: &[String],
+    depth: u8,
+    preview: Option<&HashMap<Uuid, serde_json::Value>>,
+) -> AppResult<DeliveryContent> {
+    let signed_assets = preview.is_some();
     let space_id = access.id();
     // Sources always follow the fallback chain: a page never loses a section because
     // its shared block has no translation of its own.
     let source_locales = self::candidates(access, Some(&row.locale), Fallback::Chain)
         .unwrap_or_else(|_| vec![row.locale.clone()]);
     let mut docs = [Document::from_value(row.content.clone()).map_err(AppError::Internal)?];
-    crate::saved::resolve(app, space_id, &mut docs, &source_locales, signed_assets).await?;
+    crate::saved::resolve(app, space_id, &mut docs, &source_locales, preview).await?;
     let [doc] = docs;
     let mut references = References::default();
     let mut visited: HashSet<Uuid> = HashSet::from([row.item_id]);
@@ -226,7 +249,7 @@ pub async fn build_content(
                 let fields = if level < depth {
                     let mut docs =
                         [Document::from_value(r.content.clone()).map_err(AppError::Internal)?];
-                    crate::saved::resolve(app, space_id, &mut docs, &source_locales, false).await?;
+                    crate::saved::resolve(app, space_id, &mut docs, &source_locales, None).await?;
                     let [d] = docs;
                     let f = d.fields.clone();
                     next.push(d);
@@ -342,7 +365,7 @@ pub async fn content(
             }
         }
         let row = found.ok_or_else(|| AppError::not_found("content"))?;
-        let dto = build_content(app, &access, row, &cands, depth, false).await?;
+        let dto = build_content(app, &access, row, &cands, depth).await?;
         serde_json::to_vec(&serde_json::json!({ "data": dto }))
             .map_err(|e| AppError::Internal(e.to_string()))
     })
@@ -405,7 +428,7 @@ pub async fn list(app: &App, actor: &Actor, space_ref: &str, q: ListQuery) -> Ap
         };
         let mut data = Vec::with_capacity(rows.len());
         for r in rows {
-            data.push(build_content(app, &access, r, &cands, q.resolve_depth.min(1), false).await?);
+            data.push(build_content(app, &access, r, &cands, q.resolve_depth.min(1)).await?);
         }
         serde_json::to_vec(&Page {
             data,

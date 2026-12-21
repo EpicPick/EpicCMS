@@ -18,6 +18,7 @@ pub mod richtext;
 pub mod saved;
 pub mod schema;
 pub mod storyblok;
+pub mod style;
 pub mod templates;
 pub mod text;
 pub mod translation;

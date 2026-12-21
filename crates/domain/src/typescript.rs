@@ -47,11 +47,21 @@ export interface EpicRichtext {
   type: "doc";
   content?: EpicRichtextBlock[];
 }
+/** Presentation chosen in the editor; ignore what your design does not support. */
+export interface EpicBlockStyle {
+  background?: "soft" | "accent" | "dark";
+  spaceTop?: "none" | "small" | "large" | "huge";
+  spaceBottom?: "none" | "small" | "large" | "huge";
+  align?: "left" | "center" | "right";
+  width?: "narrow" | "wide" | "full";
+  hideOn?: "mobile" | "desktop";
+}
 export interface EpicBlock<C extends string, V extends number, F> {
   id: string;
   component: C;
   schemaVersion: V;
   fields: F;
+  style?: EpicBlockStyle;
 }
 "#;
 

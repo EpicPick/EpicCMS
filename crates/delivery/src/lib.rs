@@ -186,7 +186,7 @@ struct RenderQuery {
 }
 
 /// Bumped whenever the markup changes, so cached fragments are not reused.
-const RENDER_VERSION: &str = "1";
+const RENDER_VERSION: &str = "2";
 
 /// HTML fragment of a published content (ADR-010).
 async fn render_region(

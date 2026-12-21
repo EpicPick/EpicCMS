@@ -1,0 +1,245 @@
+//! Campaigns: grouped start, previous versions put back, failures and overlaps.
+mod common;
+use common::*;
+use epiccms_worker::{WorkerConfig, tick};
+use reqwest::{Method, StatusCode};
+use serde_json::{Value, json};
+use time::{Duration, OffsetDateTime, format_description::well_known::Rfc3339};
+
+const C: &str = "/api/v1/spaces/alpha/campaigns";
+const P: &str = "/api/v1/spaces/alpha/contents";
+
+fn at(hours: i64) -> String {
+    (OffsetDateTime::now_utc() + Duration::hours(hours))
+        .format(&Rfc3339)
+        .unwrap()
+}
+
+async fn set_title(env: &Env, id: &str, title: &str) -> i64 {
+    let page = env.admin.json(&format!("{P}/{id}")).await;
+    let hero = page["document"]["fields"]["body"][0]["id"].clone();
+    env.admin
+        .ok(
+            Method::POST,
+            &format!("{P}/{id}/revisions"),
+            json!({"expectedVersion": page["version"], "operations":[
+                {"op":"set_field","block_id":hero,"field":"title","value":title}]}),
+        )
+        .await["version"]
+        .as_i64()
+        .unwrap()
+}
+
+async fn online(env: &Env, token: &str, path: &str) -> Option<String> {
+    let (status, d) = env
+        .delivery(token, &format!("/delivery/v1/alpha/content?slug={path}"))
+        .await;
+    (status == StatusCode::OK).then(|| {
+        d["data"]["content"]["body"][0]["fields"]["title"]
+            .as_str()
+            .unwrap()
+            .to_string()
+    })
+}
+
+/// Moves a date of the campaign into the past, then runs the worker once.
+async fn pass(env: &Env, column: &str) {
+    sqlx::query(sqlx::AssertSqlSafe(format!(
+        "UPDATE campaigns SET {}",
+        if column == "starts_at" {
+            "starts_at = now() - interval '1 second' WHERE status = 'scheduled'"
+        } else {
+            "starts_at = now() - interval '1 minute', ends_at = now() - interval '1 second'"
+        }
+    )))
+    .execute(&env.app.db)
+    .await
+    .unwrap();
+    tick(&env.app, &WorkerConfig::default()).await.unwrap();
+}
+
+#[sqlx::test(migrator = "epiccms_persistence::MIGRATOR")]
+async fn starts_together_then_puts_everything_back(pool: sqlx::PgPool) {
+    let env = start(pool).await;
+    env.space("alpha", Some("http://localhost:4000/")).await;
+    let token = env.token("alpha", "delivery", &[]).await;
+    let editor = env.user("editor@example.org", "alpha", "editor").await;
+    let home = env.page("alpha", "Accueil", "/accueil").await;
+    let promo = env.page("alpha", "Promo", "/promo").await;
+    let (hid, pid) = (home["id"].as_str().unwrap(), promo["id"].as_str().unwrap());
+    env.publish("alpha", hid, 2).await;
+    let sale = set_title(&env, hid, "Soldes").await;
+
+    let c = editor
+        .ok(
+            Method::POST,
+            C,
+            json!({"name":"Soldes","startsAt":at(1),"endsAt":at(48)}),
+        )
+        .await;
+    let url = format!("{C}/{}", c["id"].as_str().unwrap());
+    let schedule = format!("{url}/schedule");
+    // empty, or without the right to publish: refused
+    assert_eq!(
+        env.admin.post(&schedule, json!({})).await.status(),
+        StatusCode::UNPROCESSABLE_ENTITY
+    );
+    editor
+        .ok(
+            Method::PUT,
+            &format!("{url}/items"),
+            json!({"contentId":hid,"resetDraft":true}),
+        )
+        .await;
+    let c = editor
+        .ok(
+            Method::PUT,
+            &format!("{url}/items"),
+            json!({"contentId":pid}),
+        )
+        .await;
+    assert_eq!(c["items"].as_array().unwrap().len(), 2);
+    assert_eq!(
+        editor.post(&schedule, json!({})).await.status(),
+        StatusCode::FORBIDDEN
+    );
+    // the draft went back to the version online: ordinary work continues
+    let draft = env.admin.json(&format!("{P}/{hid}")).await;
+    assert_eq!(draft["version"], sale + 1);
+    assert_eq!(
+        draft["document"]["fields"]["body"][0]["fields"]["title"],
+        "Hero Accueil"
+    );
+    // the preview shows the campaign version
+    let session = env
+        .admin
+        .ok(
+            Method::POST,
+            "/api/v1/spaces/alpha/preview-sessions",
+            json!({"contentId":hid,"campaignId":c["id"]}),
+        )
+        .await;
+    let (_, preview) = env
+        .delivery(
+            session["token"].as_str().unwrap(),
+            &format!("/preview/v1/alpha/contents/{hid}"),
+        )
+        .await;
+    assert_eq!(
+        preview["data"]["content"]["body"][0]["fields"]["title"],
+        "Soldes"
+    );
+
+    let c = env.admin.ok(Method::POST, &schedule, json!({})).await;
+    assert_eq!(c["status"], "scheduled");
+    // the rehearsal published nothing
+    tick(&env.app, &WorkerConfig::default()).await.unwrap();
+    assert_eq!(
+        online(&env, &token, "/accueil").await.unwrap(),
+        "Hero Accueil"
+    );
+    assert_eq!(online(&env, &token, "/promo").await, None);
+    assert_eq!(
+        env.admin
+            .send(Method::DELETE, &url, json!({}))
+            .await
+            .status(),
+        StatusCode::CONFLICT
+    );
+
+    pass(&env, "starts_at").await;
+    assert_eq!(online(&env, &token, "/accueil").await.unwrap(), "Soldes");
+    assert!(online(&env, &token, "/promo").await.is_some());
+    assert_eq!(env.admin.json(C).await["campaigns"][0]["status"], "live");
+
+    pass(&env, "ends_at").await;
+    assert_eq!(
+        online(&env, &token, "/accueil").await.unwrap(),
+        "Hero Accueil"
+    );
+    assert_eq!(online(&env, &token, "/promo").await, None);
+    assert_eq!(env.admin.json(C).await["campaigns"][0]["status"], "ended");
+}
+
+#[sqlx::test(migrator = "epiccms_persistence::MIGRATOR")]
+async fn keeps_later_choices_and_fails_as_a_whole(pool: sqlx::PgPool) {
+    let env = start(pool).await;
+    env.space("alpha", None).await;
+    let token = env.token("alpha", "delivery", &[]).await;
+    let a = env.page("alpha", "A", "/a").await;
+    let b = env.page("alpha", "B", "/b").await;
+    let (aid, bid) = (a["id"].as_str().unwrap(), b["id"].as_str().unwrap());
+    let make = async |name: &str, ids: &[&str]| -> String {
+        let c = env
+            .admin
+            .ok(
+                Method::POST,
+                C,
+                json!({"name":name,"startsAt":at(1),"endsAt":at(5)}),
+            )
+            .await;
+        let url = format!("{C}/{}", c["id"].as_str().unwrap());
+        for id in ids {
+            env.admin
+                .ok(
+                    Method::PUT,
+                    &format!("{url}/items"),
+                    json!({"contentId":id}),
+                )
+                .await;
+        }
+        url
+    };
+    let first = make("Une", &[aid, bid]).await;
+    env.admin
+        .ok(Method::POST, &format!("{first}/schedule"), json!({}))
+        .await;
+    // same page, same period
+    let second = make("Deux", &[aid]).await;
+    let clash = env
+        .admin
+        .post(&format!("{second}/schedule"), json!({}))
+        .await;
+    assert_eq!(clash.status(), StatusCode::CONFLICT);
+
+    // B becomes unpublishable before the start: A must not go online alone
+    env.admin
+        .ok(
+            Method::PATCH,
+            "/api/v1/spaces/alpha",
+            json!({"siteBlocks":{}}),
+        )
+        .await;
+    pass(&env, "starts_at").await;
+    assert_eq!(online(&env, &token, "/a").await, None);
+    let list = env.admin.json(C).await;
+    let failed: &Value = list["campaigns"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|c| c["name"] == "Une")
+        .unwrap();
+    assert_eq!(failed["status"], "failed");
+    assert!(failed["failure"].as_str().unwrap().contains("hero"));
+
+    env.admin
+        .ok(
+            Method::PATCH,
+            "/api/v1/spaces/alpha",
+            json!({"siteBlocks":{"hero":[1]}}),
+        )
+        .await;
+    env.admin
+        .ok(Method::POST, &format!("{first}/schedule"), json!({}))
+        .await;
+    pass(&env, "starts_at").await;
+    assert!(online(&env, &token, "/a").await.is_some());
+    // a correction published during the campaign survives its end
+    let v = set_title(&env, aid, "Corrigé").await;
+    env.publish("alpha", aid, v).await;
+    env.admin
+        .ok(Method::POST, &format!("{first}/stop"), json!({}))
+        .await;
+    assert_eq!(online(&env, &token, "/a").await.unwrap(), "Corrigé");
+    assert_eq!(online(&env, &token, "/b").await, None);
+}

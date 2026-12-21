@@ -86,6 +86,7 @@ pub struct PreviewSessionRow {
     pub item_id: Uuid,
     pub locale: String,
     pub expires_at: OffsetDateTime,
+    pub campaign_id: Option<Uuid>,
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -99,10 +100,11 @@ pub async fn insert_preview_session<'e>(
     created_by_kind: &str,
     created_by: Option<Uuid>,
     expires_at: OffsetDateTime,
+    campaign_id: Option<Uuid>,
 ) -> Result<(), sqlx::Error> {
     sqlx::query(
-        "INSERT INTO preview_sessions (id, space_id, item_id, locale, token_hash, created_by_kind, created_by, expires_at)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8)",
+        "INSERT INTO preview_sessions (id, space_id, item_id, locale, token_hash, created_by_kind, created_by, expires_at, campaign_id)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)",
     )
     .bind(id)
     .bind(space_id)
@@ -112,6 +114,7 @@ pub async fn insert_preview_session<'e>(
     .bind(created_by_kind)
     .bind(created_by)
     .bind(expires_at)
+    .bind(campaign_id)
     .execute(db)
     .await
     .map(|_| ())
@@ -122,7 +125,7 @@ pub async fn find_preview_session<'e>(
     token_hash: &[u8],
 ) -> Result<Option<PreviewSessionRow>, sqlx::Error> {
     sqlx::query_as(
-        "SELECT id, space_id, item_id, locale, expires_at FROM preview_sessions WHERE token_hash = $1 AND expires_at > now()",
+        "SELECT id, space_id, item_id, locale, expires_at, campaign_id FROM preview_sessions WHERE token_hash = $1 AND expires_at > now()",
     )
     .bind(token_hash)
     .fetch_optional(db)

@@ -8,6 +8,7 @@
 import type {
   Block, BlockCommand, Document, DragTargetsPayload, DropList, Editing, LockedBlocks, MessageType, TextField,
 } from './protocol.js';
+import { read as readRich, rootOf, safeHref, same, type RichNode } from './richtext.js';
 
 const COLOR = '#5b4bff';
 const TOP = '2147483647';
@@ -122,7 +123,7 @@ interface Deps {
 }
 
 interface Drag { blockId: string | null; label: string; lists: DropList[]; x: number; y: number; slot: Slot | null }
-interface Writing { el: HTMLElement; id: string; field: string; def: TextField; original: string; sent: string; timer: number }
+interface Writing { el: HTMLElement; id: string; field: string; def: TextField; original: string; sent: string; timer: number; before: Node[] }
 
 export function createEditing(deps: Deps) {
   let config: Editing | null = null;
@@ -177,9 +178,83 @@ export function createEditing(deps: Deps) {
     font: '600 12px/1 system-ui, sans-serif',
   }, { 'data-epic-overlay': 'ghost' });
   document.body.append(bar, plus, marker, ghost);
-  const inOverlay = (t: EventTarget | null) => t instanceof Node && (bar.contains(t) || plus.contains(t));
+
+  // formatting of the rich text being written
+  const format = make('div', {
+    position: 'absolute', display: 'none', alignItems: 'center', gap: '1px', zIndex: TOP, background: '#1d1a2b', color: '#fff', borderRadius: '7px', padding: '2px',
+    font: '600 13px/1 system-ui, sans-serif', boxShadow: '0 4px 14px rgba(20,16,60,.28)',
+  }, { 'data-epic-overlay': 'format', role: 'toolbar', 'aria-label': 'Mise en forme' });
+  const address = make('input', { all: 'unset', display: 'none', width: '190px', padding: '0 8px', height: '26px', font: '500 12px/26px system-ui, sans-serif', color: '#fff' } as Styles,
+    { type: 'text', placeholder: 'https://… ou /page, puis Entrée', 'aria-label': 'Adresse du lien' });
+  let range: Range | null = null;
+  const selectionOf = (el: HTMLElement): Selection | null => {
+    const root = el.getRootNode() as any;
+    return typeof root.getSelection === 'function' ? root.getSelection() : window.getSelection();
+  };
+  const exec = (name: string, value?: string) => {
+    document.execCommand('styleWithCSS', false, 'false');
+    document.execCommand(name, false, value);
+    onInput();
+  };
+  const tool = (label: string, title: string, run: () => void, styles: Styles = {}) => {
+    const b = make('button', { ...reset, ...styles }, { type: 'button', title, 'aria-label': title });
+    b.textContent = label;
+    b.addEventListener('mousedown', (e) => e.preventDefault()); // keep the selection
+    b.addEventListener('click', run);
+    format.append(b);
+  };
+  const within = (tag: string) => {
+    let n = text ? selectionOf(text.el)?.anchorNode ?? null : null;
+    for (; n && n !== text!.el; n = n.parentNode) if ((n as Element).tagName === tag) return true;
+    return false;
+  };
+  tool('G', 'Gras', () => exec('bold'), { fontWeight: '800' });
+  tool('I', 'Italique', () => exec('italic'), { fontStyle: 'italic' });
+  tool('T', 'Intertitre', () => exec('formatBlock', within('H3') ? 'p' : 'h3'));
+  tool('•', 'Liste à puces', () => exec('insertUnorderedList'));
+  tool('1.', 'Liste numérotée', () => exec('insertOrderedList'));
+  tool('🔗', 'Lien', () => {
+    if (within('A')) return exec('unlink');
+    const sel = text && selectionOf(text.el);
+    if (!sel?.rangeCount || sel.isCollapsed) return;
+    range = sel.getRangeAt(0).cloneRange();
+    address.style.display = 'inline-block';
+    address.value = '';
+    address.focus();
+  });
+  const closeAddress = (apply: boolean) => {
+    const w = text;
+    address.style.display = 'none';
+    if (!w || !range) return;
+    w.el.focus({ preventScroll: true });
+    const sel = selectionOf(w.el);
+    sel?.removeAllRanges();
+    sel?.addRange(range);
+    range = null;
+    if (apply && safeHref(address.value)) exec('createLink', address.value.trim());
+  };
+  address.addEventListener('keydown', (e) => {
+    e.stopPropagation();
+    if (e.key === 'Enter' || e.key === 'Escape') {
+      e.preventDefault();
+      closeAddress(e.key === 'Enter');
+    }
+  });
+  address.addEventListener('blur', () => { if (address.style.display !== 'none') finish(); });
+  format.append(address);
+  document.body.append(format);
+  const inOverlay = (t: EventTarget | null) => t instanceof Node && (bar.contains(t) || plus.contains(t) || format.contains(t));
+  const placeFormat = () => {
+    if (!text?.def.rich) {
+      format.style.display = 'none';
+      return;
+    }
+    const r = text.el.getBoundingClientRect();
+    Object.assign(format.style, { display: 'inline-flex', top: `${r.bottom + window.scrollY + 8}px`, left: `${Math.max(4, r.left + window.scrollX)}px` });
+  };
 
   function redraw(el: HTMLElement | null, label: string) {
+    placeFormat();
     if (!config || !el || drag) {
       bar.style.display = 'none';
       plus.style.display = 'none';
@@ -330,7 +405,9 @@ export function createEditing(deps: Deps) {
 
   // ---------------------------------------------------------------- texts in place
 
+  /** Text of the field, or its serialised tree for a rich text. */
   function read(w: Writing): string {
+    if (w.def.rich) return JSON.stringify(readRich(w.el));
     const raw = (w.el.innerText ?? '').replace(/\u00a0/g, ' ').replace(/\n$/, '');
     return w.def.multiline ? raw : collapse(raw);
   }
@@ -339,7 +416,7 @@ export function createEditing(deps: Deps) {
     window.clearTimeout(w.timer);
     if (value === w.sent) return;
     w.sent = value;
-    send('text_edited', { blockId: w.id, field: w.field, value });
+    send('text_edited', { blockId: w.id, field: w.field, value: w.def.rich ? (value ? JSON.parse(value) : null) : value });
   }
 
   function finish(restore = false) {
@@ -348,8 +425,15 @@ export function createEditing(deps: Deps) {
     // the selected placeholder is not a text the person wrote
     const untouched = w.sent === '' && collapse(w.el.textContent ?? '') === collapse(w.def.placeholder);
     flush(w, restore || untouched ? w.original : read(w));
-    if (restore) w.el.textContent = w.original || w.def.placeholder;
+    if (restore) {
+      if (w.def.rich) w.el.replaceChildren(...w.before);
+      else w.el.textContent = w.original || w.def.placeholder;
+    }
     text = null;
+    range = null;
+    address.style.display = 'none';
+    placeFormat();
+    w.el.removeEventListener('paste', onPaste);
     w.el.removeEventListener('input', onInput);
     w.el.removeEventListener('blur', onBlur);
     w.el.removeAttribute('contenteditable');
@@ -364,7 +448,15 @@ export function createEditing(deps: Deps) {
     w.timer = window.setTimeout(() => flush(w, read(w)), 180);
     deps.refresh();
   };
-  const onBlur = () => finish();
+  const onBlur = (e: FocusEvent) => {
+    if (!(e.relatedTarget instanceof Node && format.contains(e.relatedTarget))) finish();
+  };
+  /** Only the text is pasted: no foreign markup in the page. */
+  const onPaste = (e: ClipboardEvent) => {
+    e.preventDefault();
+    const value = e.clipboardData?.getData('text/plain') ?? '';
+    if (value) document.execCommand('insertText', false, value);
+  };
 
   /** Starts writing when the clicked element shows exactly a plain text of the block. */
   function write(target: EventTarget | null, block: HTMLElement, e: MouseEvent) {
@@ -376,18 +468,16 @@ export function createEditing(deps: Deps) {
     const def = stored ? config.textFields[stored.component]?.[field] : undefined;
     if (!stored || !def) return;
     const current = stored.fields?.[field];
+    if (def.rich) return writeRich(el, id, field, def, current as RichNode | undefined, e);
     const value = typeof current === 'string' ? current : '';
     const blank = !value || value === def.placeholder;
     const shown = collapse(el.textContent ?? '');
     if (shown !== collapse(value) && !(blank && !shown)) return;
     finish();
-    text = { el, id, field, def, original: blank ? '' : value, sent: blank ? '' : value, timer: 0 };
+    text = { el, id, field, def, original: blank ? '' : value, sent: blank ? '' : value, timer: 0, before: [] };
     el.setAttribute('contenteditable', 'plaintext-only');
     if (!el.isContentEditable) el.setAttribute('contenteditable', 'true');
-    el.style.outline = 'none';
-    el.addEventListener('input', onInput);
-    el.addEventListener('blur', onBlur);
-    el.focus({ preventScroll: true });
+    begin(el);
     const selection = window.getSelection();
     if (!selection) return;
     if (blank) {
@@ -398,6 +488,42 @@ export function createEditing(deps: Deps) {
     if (range && el.contains(range.startContainer)) {
       selection.removeAllRanges();
       selection.addRange(range);
+    }
+  }
+
+  function begin(el: HTMLElement) {
+    el.style.outline = 'none';
+    el.addEventListener('input', onInput);
+    el.addEventListener('blur', onBlur);
+    el.addEventListener('paste', onPaste);
+    el.focus({ preventScroll: true });
+  }
+
+  function writeRich(el: HTMLElement, id: string, field: string, def: TextField, current: RichNode | undefined, e: MouseEvent) {
+    const shown = readRich(el);
+    const empty = !shown.content?.length;
+    const blank = !current?.content?.length || (el.textContent ?? '').trim() === def.placeholder;
+    if (!(empty && blank) && !same(shown, current ?? { type: 'doc' })) return;
+    finish();
+    const original = blank ? '' : JSON.stringify(shown);
+    text = { el, id, field, def, original, sent: original, timer: 0, before: Array.from(el.childNodes).map((n) => n.cloneNode(true)) };
+    if (empty) {
+      const p = document.createElement('p');
+      p.append(document.createElement('br'));
+      rootOf(el).append(p);
+    }
+    el.setAttribute('contenteditable', 'true');
+    document.execCommand('defaultParagraphSeparator', false, 'p');
+    begin(el);
+    placeFormat();
+    if (blank) selectionOf(el)?.selectAllChildren(rootOf(el).firstElementChild ?? el);
+    else {
+      const r = (document as any).caretRangeFromPoint?.(e.clientX, e.clientY) as Range | null | undefined;
+      if (r && el.contains(r.startContainer)) {
+        const sel = selectionOf(el);
+        sel?.removeAllRanges();
+        sel?.addRange(r);
+      }
     }
   }
 
@@ -413,9 +539,10 @@ export function createEditing(deps: Deps) {
       return;
     }
     if (text) {
+      if (format.contains(deps.innerTarget(e) as Node | null)) return;
       e.stopPropagation(); // the site's own shortcuts must not react to typing
       if (e.isComposing) return;
-      if (e.key === 'Escape' || (e.key === 'Enter' && !text.def.multiline)) {
+      if (e.key === 'Escape' || (e.key === 'Enter' && !text.def.multiline && !text.def.rich)) {
         e.preventDefault();
         finish(e.key === 'Escape');
       }
@@ -464,7 +591,7 @@ export function createEditing(deps: Deps) {
       finish();
       stop();
       for (const [name, fn] of listeners) document.removeEventListener(name, fn, true);
-      [bar, plus, marker, ghost].forEach((el) => el.remove());
+      [bar, plus, marker, ghost, format].forEach((el) => el.remove());
     },
   };
 }

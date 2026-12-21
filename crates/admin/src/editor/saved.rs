@@ -124,7 +124,7 @@ pub fn SaveBlocks(model: Model, block: Option<Uuid>) -> impl IntoView {
                     }
                     model.refresh_saved().await;
                     if synced && let Some(id) = block {
-                        model.replace(id, SYNCED, None, reference(saved.id));
+                        model.replace(id, SYNCED, None, reference(saved.id), None);
                     }
                     model.save_target.set(None);
                     state().toast(match req.mode {
@@ -242,6 +242,7 @@ pub fn SyncedPanel(model: Model, id: Uuid) -> impl IntoView {
                                 b.get("component").and_then(Value::as_str).unwrap_or_default(),
                                 b.get("schemaVersion").and_then(Value::as_i64).map(|v| v as i32),
                                 b.get("fields").and_then(Value::as_object).cloned().unwrap_or_default(),
+                                super::model::style_of(b),
                             );
                             state().toast("Bloc détaché : cette page a maintenant sa propre copie");
                         }

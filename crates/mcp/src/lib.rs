@@ -518,6 +518,7 @@ impl EpicMcp {
                     })?,
                     index: a.index,
                     block: NewBlock {
+                        style: None,
                         component: a.component.clone().ok_or_else(|| {
                             AppError::invalid("/component", "required", "component is required")
                         })?,
@@ -675,6 +676,7 @@ impl EpicMcp {
                     CreatePreviewSessionRequest {
                         content_id: a.content_id,
                         locale: a.locale,
+                        campaign_id: None,
                     },
                 )
                 .await?;

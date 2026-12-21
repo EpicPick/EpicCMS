@@ -508,6 +508,7 @@ fn block_ops(
             field: field.to_string(),
             index: None,
             block: NewBlock {
+                style: None,
                 component: b.component.clone(),
                 schema_version: None,
                 fields: plain,

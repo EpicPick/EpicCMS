@@ -81,6 +81,8 @@ export interface TextField {
   /** Text shown while the field is empty; never saved. */
   placeholder: string;
   multiline: boolean;
+  /** Rich text: `value` is the document tree of the CMS, never HTML. */
+  rich?: boolean;
 }
 
 export interface Editing {

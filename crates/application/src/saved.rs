@@ -356,13 +356,14 @@ pub async fn delete(app: &App, actor: &Actor, access: &SpaceAccess, id: Uuid) ->
 }
 
 /// Replaces synchronised blocks by their source in the documents about to be read.
-/// `drafts` lets the editor preview show a source that was never published.
+/// `preview` lets the editor show a source that was never published, and replaces the
+/// given ones (campaign versions).
 pub(crate) async fn resolve(
     app: &App,
     space_id: Uuid,
     docs: &mut [Document],
     locales: &[String],
-    drafts: bool,
+    preview: Option<&HashMap<Uuid, Value>>,
 ) -> AppResult<()> {
     let mut ids: Vec<Uuid> = docs.iter().flat_map(|d| sources(&d.fields)).collect();
     ids.sort();
@@ -370,12 +371,15 @@ pub(crate) async fn resolve(
     let rows = if ids.is_empty() {
         vec![]
     } else {
-        repo::sources(&app.db, space_id, Some(&ids), locales, drafts).await?
+        repo::sources(&app.db, space_id, Some(&ids), locales, preview.is_some()).await?
     };
     let blocks: HashMap<Uuid, Value> = rows
         .into_iter()
         .filter_map(|r| {
-            let block = shared_body(r.content.get("fields")?.as_object()?)?.clone();
+            let content = preview
+                .and_then(|p| p.get(&r.item_id))
+                .unwrap_or(&r.content);
+            let block = shared_body(content.get("fields")?.as_object()?)?.clone();
             Some((r.item_id, block))
         })
         .collect();

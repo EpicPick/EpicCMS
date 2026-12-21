@@ -242,6 +242,19 @@ function collection(order) {
       h('slot', { name: `category-${ctx?.id || ''}` })));
 }
 
+const STYLES = [
+  ['background', 'bg', ['soft', 'accent', 'dark']],
+  ['spaceTop', 'pt', ['none', 'small', 'large', 'huge']],
+  ['spaceBottom', 'pb', ['none', 'small', 'large', 'huge']],
+  ['align', 'align', ['left', 'center', 'right']],
+  ['width', 'width', ['narrow', 'wide', 'full']],
+  ['hideOn', 'hide', ['mobile', 'desktop']],
+];
+/** Classes of a block's `style`: only the known choices (see blocks.css). */
+export const styleClasses = (style) => STYLES
+  .filter(([key, , allowed]) => allowed.includes(style?.[key]))
+  .map(([key, name]) => `s-${name}-${style[key]}`);
+
 /** Renders a list of blocks. `ctx` is passed to the renderers (tabs group, table of contents). */
 export function blocks(list = [], refs = {}, ctx = {}) {
   const items = list || [];
@@ -255,6 +268,8 @@ export function blocks(list = [], refs = {}, ctx = {}) {
       : h('div', { class: 'unknown' }, `Composant inconnu : ${b.component}`);
     node.attrs = { ...node.attrs, 'data-epic-block-id': b.id, 'data-epic-component': LABELS[b.component] || b.component };
     if (!ctx.group && !node.attrs.id) node.attrs.id = anchor(b.id);
+    const style = styleClasses(b.style);
+    if (style.length) node.attrs.class = [node.attrs.class, ...style].filter(Boolean).join(' ');
     return node;
   });
 }

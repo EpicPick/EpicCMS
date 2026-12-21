@@ -9,6 +9,7 @@ use epiccms_domain::ops::{
 };
 use epiccms_domain::saved::{self, SHARED, SYNCED};
 use epiccms_domain::schema::{ComponentSchema, FieldKind};
+use epiccms_domain::style::BlockStyle;
 use epiccms_shared_contracts::preview::{Envelope, MessageType};
 use epiccms_shared_contracts::*;
 use leptos::prelude::*;
@@ -104,6 +105,8 @@ pub struct Model {
     /// Blocks dragged from the library, inserted where the page says they were dropped.
     pub library_drag: StoredValue<Vec<Value>>,
     pub dragging: RwSignal<bool>,
+    /// Rich texts written in the page: the inspector must show them again.
+    pub rich_edits: RwSignal<u32>,
     pub add_target: RwSignal<Option<Target>>,
     pub confirm_delete: RwSignal<Option<Uuid>>,
     /// Blocks to save for reuse: one block, or every section of the page (None).
@@ -139,6 +142,7 @@ impl Model {
             sources: StoredValue::new(vec![]),
             library_drag: StoredValue::new(vec![]),
             dragging: RwSignal::new(false),
+            rich_edits: RwSignal::new(0),
             add_target: RwSignal::new(None),
             confirm_delete: RwSignal::new(None),
             save_target: RwSignal::new(None),
@@ -770,6 +774,7 @@ impl Model {
                             .get("schemaVersion")
                             .and_then(Value::as_i64)
                             .map(|v| v as i32),
+                        style: style_of(&b),
                         fields: b
                             .get("fields")
                             .and_then(Value::as_object)
@@ -794,6 +799,7 @@ impl Model {
         component: &str,
         version: Option<i32>,
         mut fields: Map<String, Value>,
+        style: Option<BlockStyle>,
     ) {
         let Some((parent, field, index, _)) = self.position(id) else {
             return;
@@ -810,6 +816,7 @@ impl Model {
                     schema_version: version,
                     fields,
                     id: None,
+                    style,
                 },
             },
         ]);
@@ -834,20 +841,31 @@ impl Model {
     }
 
     /// A plain text written in the page.
-    pub fn text_edited(&self, id: Uuid, field: &str, value: &str) {
-        let editable = self.can("content:write")
-            && untrack(|| self.component_of(Some(id)))
-                .and_then(|(key, version)| self.schema_of(&key, version))
-                .and_then(|s| s.field(field).map(|f| f.kind.clone()))
-                .is_some_and(|k| matches!(k, FieldKind::Text { .. } | FieldKind::Textarea { .. }));
-        if editable {
-            let value = if value.is_empty() {
-                Value::Null
-            } else {
-                json!(value)
-            };
-            self.set_field(Some(id), field, value);
+    pub fn text_edited(&self, id: Uuid, field: &str, value: &Value) {
+        if !self.can("content:write") {
+            return;
         }
+        let kind = untrack(|| self.component_of(Some(id)))
+            .and_then(|(key, version)| self.schema_of(&key, version))
+            .and_then(|s| s.field(field).map(|f| f.kind.clone()));
+        let value = match (kind, value) {
+            (Some(FieldKind::Text { .. } | FieldKind::Textarea { .. }), Value::String(s)) => {
+                if s.is_empty() { Value::Null } else { json!(s) }
+            }
+            (Some(FieldKind::Richtext { .. }), Value::Null) => Value::Null,
+            (Some(FieldKind::Richtext { .. }), doc) => {
+                let mut issues = vec![];
+                epiccms_domain::richtext::validate(doc, "", None, &mut issues);
+                if !issues.is_empty() {
+                    return;
+                }
+                // the inspector's editor holds its own copy
+                self.rich_edits.update(|n| *n += 1);
+                doc.clone()
+            }
+            _ => return,
+        };
+        self.set_field(Some(id), field, value);
     }
 
     pub fn set_field(&self, block: Option<Uuid>, field: &str, value: Value) {
@@ -1053,10 +1071,11 @@ impl Model {
                 let fields = out.entry(s.key.clone()).or_default();
                 for f in &s.fields {
                     let multiline = matches!(f.kind, FieldKind::Textarea { .. });
-                    if multiline || matches!(f.kind, FieldKind::Text { .. }) {
+                    let rich = matches!(f.kind, FieldKind::Richtext { .. });
+                    if rich || multiline || matches!(f.kind, FieldKind::Text { .. }) {
                         fields.insert(
                             f.key.clone(),
-                            json!({"placeholder": saved::placeholder(f), "multiline": multiline}),
+                            json!({"placeholder": saved::placeholder(f), "multiline": multiline, "rich": rich}),
                         );
                     }
                 }
@@ -1091,6 +1110,12 @@ impl Model {
             self.edit_started.set_value(0.0);
         }
     }
+}
+
+pub fn style_of(block: &Value) -> Option<BlockStyle> {
+    block
+        .get("style")
+        .and_then(|s| serde_json::from_value(s.clone()).ok())
 }
 
 fn find_in(block: &Value, id: Uuid) -> bool {

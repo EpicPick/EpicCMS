@@ -1027,7 +1027,17 @@ pub async fn publish(
         return Ok(prev);
     }
     let mut tx = app.db.begin().await?;
-    let generation = publish_locked(app, &mut tx, actor, access, id, &locale, req.revision).await?;
+    let generation = publish_locked(
+        app,
+        &mut tx,
+        actor,
+        access,
+        id,
+        &locale,
+        req.revision,
+        Publication::Checked,
+    )
+    .await?;
     tx.commit().await?;
     app.cache.set_generation(access.id(), generation).await;
     let after = repo::find_locale(&app.db, access.id(), id, &locale)
@@ -1051,7 +1061,19 @@ pub async fn publish(
     Ok(result)
 }
 
-async fn publish_locked(
+/// What has already been checked about the revision to publish.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Publication {
+    /// Review workflow and content are checked now.
+    Checked,
+    /// The review was checked when this exact revision was planned.
+    Reviewed,
+    /// This revision was already online: put back as it was.
+    Restored,
+}
+
+#[allow(clippy::too_many_arguments)]
+pub(crate) async fn publish_locked(
     app: &App,
     tx: &mut Tx<'_>,
     actor: &Actor,
@@ -1059,6 +1081,7 @@ async fn publish_locked(
     id: Uuid,
     locale: &str,
     revision: i32,
+    mode: Publication,
 ) -> AppResult<i64> {
     access.require(Scope::ContentPublish)?;
     let policy = access
@@ -1081,7 +1104,9 @@ async fn publish_locked(
     let rev = repo::find_revision_by_number(&mut *tx, access.id(), id, locale, revision)
         .await?
         .ok_or_else(|| AppError::not_found("revision"))?;
-    crate::editorial::check_publish(tx, access.id(), &loc, rev.id).await?;
+    if mode == Publication::Checked {
+        crate::editorial::check_publish(tx, access.id(), &loc, rev.id).await?;
+    }
     let mut approval: Option<Uuid> = None;
     if actor.is_agent() && policy == AgentPublishPolicy::ApprovalRequired {
         approval =
@@ -1093,7 +1118,9 @@ async fn publish_locked(
         }
     }
     let shared = rev.content["component"] == epiccms_domain::saved::SHARED;
-    validate_publication(app, tx, access.id(), locale, rev.content).await?;
+    if mode != Publication::Restored {
+        validate_publication(app, tx, access.id(), locale, rev.content).await?;
+    }
     let schedules = repo::remove_schedule(&mut *tx, access.id(), id, Some(locale)).await?;
     repo::set_published(
         &mut *tx,
@@ -1197,13 +1224,34 @@ pub async fn unpublish(
     if loc.published_revision_id.is_none() {
         return Err(AppError::conflict("content is not published"));
     }
-    let cancelled = repo::remove_schedule(&mut *tx, access.id(), id, Some(&locale)).await?;
-    repo::set_published(&mut *tx, access.id(), id, &locale, None, None).await?;
+    let generation = unpublish_locked(&mut tx, actor, access, id, &locale, &loc.path).await?;
+    tx.commit().await?;
+    app.cache.set_generation(access.id(), generation).await;
+    Ok(PublishResult {
+        content_id: id,
+        locale,
+        published_version: None,
+        published_at: None,
+    })
+}
+
+/// Takes a locked translation offline. Returns the new delivery generation.
+pub(crate) async fn unpublish_locked(
+    tx: &mut Tx<'_>,
+    actor: &Actor,
+    access: &SpaceAccess,
+    id: Uuid,
+    locale: &str,
+    path: &str,
+) -> AppResult<i64> {
+    let tx = &mut **tx;
+    let cancelled = repo::remove_schedule(&mut *tx, access.id(), id, Some(locale)).await?;
+    repo::set_published(&mut *tx, access.id(), id, locale, None, None).await?;
     repo::insert_publication_event(
         &mut *tx,
         access.id(),
         id,
-        &locale,
+        locale,
         None,
         "unpublish",
         actor.kind.as_str(),
@@ -1224,18 +1272,11 @@ pub async fn unpublish(
         &mut *tx,
         access.id(),
         events::CONTENT_UNPUBLISHED,
-        json!({"contentId": id, "locale": locale, "path": loc.path, "generation": generation}),
+        json!({"contentId": id, "locale": locale, "path": path, "generation": generation}),
     )
     .await?;
-    crate::saved::notify_pages(&mut tx, access.id(), id, generation).await?;
-    tx.commit().await?;
-    app.cache.set_generation(access.id(), generation).await;
-    Ok(PublishResult {
-        content_id: id,
-        locale,
-        published_version: None,
-        published_at: None,
-    })
+    crate::saved::notify_pages(tx, access.id(), id, generation).await?;
+    Ok(generation)
 }
 
 // ---------------------------------------------------------------- translations & validation
