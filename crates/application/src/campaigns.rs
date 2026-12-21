@@ -28,6 +28,12 @@ fn now() -> OffsetDateTime {
     OffsetDateTime::now_utc()
 }
 
+fn conflict(i: &ItemRow, online: Option<i32>) -> bool {
+    online != i.base_revision
+        && online != Some(i.revision)
+        && (i.confirmed_head != Some(i.revision) || i.confirmed_online != online)
+}
+
 fn dto(c: CampaignRow, items: Vec<ItemRow>) -> CampaignDto {
     CampaignDto {
         id: c.id,
@@ -39,6 +45,9 @@ fn dto(c: CampaignRow, items: Vec<ItemRow>) -> CampaignDto {
         items: items
             .into_iter()
             .map(|i| CampaignItemDto {
+                conflict: conflict(&i, i.online_revision),
+                base_revision: i.base_revision,
+                online_revision: i.online_revision,
                 preserved: i.preserved,
                 content_id: i.item_id,
                 name: i.name,
@@ -308,6 +317,48 @@ fn overlapping(other: &str, content: &str) -> AppError {
     ))
 }
 
+pub async fn confirm(
+    app: &App,
+    actor: &Actor,
+    access: &SpaceAccess,
+    id: Uuid,
+    req: ConfirmCampaignRequest,
+) -> AppResult<CampaignDto> {
+    publisher(actor, access)?;
+    let space = access.id();
+    let mut tx = app.db.begin().await?;
+    let c = lock(&mut tx, space, id, &["draft", "failed"]).await?;
+    let loc = content_repo::lock_locale(&mut *tx, space, req.content_id, &req.locale)
+        .await?
+        .ok_or_else(|| AppError::not_found("content"))?;
+    if loc.published_version != req.online_revision
+        || !repo::confirm(
+            &mut *tx,
+            space,
+            id,
+            req.content_id,
+            &req.locale,
+            req.revision,
+            req.online_revision,
+        )
+        .await?
+    {
+        return Err(AppError::conflict(
+            "La comparaison a changé. Rechargez la campagne.",
+        ));
+    }
+    record(
+        &mut tx,
+        actor,
+        &c,
+        "campaign.overwrite_confirmed",
+        json!(req),
+    )
+    .await?;
+    tx.commit().await?;
+    load(app, access, id).await
+}
+
 /// Checks everything that can be checked today, by rehearsing the start in a savepoint
 /// that is rolled back, then leaves the campaign to the worker.
 pub async fn schedule(
@@ -439,6 +490,12 @@ async fn start(
             .await?
             .ok_or_else(|| AppError::not_found("content"))?;
         let before = loc.published_version;
+        if conflict(&i, before) {
+            return Err(AppError::conflict(format!(
+                "{} : la publication a changé. Comparez et confirmez le remplacement.",
+                i.name
+            )));
+        }
         repo::set_previous(&mut **tx, space, c.id, i.item_id, &i.locale, before).await?;
         let published = publish_locked(
             app,

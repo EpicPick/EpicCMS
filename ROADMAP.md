@@ -3,6 +3,7 @@
 - [x] R1 — Campagnes sans date, publication immédiate et annulation groupée.
 - [x] R3 — Navigation dans le site en aperçu de campagne.
 - [x] R2 — Révisions et validations indépendantes dans l’éditeur (ADR-014).
+- [x] R5 — Comparaison et confirmation des remplacements en cas de publication intermédiaire.
 
 Légende : ✅ fait et testé · 🟡 en cours · ⬜ à faire · ⏭️ reporté
 

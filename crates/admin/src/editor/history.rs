@@ -90,17 +90,23 @@ pub fn History(model: Model) -> impl IntoView {
             <section class="card"><div class="card-head"><h3>"Différences"</h3></div><div class="card-body" data-testid="diff">
                 {move || match diff.get().flatten() {
                     None => view! { <p class="muted small">"Choisissez deux révisions."</p> }.into_any(),
-                    Some(c) => view! {
+                    Some(c) => comparison(c).into_any(),
+                }}
+            </div></section>
+        </div></div>
+    }
+}
+
+pub(crate) fn comparison(c: CompareResult) -> impl IntoView {
+    view! {
                         <p><strong>{format!("Révision {} → {}", c.from, c.to)}</strong>" — "{c.summary.clone()}</p>
                         {c.diff.root_fields.iter().map(|f| view! { <div class="diff-line diff-mod">{format!("page.{} : {} → {}", f.field, short(&f.before), short(&f.after))}</div> }).collect::<Vec<_>>()}
                         {c.diff.blocks_added.iter().map(|b| view! { <div class="diff-line diff-add">{format!("+ bloc {} ({})", b.component, &b.id.to_string()[..8])}</div> }).collect::<Vec<_>>()}
                         {c.diff.blocks_removed.iter().map(|b| view! { <div class="diff-line diff-del">{format!("− bloc {} ({})", b.component, &b.id.to_string()[..8])}</div> }).collect::<Vec<_>>()}
                         {c.diff.blocks_moved.iter().map(|b| view! { <div class="diff-line diff-mod">{format!("↕ {} déplacé", b.component)}</div> }).collect::<Vec<_>>()}
                         {c.diff.blocks_changed.iter().flat_map(|b| b.fields.iter().map(move |f| view! { <div class="diff-line diff-mod">{format!("{}.{} : {} → {}", b.component, f.field, short(&f.before), short(&f.after))}</div> })).collect::<Vec<_>>()}
-                    }.into_any(),
-                }}
-            </div></section>
-        </div></div>
+        {c.diff.seo_changed.then_some("Référencement modifié. ")}
+        {c.diff.schema_changed.then_some("Schéma modifié.")}
     }
 }
 

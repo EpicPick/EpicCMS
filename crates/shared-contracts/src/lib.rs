@@ -969,6 +969,9 @@ pub struct PublicationSchedule {
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 #[serde(rename_all = "camelCase")]
 pub struct CampaignItemDto {
+    pub base_revision: Option<i32>,
+    pub online_revision: Option<i32>,
+    pub conflict: bool,
     pub preserved: bool,
     pub content_id: Uuid,
     pub name: String,
@@ -1228,6 +1231,15 @@ pub struct SaveCampaignRequest {
     pub starts_at: Option<OffsetDateTime>,
     #[serde(with = "time::serde::rfc3339::option", default)]
     pub ends_at: Option<OffsetDateTime>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ConfirmCampaignRequest {
+    pub content_id: Uuid,
+    pub locale: String,
+    pub revision: i32,
+    pub online_revision: Option<i32>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]

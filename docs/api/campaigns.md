@@ -49,6 +49,7 @@ Préfixe : `/api/v1/spaces/{space}/campaigns`.
 |---|---|---|
 | `GET /` | Campagnes et publications programmées | `content:read` |
 | `POST /{id}/publish` | `{}` | publication humaine |
+| `POST /{id}/confirm` | `{"contentId","locale","revision","onlineRevision"}` | publication humaine |
 | `POST /` · `PATCH /{id}` | `{"name","startsAt","endsAt"}` | `content:write` |
 | `PUT /{id}/items` | `{"contentId","locale","revision","resetDraft"}` ; brouillon courant par défaut | `content:write` |
 | `DELETE /{id}/items/{content}?locale=` | | `content:write` |

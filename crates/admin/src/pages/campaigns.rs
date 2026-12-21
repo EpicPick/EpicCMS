@@ -260,6 +260,58 @@ fn EditCampaign(
 }
 
 #[component]
+fn Conflict(
+    id: Uuid,
+    item: CampaignItemDto,
+    publisher: bool,
+    refresh: RwSignal<u32>,
+) -> impl IntoView {
+    let slug = space_slug();
+    let req = StoredValue::new(ConfirmCampaignRequest {
+        content_id: item.content_id,
+        locale: item.locale.clone(),
+        revision: item.revision,
+        online_revision: item.online_revision,
+    });
+    let accept = move |_| {
+        let url = format!("spaces/{}/campaigns/{id}/confirm", slug.get_untracked());
+        spawn_local(async move {
+            if let Err(e) = api::post::<_, CampaignDto>(&url, &req.get_value()).await {
+                state().error(e.message());
+            }
+            refresh.update(|n| *n += 1);
+        });
+    };
+    let diff = LocalResource::new(move || async move {
+        let r = req.get_value();
+        let Some(from) = r.online_revision else {
+            return Ok(None);
+        };
+        api::get::<CompareResult>(&format!(
+            "spaces/{}/contents/{}/compare?locale={}&from={from}&to={}",
+            slug.get_untracked(),
+            r.content_id,
+            r.locale,
+            r.revision
+        ))
+        .await
+        .map(Some)
+    });
+    view! {
+        <div class="card-body" data-testid="campaign-conflict">
+            <strong>{format!("{} ({}) : la publication a changé.",item.path,item.locale)}</strong>
+            {move ||diff.get().map(|result|match result {
+                Err(e)=>view!{<p>{e.message()}</p>}.into_any(),
+                Ok(comparison)=>view!{
+                    {match comparison{Some(c)=>crate::editor::history::comparison(c).into_any(),None=>view!{<p>"Cette page a été dépubliée. Elle sera remise en ligne."</p>}.into_any()}}
+                    {publisher.then(||view!{<button class="btn btn-sm btn-danger" on:click=accept>"Confirmer le remplacement"</button>})}
+                }.into_any()
+            })}
+        </div>
+    }
+}
+
+#[component]
 fn Detail(
     campaign: CampaignDto,
     refresh: RwSignal<u32>,
@@ -272,6 +324,7 @@ fn Detail(
     let writer = state::can(&space, "content:write");
     let publisher = state::can(&space, "content:publish");
     let editable = matches!(campaign.status.as_str(), "draft" | "failed") && writer;
+    let blocked = campaign.items.iter().any(|i| i.conflict);
     let adding = RwSignal::new(false);
     let confirm = RwSignal::new(None::<&'static str>);
     let session = RwSignal::new(None::<PreviewSessionDto>);
@@ -339,13 +392,14 @@ fn Detail(
                 <span class="small muted">{format!("{} → {}", campaign.starts_at.map(readable).unwrap_or_else(|| "Sans date".into()), campaign.ends_at.map(readable).unwrap_or_else(|| "sans fin".into()))}</span>
                 <span class="spacer"></span>
                 {(editable || live && publisher).then(|| view! { <button class="btn btn-sm" on:click=move |_| editing.set(Some(Some(copy.clone())))>"Dates et nom"</button> })}
-                {(editable && publisher && campaign.starts_at.is_some()).then(|| view! { <button class="btn btn-sm" data-testid="schedule-campaign" disabled=move || busy.get() on:click=move |_| call("schedule")>"Programmer"</button> })}
-                {(editable && publisher).then(|| view! { <button class="btn btn-sm btn-success" disabled=move || busy.get() on:click=move |_| call("publish")>"Publier maintenant"</button> })}
+                {(editable && publisher && campaign.starts_at.is_some()).then(|| view! { <button class="btn btn-sm" data-testid="schedule-campaign" disabled=move || blocked || busy.get() on:click=move |_| call("schedule")>"Programmer"</button> })}
+                {(editable && publisher).then(|| view! { <button class="btn btn-sm btn-success" disabled=move || blocked || busy.get() on:click=move |_| call("publish")>"Publier maintenant"</button> })}
                 {(status_now == "scheduled" && publisher).then(|| view! { <button class="btn btn-sm" disabled=move || busy.get() on:click=move |_| call("stop")>"Annuler la programmation"</button> })}
                 {(live && publisher).then(|| view! { <button class="btn btn-sm btn-danger" disabled=move || busy.get() on:click=move |_| confirm.set(Some("stop"))>"Annuler la publication"</button> })}
                 {(matches!(status_now.as_str(), "draft" | "failed" | "ended") && writer).then(|| view! { <button class="btn btn-sm btn-ghost btn-icon" aria-label="Supprimer la campagne" title="Supprimer la campagne" on:click=move |_| confirm.set(Some("delete"))><Icon name="trash" class="nav-icon"/></button> })}
             </div>
             {campaign.failure.clone().map(|f| view! { <div class="banner banner-error" style="margin:0 16px 12px">{format!("Rien n’a été publié : {f}")}</div> })}
+            {campaign.items.iter().filter(|i|editable && i.conflict).cloned().map(|item|view!{<Conflict id item publisher refresh/>}).collect::<Vec<_>>()}
             {if campaign.items.is_empty() {
                 view! { <p class="muted" style="padding:0 16px 16px">"Ajoutez les pages, fiches et blocs synchronisés dans leur version de campagne."</p> }.into_any()
             } else { view! {

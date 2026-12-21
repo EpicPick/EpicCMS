@@ -18,6 +18,10 @@ pub struct CampaignRow {
 
 #[derive(Debug, Clone, FromRow)]
 pub struct ItemRow {
+    pub base_revision: Option<i32>,
+    pub online_revision: Option<i32>,
+    pub confirmed_head: Option<i32>,
+    pub confirmed_online: Option<i32>,
     pub campaign_id: Uuid,
     pub item_id: Uuid,
     pub locale: String,
@@ -97,6 +101,7 @@ pub async fn items<'e>(
 ) -> Result<Vec<ItemRow>, sqlx::Error> {
     sqlx::query_as(
         "SELECT ci.campaign_id, ci.item_id, ci.locale, ci.revision, ci.previous_revision,
+                ci.base_revision, cl.published_version AS online_revision, ci.confirmed_head, ci.confirmed_online,
                 ci.preserved, ci.workflow_state, i.name, d.key AS content_type, cl.path, cl.version
          FROM campaign_items ci
          JOIN content_items i ON i.id = ci.item_id AND i.space_id = ci.space_id
@@ -120,8 +125,8 @@ pub async fn put_item<'e>(
     revision: i32,
 ) -> Result<(), sqlx::Error> {
     sqlx::query(
-        "INSERT INTO campaign_items (campaign_id, space_id, item_id, locale, revision)
-         VALUES ($2, $1, $3, $4, $5)
+        "INSERT INTO campaign_items (campaign_id, space_id, item_id, locale, revision,base_revision)
+         SELECT $2,$1,$3,$4,$5,published_version FROM content_locales WHERE space_id=$1 AND item_id=$3 AND locale=$4
           ON CONFLICT (campaign_id, item_id, locale) DO UPDATE SET revision = $5,workflow_state='ready'",
     )
     .bind(space)
@@ -152,6 +157,30 @@ pub async fn remove_item<'e>(
     .execute(db)
     .await
     .map(|r| r.rows_affected() > 0)
+}
+
+pub async fn confirm<'e>(
+    db: impl PgExecutor<'e>,
+    space: Uuid,
+    campaign: Uuid,
+    item: Uuid,
+    locale: &str,
+    head: i32,
+    online: Option<i32>,
+) -> Result<bool, sqlx::Error> {
+    sqlx::query(
+        "UPDATE campaign_items SET confirmed_head=$5, confirmed_online=$6
+        WHERE space_id=$1 AND campaign_id=$2 AND item_id=$3 AND locale=$4 AND revision=$5",
+    )
+    .bind(space)
+    .bind(campaign)
+    .bind(item)
+    .bind(locale)
+    .bind(head)
+    .bind(online)
+    .execute(db)
+    .await
+    .map(|r| r.rows_affected() == 1)
 }
 
 pub async fn head<'e>(

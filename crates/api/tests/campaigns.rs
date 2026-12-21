@@ -107,6 +107,31 @@ async fn independent_heads(pool: sqlx::PgPool) {
     assert_eq!(ordinary["publishedVersion"], 2);
     assert_eq!(set_title(&env, id, "Normal").await, 4);
     assert_eq!(env.admin.json(&url).await["document"], doc);
+    env.publish("alpha", id, 4).await;
+    let action = format!("{C}/{cid}/publish");
+    let confirm = format!("{C}/{cid}/confirm");
+    assert_eq!(
+        env.admin.post(&action, json!({})).await.status(),
+        StatusCode::CONFLICT
+    );
+    let item = &env.admin.json(C).await["campaigns"][0]["items"][0];
+    assert_eq!(item["conflict"], true);
+    let mut choice =
+        json!({"contentId":id,"locale":item["locale"],"revision":3,"onlineRevision":2});
+    assert_eq!(
+        env.admin.post(&confirm, choice.clone()).await.status(),
+        StatusCode::CONFLICT
+    );
+    choice["onlineRevision"] = json!(4);
+    env.admin.ok(Method::POST, &confirm, choice).await;
+    env.admin.ok(Method::POST, &action, json!({})).await;
+    env.admin
+        .ok(Method::POST, &format!("{C}/{cid}/stop"), json!({}))
+        .await;
+    assert_eq!(
+        env.admin.json(&format!("{P}/{id}")).await["publishedVersion"],
+        4
+    );
 }
 
 async fn set_title(env: &Env, id: &str, title: &str) -> i64 {
