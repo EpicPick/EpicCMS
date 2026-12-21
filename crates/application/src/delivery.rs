@@ -187,15 +187,15 @@ pub async fn build_content(
     candidates: &[String],
     depth: u8,
 ) -> AppResult<DeliveryContent> {
-    build(app, access, row, candidates, depth, None).await
-}
-
-/// Same for a preview: asset URLs are signed, and `sources` replaces the online version
-/// of synchronised blocks (campaign previews).
-#[derive(Default)]
-pub struct PreviewSources {
-    pub campaign: Option<Uuid>,
-    pub blocks: HashMap<Uuid, serde_json::Value>,
+    build(
+        app,
+        access,
+        row,
+        candidates,
+        depth,
+        crate::saved::Sources::Public,
+    )
+    .await
 }
 
 pub async fn build_preview(
@@ -203,9 +203,18 @@ pub async fn build_preview(
     access: &SpaceAccess,
     row: ResolvedRow,
     candidates: &[String],
-    sources: &PreviewSources,
+    campaign: Option<Uuid>,
 ) -> AppResult<DeliveryContent> {
-    build(app, access, row, candidates, 1, Some(sources)).await
+    use crate::saved::Sources;
+    build(
+        app,
+        access,
+        row,
+        candidates,
+        1,
+        campaign.map_or(Sources::Draft, Sources::Campaign),
+    )
+    .await
 }
 
 async fn build(
@@ -214,20 +223,24 @@ async fn build(
     row: ResolvedRow,
     candidates: &[String],
     depth: u8,
-    preview: Option<&PreviewSources>,
+    blocks: crate::saved::Sources<'_>,
 ) -> AppResult<DeliveryContent> {
-    let signed_assets = preview.is_some();
+    use crate::saved::Sources;
+    let signed_assets = !matches!(blocks, Sources::Public);
     let space_id = access.id();
     // Sources always follow the fallback chain: a page never loses a section because
     // its shared block has no translation of its own.
     let source_locales = self::candidates(access, Some(&row.locale), Fallback::Chain)
         .unwrap_or_else(|_| vec![row.locale.clone()]);
     let mut docs = [Document::from_value(row.content.clone()).map_err(AppError::Internal)?];
-    let blocks = preview.map(|p| &p.blocks);
-    let campaign = preview.and_then(|p| p.campaign);
+    let campaign = if let Sources::Campaign(c) = blocks {
+        Some(c)
+    } else {
+        None
+    };
     crate::saved::resolve(app, space_id, &mut docs, &source_locales, blocks).await?;
     // the editor keeps both variants; visitors receive what the test says
-    if preview.is_none() {
+    if !signed_assets {
         crate::experiments::apply(app, space_id, &mut docs).await?;
     }
     let [doc] = docs;
@@ -268,7 +281,7 @@ async fn build(
                         [Document::from_value(r.content.clone()).map_err(AppError::Internal)?];
                     crate::saved::resolve(app, space_id, &mut docs, &source_locales, blocks)
                         .await?;
-                    if preview.is_none() {
+                    if !signed_assets {
                         crate::experiments::apply(app, space_id, &mut docs).await?;
                     }
                     let [d] = docs;

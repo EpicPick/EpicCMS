@@ -16,6 +16,40 @@ fn workflow() -> Value {
 fn transition(from: &str, to: &str) -> Value {
     json!({"from":from,"to":to,"locale":"fr-FR","expectedVersion":2,"workflowVersion":1})
 }
+
+#[sqlx::test(migrator = "epiccms_persistence::MIGRATOR")]
+async fn campaign_validation_is_independent(pool: sqlx::PgPool) {
+    let env = start(pool).await;
+    env.space("alpha", None).await;
+    let a = &env.admin;
+    let p = env.page("alpha", "Page", "/page").await;
+    let id = p["id"].as_str().unwrap();
+    let page = format!("/api/v1/spaces/alpha/contents/{id}");
+    let campaigns = "/api/v1/spaces/alpha/campaigns";
+    let c = a
+        .ok(Method::POST, campaigns, json!({"name":"Campaign"}))
+        .await;
+    let cid = c["id"].as_str().unwrap();
+    a.ok(
+        Method::PUT,
+        &format!("{campaigns}/{cid}/items"),
+        json!({"contentId":id}),
+    )
+    .await;
+    a.ok(Method::POST, FLOW, workflow()).await;
+    let publish = format!("{campaigns}/{cid}/publish");
+    assert_eq!(
+        a.post(&publish, json!({})).await.status(),
+        StatusCode::CONFLICT
+    );
+    let transitions = format!("{page}/transitions?campaignId={cid}");
+    a.ok(Method::POST, &transitions, transition("draft", "review"))
+        .await;
+    a.ok(Method::POST, &transitions, transition("review", "ready"))
+        .await;
+    assert_eq!(a.json(&page).await["workflowState"], "draft");
+    a.ok(Method::POST, &publish, json!({})).await;
+}
 fn schedule() -> Value {
     let future = time::OffsetDateTime::now_utc() + time::Duration::hours(1);
     json!({"revision":2,"publishAt":future.format(&time::format_description::well_known::Rfc3339).unwrap()})

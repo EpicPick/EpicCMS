@@ -1291,6 +1291,17 @@ pub(crate) async fn validate_publication(
     locale: &str,
     content: Value,
 ) -> AppResult<()> {
+    validate_for_campaign(app, db, space, locale, content, None).await
+}
+
+pub(crate) async fn validate_for_campaign(
+    app: &App,
+    db: &mut sqlx::PgConnection,
+    space: Uuid,
+    locale: &str,
+    content: Value,
+    campaign: Option<Uuid>,
+) -> AppResult<()> {
     let doc = Document::from_value(content).map_err(AppError::Internal)?;
     let reg = registry(&mut *db, space).await?;
     let (mut blocking, completeness, refs) = validate_full(app, space, &reg, &doc).await?;
@@ -1303,9 +1314,10 @@ pub(crate) async fn validate_publication(
     }
     let sources = epiccms_domain::saved::sources(&doc.fields);
     if !sources.is_empty() {
-        for name in
-            epiccms_persistence::saved::unpublished_sources(&mut *db, space, &sources, locale)
-                .await?
+        for name in epiccms_persistence::saved::unpublished_sources(
+            &mut *db, space, &sources, locale, campaign,
+        )
+        .await?
         {
             blocking.push(ValidationIssue::new(
                 "/fields",

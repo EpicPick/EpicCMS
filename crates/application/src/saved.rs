@@ -368,23 +368,59 @@ pub async fn delete(app: &App, actor: &Actor, access: &SpaceAccess, id: Uuid) ->
     Ok(())
 }
 
-/// Replaces synchronised blocks by their source in the documents about to be read.
-/// `preview` lets the editor show a source that was never published, and replaces the
-/// given ones (campaign versions).
+#[derive(Clone, Copy)]
+pub(crate) enum Sources<'a> {
+    Public,
+    Draft,
+    Campaign(Uuid),
+    Proposal(&'a HashMap<Uuid, Value>),
+}
+
+/// A campaign only sees its own translations and published sources.
 pub(crate) async fn resolve(
     app: &App,
     space_id: Uuid,
     docs: &mut [Document],
     locales: &[String],
-    preview: Option<&HashMap<Uuid, Value>>,
+    mode: Sources<'_>,
 ) -> AppResult<()> {
     let mut ids: Vec<Uuid> = docs.iter().flat_map(|d| sources(&d.fields)).collect();
     ids.sort();
     ids.dedup();
-    let rows = if ids.is_empty() {
-        vec![]
-    } else {
-        repo::sources(&app.db, space_id, Some(&ids), locales, preview.is_some()).await?
+    if ids.is_empty() {
+        return Ok(());
+    }
+    if let Sources::Campaign(c) = mode {
+        let rows =
+            epiccms_persistence::delivery::site_rows(&app.db, space_id, c, Some(&ids), None, None)
+                .await?;
+        let mut blocks = HashMap::new();
+        for locale in locales {
+            for row in rows
+                .iter()
+                .filter(|r| r.content_type == "shared_block" && &r.locale == locale)
+            {
+                if let Some(block) = row.content["fields"].as_object().and_then(shared_body) {
+                    blocks.entry(row.item_id).or_insert_with(|| block.clone());
+                }
+            }
+        }
+        for doc in docs {
+            inline(&mut doc.fields, &|id| blocks.get(&id).cloned());
+        }
+        return Ok(());
+    }
+    let rows = repo::sources(
+        &app.db,
+        space_id,
+        Some(&ids),
+        locales,
+        !matches!(mode, Sources::Public),
+    )
+    .await?;
+    let preview = match mode {
+        Sources::Proposal(map) => Some(map),
+        _ => None,
     };
     let mut blocks: HashMap<Uuid, Value> = rows
         .into_iter()

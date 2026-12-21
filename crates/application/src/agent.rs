@@ -735,9 +735,15 @@ async fn preview_page(
         crate::delivery::candidates(access, Some(locale), crate::delivery::Fallback::Chain)
             .unwrap_or_else(|_| vec![locale.to_string()]);
     let sources = reuse::staged_sources(app, session);
-    if crate::saved::resolve(app, access.id(), &mut docs, &locales, Some(&sources))
-        .await
-        .is_err()
+    if crate::saved::resolve(
+        app,
+        access.id(),
+        &mut docs,
+        &locales,
+        crate::saved::Sources::Proposal(&sources),
+    )
+    .await
+    .is_err()
     {
         return;
     }

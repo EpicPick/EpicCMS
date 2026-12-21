@@ -1,5 +1,4 @@
 //! Campaigns (every query is scoped by `space_id`, except the worker's claim).
-use serde_json::Value;
 use sqlx::{FromRow, PgExecutor};
 use time::OffsetDateTime;
 use uuid::Uuid;
@@ -289,22 +288,15 @@ pub async fn claim_due<'e>(db: impl PgExecutor<'e>) -> Result<Option<CampaignRow
     .await
 }
 
-/// Campaign versions as (content, locale, revision, document), for previews.
-pub async fn documents<'e>(
+pub async fn reserved<'e>(
     db: impl PgExecutor<'e>,
     space: Uuid,
-    campaign: Uuid,
-) -> Result<Vec<(Uuid, String, i32, Value)>, sqlx::Error> {
-    sqlx::query_as(
-        "SELECT ci.item_id, ci.locale, ci.revision, r.content FROM campaign_items ci
-         JOIN content_revisions r
-           ON r.item_id = ci.item_id AND r.locale = ci.locale AND r.revision_number = ci.revision
-         WHERE ci.space_id = $1 AND ci.campaign_id = $2",
-    )
-    .bind(space)
-    .bind(campaign)
-    .fetch_all(db)
-    .await
+    item: Uuid,
+    locale: &str,
+) -> Result<bool, sqlx::Error> {
+    sqlx::query_scalar("SELECT EXISTS(SELECT 1 FROM campaign_items ci JOIN campaigns c ON c.space_id=ci.space_id AND c.id=ci.campaign_id
+        WHERE ci.space_id=$1 AND ci.item_id=$2 AND ci.locale=$3 AND (c.status='scheduled' OR (c.status='live' AND c.ends_at IS NOT NULL)))")
+        .bind(space).bind(item).bind(locale).fetch_one(db).await
 }
 
 /// Single-page publications planned in the space, for the calendar.

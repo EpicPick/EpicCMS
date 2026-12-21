@@ -141,7 +141,8 @@ pub async fn transition(
         let rev = repo::find_revision(&mut *tx, access.id(), loc.draft_revision_id)
             .await?
             .ok_or_else(|| AppError::not_found("revision"))?;
-        contents::validate_publication(app, &mut tx, access.id(), &locale, rev.content).await?;
+        contents::validate_for_campaign(app, &mut tx, access.id(), &locale, rev.content, campaign)
+            .await?;
     }
     if let Some(c) = campaign {
         epiccms_persistence::campaigns::move_head(

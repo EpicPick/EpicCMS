@@ -127,19 +127,22 @@ pub async fn unpublished_sources<'e>(
     space_id: Uuid,
     ids: &[Uuid],
     locale: &str,
+    campaign: Option<Uuid>,
 ) -> Result<Vec<String>, sqlx::Error> {
     sqlx::query_scalar(
         "SELECT i.name FROM content_items i JOIN spaces s ON s.id = i.space_id
          WHERE i.space_id = $1 AND i.id = ANY($2) AND NOT EXISTS (
              SELECT 1 FROM content_locales cl
              WHERE cl.space_id = i.space_id AND cl.item_id = i.id AND NOT cl.archived
-               AND cl.published_revision_id IS NOT NULL
+               AND (cl.published_revision_id IS NOT NULL OR EXISTS(
+                   SELECT 1 FROM campaign_items ci WHERE ci.space_id=$1 AND ci.campaign_id=$4 AND ci.item_id=cl.item_id AND ci.locale=cl.locale))
                AND cl.locale IN ($3, s.default_locale))
          ORDER BY i.name",
     )
     .bind(space_id)
     .bind(ids)
     .bind(locale)
+    .bind(campaign)
     .fetch_all(db)
     .await
 }

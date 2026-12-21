@@ -56,7 +56,14 @@ pub async fn submit(
     let row = row.ok_or_else(|| AppError::not_found("form"))?;
     // the form may come from a synchronised block
     let mut docs = [Document::from_value(row.content).map_err(AppError::Internal)?];
-    crate::saved::resolve(app, access.id(), &mut docs, &locales, None).await?;
+    crate::saved::resolve(
+        app,
+        access.id(),
+        &mut docs,
+        &locales,
+        crate::saved::Sources::Public,
+    )
+    .await?;
     let form = find_block(&docs[0].fields, block)
         .filter(|b| b["component"] == FORM)
         .and_then(|b| b["fields"].as_object())

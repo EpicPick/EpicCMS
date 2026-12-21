@@ -73,7 +73,7 @@ pub async fn site_map<'e>(
     space: Uuid,
     campaign: Uuid,
 ) -> Result<Vec<SitemapRow>, sqlx::Error> {
-    sqlx::query_as(crate::sql!("SELECT item_id, locale, path, published_at, content #>> '{{seo,robots}}' AS robots FROM ({SITE}) site ORDER BY path, locale"))
+    sqlx::query_as(crate::sql!("SELECT item_id, locale, path, published_at, content #>> '{{seo,robots}}' AS robots FROM ({SITE}) site WHERE content_type <> 'shared_block' ORDER BY path, locale LIMIT 50000"))
         .bind(space).bind(campaign).fetch_all(db).await
 }
 

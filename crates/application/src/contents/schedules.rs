@@ -54,8 +54,13 @@ pub async fn create(
         .ok_or_else(|| AppError::not_found("content"))?;
     check_expected(Some(req.revision), &loc)?;
     crate::editorial::check_publish(&mut tx, space, &loc, loc.draft_revision_id).await?;
-    if loc.archived || loc.published_version.is_some_and(|v| v >= req.revision) {
+    if loc.archived || loc.published_version == Some(req.revision) {
         return Err(AppError::conflict("a new, active draft is required"));
+    }
+    if epiccms_persistence::campaigns::reserved(&mut *tx, space, id, &locale).await? {
+        return Err(AppError::conflict(
+            "Cette page fait partie d’une campagne programmée ou temporaire.",
+        ));
     }
     if repo::schedule(&mut *tx, space, id, &locale)
         .await?

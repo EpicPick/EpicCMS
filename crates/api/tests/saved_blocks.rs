@@ -130,6 +130,32 @@ async fn a_synced_block_follows_its_published_source(pool: sqlx::PgPool) {
     assert_eq!(block["component"], "hero");
     assert_eq!(block["fields"]["title"], "Avant");
 
+    let campaigns = "/api/v1/spaces/alpha/campaigns";
+    let group = admin
+        .ok(Method::POST, campaigns, json!({"name":"Preview"}))
+        .await;
+    let items = format!("{campaigns}/{}/items", group["id"].as_str().unwrap());
+    admin.ok(Method::PUT, &items, json!({"contentId":id})).await;
+    let session = admin
+        .ok(
+            Method::POST,
+            "/api/v1/spaces/alpha/preview-sessions",
+            json!({"contentId":id,"campaignId":group["id"]}),
+        )
+        .await;
+    let token = session["token"].as_str().unwrap();
+    let url = format!("/preview/v1/alpha/contents/{id}");
+    let (status, outside) = env.delivery(token, &url).await;
+    assert_eq!(status, StatusCode::OK);
+    assert!(!outside.to_string().contains("Avant"));
+    admin
+        .ok(Method::PUT, &items, json!({"contentId":sid}))
+        .await;
+    assert_eq!(
+        env.delivery(token, &url).await.1["data"]["content"]["body"][0]["fields"]["title"],
+        "Avant"
+    );
+
     // publishing the page requires a published source
     let publish = format!("{C}/{id}/publish");
     let refused = admin.post(&publish, json!({"revision":v + 1})).await;

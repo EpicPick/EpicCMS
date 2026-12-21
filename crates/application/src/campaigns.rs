@@ -395,6 +395,13 @@ pub async fn schedule(
             "Ajoutez au moins un contenu à la campagne.",
         ));
     }
+    // Keep these locks across the rehearsal rollback. Single-page scheduling
+    // and other campaigns must see this reservation before making their checks.
+    for i in &items {
+        content_repo::lock_locale(&mut *tx, access.id(), i.item_id, &i.locale)
+            .await?
+            .ok_or_else(|| AppError::not_found("content"))?;
+    }
     if let Some((other, content)) = repo::overlap(&mut *tx, &c).await? {
         return Err(overlapping(&other, &content));
     }

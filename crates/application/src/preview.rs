@@ -34,10 +34,9 @@ pub(crate) async fn session(
         .await?
         .ok_or_else(|| AppError::not_found("content"))?;
     if let Some(c) = req.campaign_id
-        && !epiccms_persistence::campaigns::documents(&app.db, access.id(), c)
+        && epiccms_persistence::campaigns::head(&app.db, access.id(), c, req.content_id, &locale)
             .await?
-            .iter()
-            .any(|(item, l, ..)| *item == req.content_id && *l == locale)
+            .is_none()
     {
         return Err(AppError::not_found("campaign content"));
     }
@@ -162,35 +161,11 @@ pub async fn draft(
         scopes: [Scope::ContentRead].into_iter().collect(),
     };
     let cands = delivery::candidates(&access, Some(&locale), delivery::Fallback::Chain)?;
-    let sources = sources(app, grant, &cands).await?;
     let draft_hash = row.content_hash.clone();
-    let dto = delivery::build_preview(app, &access, row, &cands, &sources).await?;
+    let dto = delivery::build_preview(app, &access, row, &cands, grant.campaign_id).await?;
     Ok(
         json!({ "data": dto, "draft": true, "contentHash": draft_hash, "campaign":grant.campaign_id.is_some() }),
     )
-}
-
-async fn sources(
-    app: &App,
-    grant: &PreviewGrant,
-    cands: &[String],
-) -> AppResult<delivery::PreviewSources> {
-    let mut sources = delivery::PreviewSources {
-        campaign: grant.campaign_id,
-        ..Default::default()
-    };
-    if let Some(c) = grant.campaign_id {
-        let docs = epiccms_persistence::campaigns::documents(&app.db, grant.space_id, c).await?;
-        for l in cands {
-            for (item, _, _, content) in docs.iter().filter(|d| d.1 == *l) {
-                sources
-                    .blocks
-                    .entry(*item)
-                    .or_insert_with(|| content.clone());
-            }
-        }
-    }
-    Ok(sources)
 }
 
 pub enum SiteRequest {
@@ -230,14 +205,7 @@ pub async fn site(
                 .await?
                 .pop()
                 .ok_or_else(|| AppError::not_found("content"))?;
-            let data = delivery::build_preview(
-                app,
-                &access,
-                row,
-                &cands,
-                &sources(app, grant, &cands).await?,
-            )
-            .await?;
+            let data = delivery::build_preview(app, &access, row, &cands, Some(c)).await?;
             Ok(json!({"data":data}))
         }
         SiteRequest::List(q) => {
@@ -278,10 +246,9 @@ pub async fn site(
             } else {
                 None
             };
-            let sources = sources(app, grant, &cands).await?;
             let mut data = Vec::new();
             for row in rows {
-                data.push(delivery::build_preview(app, &access, row, &cands, &sources).await?);
+                data.push(delivery::build_preview(app, &access, row, &cands, Some(c)).await?);
             }
             Ok(json!({"data":data,"nextCursor":next}))
         }
